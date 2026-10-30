@@ -18,7 +18,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 18 profiles: ✅ 3 · 🟡 2 · 🔬 4 · 🧪 9
 
-| Device | Profile | Partition table | App slot size | State | Note |
+| Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
 | [Plus Plug S (V2 hardware, Gen2)](PlusPlugS.md) | `PlusPlugS` | **`0x8000`** | `0x190000` | ✅ | Flashed without UART |
 | [Plus Plug IT (Gen2)](PlusPlugIT.md) | `PlusPlugIT` | **`0x8000`** | `0x190000` | ✅ | Flashed without UART |
@@ -43,7 +43,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 26 profiles: ✅ 9 · 🟡 5 · 🔬 7 · 🧪 5
 
-| Device | Profile | Partition table | App slot size | State | Note |
+| Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
 | [Plug M Gen3](PlugMG3.md) | `PlugMG3` | `0x10000` | `0x2a0000` | ✅ | 2.2.0 layout (`0x300000`): confirmed on a real plug |
 | [AZ Plug](PlugAZ.md) | `PlugAZ` | **`0xf000`** | `0x280000` | 🟡 | Later OTA and relay confirmed; power cycle needed; calibration not checked; 2.2.0 layout (`0x300000`): DevKit-tested |
@@ -76,7 +76,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 18 profiles: ✅ 2 · 🟡 1 · 🔬 14 · 🧪 1
 
-| Device | Profile | Partition table | App slot size | State | Note |
+| Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
 | [Mini 1PM Gen4](Mini1PMG4.md) | `Mini1PMG4` | `0x10000` | `0x300000` | ✅ | Switch input, LED and power under load not reported |
 | [Power Strip 4 Gen4](PowerStrip.md) | `PowerStrip` | `0x10000` | `0x300000` | 🟡 | Boots, outlets not checked |
