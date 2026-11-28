@@ -10,16 +10,7 @@
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 
-// Flash layout defaults (the Shelly 1); the build overrides them, see below.
-#ifndef GEN1_CFG
-#define GEN1_CFG 0x1000u
-#define GEN1_SLOT0 0x8000u
-#define GEN1_SLOT1 0x108000u
-#define GEN1_STAGE 0x70000u
-#define GEN1_STAGE_END 0xFA000u
-#define GEN1_MAX_IMAGE 0x68000u
-#define GEN1_RFCAL_SECTOR 0xFCu
-#endif
+#include "gen1_ota_flash.h"
 
 extern "C" {
 #include <spi_flash.h>
@@ -46,18 +37,7 @@ namespace gen1_ota {
 
 static const char *const TAG = "gen1_ota";
 
-// Flash layout, from the build (layout.py derives these from the layout CSV and passes them as defines). The defaults are the
-// Shelly 1 (2 MB, rBoot "big flash"): boot config 0x1000, slot 0 at 0x8000 (ESPHome runs from here), slot 1 at 0x108000 (stock
-// firmware, never touched); the new image is staged at 0x70000 up to 0xFA000, where the ESPHome preferences follow.
-static const uint32_t CFG = GEN1_CFG;
-static const uint32_t SLOT0 = GEN1_SLOT0;
-static const uint32_t SLOT1 = GEN1_SLOT1;
-static const uint32_t STAGE = GEN1_STAGE;
-static const uint32_t STAGE_LIMIT = GEN1_STAGE_END;
-static const uint32_t MAX_IMAGE = GEN1_MAX_IMAGE;  // the new image has to fit the staging area and not run into it
-static const uint32_t SEC = 4096;
 static const uint32_t MAX_SLOT = 0xB3000;  // size of an app slot in the Gen1 layouts (the stock image has to fit in it)
-static_assert(STAGE + MAX_IMAGE <= STAGE_LIMIT, "staging area overlaps the ESPHome preferences");
 
 static uint32_t crc32_update(uint32_t crc, const uint8_t *p, size_t n) {
   crc = ~crc;
@@ -68,29 +48,31 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *p, size_t n) {
   return ~crc;
 }
 
-static uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t) p[3] << 24); }
+uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t) p[3] << 24); }
 
 // rBoot config sector: [0]=0xE1 magic, [1]=version, [3]=current rom, [5]=rom count, [6]=previous rom, [7]=unconfirmed flag,
 // [9]=set to 1 by the stock's updater (found on a real plug; the stock does not write a new package while it is 1; `revert` clears it),
 // [8]=boot attempts, rom addresses at 0x0c and 0x10.
-static bool layout_ok(uint32_t *buf) {
+bool layout_ok(uint32_t *buf) {
   const uint8_t *b = reinterpret_cast<const uint8_t *>(buf);
   if (spi_flash_read(CFG, buf, SEC) != SPI_FLASH_RESULT_OK) return false;
   return b[0] == 0xE1 && b[1] == 0x01 && b[5] == 2 && le32(b + 0x0c) == SLOT0 && le32(b + 0x10) == SLOT1;
 }
 
-static void confirm_boot(uint32_t *buf) {
+// Returns true when this boot was still unconfirmed, i.e. the first start after an install (or a UART flash with the flag set).
+static bool confirm_boot(uint32_t *buf) {
   uint8_t *b = reinterpret_cast<uint8_t *>(buf);
-  if (!layout_ok(buf)) return;
-  if (b[7] == 0 && b[8] == 0) return;  // already confirmed
+  if (!layout_ok(buf)) return false;
+  if (b[7] == 0 && b[8] == 0) return false;  // already confirmed
   b[7] = 0;
   b[8] = 0;
-  if (spi_flash_erase_sector(CFG / SEC) != SPI_FLASH_RESULT_OK) return;
+  if (spi_flash_erase_sector(CFG / SEC) != SPI_FLASH_RESULT_OK) return false;
   spi_flash_write(CFG, buf, SEC);
+  return true;
 }
 
 // Reads n bytes at a flash offset through the 4 kB buffer (spi_flash_read needs aligned words).
-static bool flash_read(uint32_t addr, uint8_t *dst, uint32_t n, uint32_t *tmp) {
+bool flash_read(uint32_t addr, uint8_t *dst, uint32_t n, uint32_t *tmp) {
   uint8_t *t = reinterpret_cast<uint8_t *>(tmp);
   while (n) {
     uint32_t sec = addr / SEC * SEC, off = addr - sec;
@@ -140,7 +122,7 @@ static const char *walk_image(uint32_t base, uint32_t limit, uint32_t *tmp, uint
 }
 
 // The staged image must be exactly the size that was announced, and nothing may follow the checksum.
-static const char *check_image(uint32_t size, uint32_t *tmp) {
+const char *check_image(uint32_t size, uint32_t *tmp) {
   uint32_t end = 0;
   const char *bad = walk_image(STAGE, size, tmp, &end);
   if (!bad && end != size) return "checksum";
@@ -173,7 +155,7 @@ static const char *revert_to_stock(uint32_t *buf) {
 }
 
 // Runs from IRAM only: the flash (and with it the running image) is overwritten, so nothing in here may call into flash code.
-static void __attribute__((section(".iram.text"), noinline, used)) install(uint32_t len, uint32_t *buf) {
+void __attribute__((section(".iram.text"), noinline, used)) install(uint32_t len, uint32_t *buf) {
   uint8_t *b = reinterpret_cast<uint8_t *>(buf);
   noInterrupts();
   gen1_rom_cache_off();
@@ -200,16 +182,38 @@ static void __attribute__((section(".iram.text"), noinline, used)) install(uint3
   gen1_rom_spi_erase(CFG / SEC);
   gen1_rom_spi_write(CFG, buf, SEC);
   for (;;) {
-  }  // the hardware watchdog resets the chip
+  }  // the hardware watchdog resets the chip (the "crash detected / Hardware WDT" line afterwards is expected, see README)
+}
+
+static uint32_t g_pending_install = 0;
+void request_install(uint32_t len) { g_pending_install = len; }
+
+// The ESPHome OTA ("ota: platform: esphome") acknowledges the upload and then calls App.safe_reboot(); the image was staged and
+// verified by the backend, installing it here replaces the reboot (the install ends with the hardware watchdog reset).
+void Gen1OTAComponent::on_safe_shutdown() {
+  if (g_pending_install == 0) return;
+  uint32_t *buf = new (std::nothrow) uint32_t[SEC / 4];
+  if (!buf) return;  // the normal reboot follows, the old app keeps running
+  ESP_LOGI(TAG, "installing the staged image");
+  install(g_pending_install, buf);
 }
 
 void Gen1OTAComponent::setup() {
-  if (this->password_.empty()) this->mark_failed();
+  if (this->legacy_ && this->password_.empty()) this->mark_failed();
+  // Diagnosis only, no influence on the boot: why did the chip start? After an install it is always the hardware watchdog (the
+  // installer waits for it), a power cut by a co-processor shows as "Power on" / "External System".
+  const rst_info *ri = ESP.getResetInfoPtr();
+  ESP_LOGI(TAG, "reset reason: %s (%u)", ESP.getResetReason().c_str(), (unsigned) (ri != nullptr ? ri->reason : 0));
+  if (ri != nullptr && ri->reason == REASON_EXCEPTION_RST)
+    ESP_LOGW(TAG, "the previous run crashed (exception %u at 0x%08x)", (unsigned) ri->exccause, (unsigned) ri->epc1);
 }
 
 void Gen1OTAComponent::dump_config() {
   ESP_LOGCONFIG(TAG, "Gen1 OTA:");
-  ESP_LOGCONFIG(TAG, "  Port: %u", this->port_);
+  if (this->legacy_)
+    ESP_LOGCONFIG(TAG, "  Port: %u", this->port_);
+  else
+    ESP_LOGCONFIG(TAG, "  Own protocol: off (ESPHome OTA backend only)");
   ESP_LOGCONFIG(TAG, "  Boot confirmation after: %u ms", this->confirm_after_ms_);
 }
 
@@ -219,12 +223,19 @@ void Gen1OTAComponent::loop() {
     this->confirmed_ = true;
     uint32_t *buf = new (std::nothrow) uint32_t[SEC / 4];
     if (buf) {
-      confirm_boot(buf);
+      if (confirm_boot(buf)) {
+        const rst_info *ri = ESP.getResetInfoPtr();
+        if (ri != nullptr && ri->reason == REASON_WDT_RST)
+          ESP_LOGI(TAG, "first boot after an install, boot confirmed: the \"crash detected / Hardware WDT\" message above is the planned "
+                        "restart at the end of the install, not a crash");
+        else
+          ESP_LOGI(TAG, "first boot of this image, boot confirmed");
+      }
       delete[] buf;
     }
   }
   if (!this->server_) {
-    if (now < 5000) return;
+    if (!this->legacy_ || now < 5000) return;
     this->server_ = new WiFiServer(this->port_);
     this->server_->begin();
     ESP_LOGI(TAG, "listening on %u", this->port_);

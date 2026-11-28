@@ -11,10 +11,9 @@ A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (dra
 
 The plug's own network as a fallback is flaky on the ESP8266. With a configuration that has a WiFi client and `ap:`, ESPHome 2026.10.0 starts it after about 90 seconds, but keeps retrying your WiFi at the same time and restarts the radio every few seconds, which takes the network down again. On the bench it was reachable in about one of six tries. So check the WiFi name and password twice before you send an image; if they are wrong, the safe way back is UART and the backup.
 
-ESPHome's own wireless install does not work on a Shelly Gen1: `ota:` (platform `esphome`), the ESPHome dashboard's "Install wirelessly" and
-`esphome upload` need the `eboot` bootloader, and a Gen1 keeps rBoot. Updates go through this folder's tool instead (`gen1_ota.py send` or `push`, see
-below), and a config must keep `gen1_ota:` and `wifi:` (with `ap:`) or the next update cannot reach the plug. A prototype for this exists on the bench (the component speaks ESPHome's OTA protocol and converts the image on the device, so a plain `esphome upload` works on an ESP8266
-dev board with the Shelly 1 layout); it is not in this repository yet and has not run on a real Gen1.
+ESPHome's own wireless install needs `gen1_ota: esphome_ota: true` (see "Updating with ESPHome's own tools" below, experimental).
+Without it, updates go through this folder's tool (`gen1_ota.py send` or `push`). In both cases a config must keep `gen1_ota:` and
+`wifi:` (with `ap:`) or the next update cannot reach the plug.
 
 ## What it does
 
@@ -95,7 +94,7 @@ external_components:
 esp8266:
   board: esp_wroom_02
 
-# No `ota:` block: ESPHome's own OTA needs eboot.
+# No `ota:` block here: ESPHome's own OTA needs `esphome_ota: true`, see below.
 gen1_ota:
   password: !secret gen1_ota_password   # at least 8 characters
   # port: 8267
@@ -114,6 +113,42 @@ python tools/gen1_ota.py push .esphome/build/<name>/.pioenvs/<name>/firmware.bin
 
 `push` = `convert` (ESPHome binary to rBoot image) + `check` + `send`. Exit status 0 only if the device answered `OK`. The device
 resets itself a few seconds later; the AP/IP comes back when the new app is up.
+
+### Updating with ESPHome's own tools (`esphome_ota`, experimental)
+
+```yaml
+ota:
+  - platform: esphome          # port 8266
+    password: !secret gen1_ota_password   # or `encryption:` (key from `api: encryption:`)
+
+gen1_ota:
+  esphome_ota: true            # backend for the rBoot layout instead of eboot's
+  own_protocol: true           # default: keeps port 8267 and tools/gen1_ota.py (send, push, revert); needs `password:`
+  password: !secret gen1_ota_password
+  partitions: SHSW-1-stock.csv
+```
+
+`esphome upload`, `esphome run` and the ESPHome Builder (Install -> Wirelessly) then update the device, see `example-esphome-ota.yaml`.
+Off by default: an existing configuration does not change.
+
+- **How it works:** the component brings its own ESP8266 OTA backend. It converts the uploaded image to the rBoot format while it
+  arrives, stages it, checks MD5 and structure, and installs it with the same routine as port 8267 when ESPHome reboots. The stock
+  firmware in the other slot stays the fallback.
+- **`ota: platform: esphome` without `esphome_ota: true` is a configuration error**, because ESPHome's own backend would overwrite
+  the rBoot slots.
+- **`own_protocol: false`** closes port 8267. Then `gen1_ota.py` cannot be used, **`revert` included**.
+- **A device that runs an older `gen1_ota` image** needs one update over the old route (`gen1_ota.py push`) first.
+- **Size:** about 15 kB more flash. The limit for an image stays the same, so larger configurations may not fit.
+- **Fragile point:** ESPHome has no hook for another backend. The component leaves the core's backend files out of the build and puts
+  its own in their place. A change in ESPHome's `ota` component breaks the build (not the device).
+- A battery device accepts an update only while it is awake.
+
+Tested: on the D1 mini (2026-11-13, ESPHome 2026.10.0: three uploads, wrong password, a file that is no image, a reset during the
+copy) and on one real Shelly H&T Gen1 (SHHT-1) from the ESPHome Builder (2026-11-17 with 2026.10.2, 2026-11-20 with 2026.11.0, also
+with `encryption:`). The H&T needs its own support for its second microcontroller, which is not part of this repository.
+Those runs used the build before it was merged into this folder (without `revert`). The merged code compiles (2026.10.0 and 2026.11.0)
+but has not run on a device yet. Not tested: a Plug S, a Shelly 1, an image close to the size limit (`plugs.yaml` with `esphome_ota`
+builds to 410,320 bytes of 425,984).
 
 ### Way back to the stock firmware, without UART
 
@@ -213,13 +248,13 @@ Host side: `python -m pytest tests` (conversion, image check, protocol against a
 `plugs.yaml` is a complete ESPHome configuration for the Plug S Gen1 (WiFi with the plug's own network as fallback, API, relay, button, both LEDs,
 meter with limits, energy, temperature, `gen1_ota` instead of `ota:`), written from the ESPHome documentation with the pins and values of the ESPHome
 device page. It built, started and kept its fallback network on the dev board; the LEDs and the meter wiring were confirmed on a real plug with the test image (2026-11-13); the meter is calibrated on one plug (factors in `plugs.yaml`, others can differ by a few percent) and the NTC temperature part has not been tried.
-`example-plugs-test.yaml` and `example-plugs-meter.yaml` are the small test images used for the first runs. `plugs-cali.yaml` is a package with runtime
+`example-esphome-ota.yaml` shows the `esphome_ota` setup. `example-plugs-test.yaml` and `example-plugs-meter.yaml` are the small test images used for the first runs. `plugs-cali.yaml` is a package with runtime
 calibration of the BL0937 meter (scales for voltage, current and power as numbers in the plug, adapted from the cali.yaml sketch for the Power Strip 4 Gen4);
 `example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`). It was used on a real plug (2026-11-23).
 
 | Path | Purpose |
 |---|---|
-| `components/gen1_ota/` | the ESPHome component (Python glue, C++ receiver, `layout.py`, `partitions/*.csv` per model; the linker script is generated) |
+| `components/gen1_ota/` | the ESPHome component (Python glue, C++ receiver, backend for ESPHome's OTA, `layout.py`, `partitions/*.csv` per model; the linker script is generated) |
 | `tools/gen1_ota.py` | convert, check, send, push |
 | `tools/make_stock_pkg.py` | packages for the stock updater (first installation) |
 | `tests/test_tool.py`, `tests/test_layout.py` | host-side tests |
