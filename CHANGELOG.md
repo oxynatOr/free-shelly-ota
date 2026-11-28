@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- `send` could count the ZIP as downloaded while much of it was still waiting in the PC's own send buffer (seen on Linux over loopback; not measured with a real device). The buffer of its file server is now limited to 64 kB, so the progress, the time estimate and the wait for a slow download follow what the receiver has taken. This also fixes 5 tests that failed on Linux with a firmware cache. Not breaking: no option or output changed.
 - `profiles --check-api --download` failed with `No https 'url' in update API reply` for a release the update API lists only when asked with a device version (seen with `PlusRGBWPM` 2.0.3): the download now asks the same way as the check. Not breaking.
 
 ### Changed
