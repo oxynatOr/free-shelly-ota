@@ -3,7 +3,7 @@
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
 ![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
-![State of the 2.2.0 layout: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![State of the 2.2.0 layout: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -127,8 +127,23 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `M
 | 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
 
 > [!NOTE]
-> **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
-> ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
+> **Partly checked (2026-11-27, one unit, `S3SW-001X8EU`, thanks to [henne49](https://github.com/henne49),
+> [#156](https://github.com/oxynatOr/free-shelly-ota/issues/156)):** from stock `2.2.0` over OTA with `--esphome-factory`
+> (ESPHome 2026.11.1), without UART. The device confirmed the update, ESPHome started without a power cycle, joined Wi-Fi and was
+> adopted by Home Assistant. A later encrypted ESPHome OTA took effect, so ESPHome's bootloader is in place. Switch input and
+> status LED work. **The relay switched only after a power cycle** (see below). The button was not checked.
+>
+> - After the update the relay (GPIO7) did not switch the load; after the device had been disconnected from power it did.
+>   Disconnect it from mains for at least 30 seconds after the first boot ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
+> - The package was built with the reporter's own profile `Mini1G3-v2` ([#154](https://github.com/oxynatOr/free-shelly-ota/issues/154)),
+>   same official 2.2.0 package and table; the `layouts:` entry of `Mini1G3` itself has not run on the real device.
+> - `send` could not read the update target slot (no UDP datagram arrived at first) and warned; the `Boot: ... update?` line
+>   was not captured either. Allow incoming UDP on port 9514 so that the slot is checked before the flash.
+> - Two eFuse write errors (code 5636) were logged during the update, as on the [Mini 1PM Gen3](Mini1PMG3.md#221-layout).
+> - Wi-Fi at -79 dBm: the flash worked all the same.
+>
+> **DevKit-tested (2026-11-25/26):** `restore` and `send` of an ESPHome SoftAP package with this layout ran on an ESP32-C3 dev
+> board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
 
 > [!CAUTION]
 > `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
