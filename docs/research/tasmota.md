@@ -240,4 +240,14 @@ An ESP32-C3 (8 MB, flash encryption and secure boot off) taken from a bulb, used
 - Way back as the first upload: `boot part: app_0`, `Write BS0/BS1`, `Committing update (slot 1)`, no `no valid boot state`; then BLE to enable the access point, `restore`,
   `Installing BL 20272`; after a reset `Shelly OS loader 1.0.3`, `Booting app 1`, 2.2.1.
 - Second install from a fresh image: no restart in 90 s; Tasmota's web update twice, running partition `app_1` -> `app_0` -> `app_1` (Information page, marked `*`).
-- Not tried: a device with the table at `0xf000`, the way back after an update (expected to loop as on the C6), LEDs, buttons.
+- Not tried: the way back after an update (expected to loop as on the C6), LEDs, buttons.
+
+## Run on a board 2026-11-29: table at `0xf000` (`S1G3`)
+
+Same ESP32-C3 board, fresh DevKit image of `S1G3` 2.2.0 (partition table at `0xf000`), package from `build --tasmota`.
+
+- `send --slot-swap`: `Will write to slot 1`, `Installing new PT1`, `PT is being moved from 0xf000 to 0x8000`, `Installing PT 4096@fs_1(0x700000) -> pt(0x8000)`.
+  Tasmota 16.0.0 started and joined the Wi-Fi.
+- Way back as the first upload: `pt @ 0xf000; boot part: app_0` (Shelly's table was still there), boot state written, committed, no `no valid boot state`. `restore` over the
+  board's access point; after a reset `Shelly OS loader 1.0.3`, `Booting app 1`, `pt @ 0xf000; boot part: app_1`.
+- Second install from a fresh image: no restart in 90 s, two web updates, running partition `app_1` -> `app_0` -> `app_1`.
