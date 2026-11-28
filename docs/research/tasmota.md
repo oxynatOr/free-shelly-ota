@@ -195,3 +195,21 @@ and 3), written by Tasmota's two web updates. Nothing on the network answers in 
 Open: why the 2.0.1 app wrote a fresh boot state in the 2026-11-07 run and 2.2.0 does not; whether the number of Tasmota web updates before (one here) matters;
 whether the 2.0.1 app would start from this state. The ESPHome way back with a 2.2.0 layout worked on ESP32-C3 boards, so this may be particular to Tasmota, to the
 ESP32-C6 or to the `otadata` content: not known.
+
+### Two more runs the same day: the slot decides, not the app version
+
+Each from a fresh DevKit image (base 2.2.0) and a `send --slot-swap` install.
+
+| Before the upload of Shelly's app | App | Landed in | Result |
+| --- | --- | --- | --- |
+| one Tasmota web update | 2.2.0 | `app_1` | boot loop, `no valid boot state!`, 184 restarts |
+| one Tasmota web update | 2.0.1 | `app_1` | boot loop, same lines, 186 restarts |
+| nothing | 2.0.1 | `app_0` | `Write BS0`/`Write BS1`, `Committing update (slot 1)` |
+
+- In the working case a **reset after the commit started Tasmota again** (Shelly's boot state is not an entry Tasmota's bootloader accepts, so it takes the first slot).
+  The reset came from a script opening the serial port. Tasmota ran unharmed.
+- Repeated in one UART session without a reset: upload of the 2.0.1 app, join the Shelly access point, `restore` (installer: `Will write to slot 1`,
+  `Boot: cur 00000001, new 010003ff, min 010002ff, update? 1`, `Installing new PT1`, `Installing BL 21232`). After a reset: `Shelly OS loader 1.0.3`, `Booting app 1`,
+  `Mini1G4 2.2.0`.
+- Reading: Shelly's app writes a new boot state when it starts from `app_0`, not from `app_1`. This is an inference from three runs, not from the code.
+- Not tried: the 2.2.0 app from `app_0`; an even number of web updates; an install without the slot swap.

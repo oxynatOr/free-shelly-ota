@@ -237,8 +237,8 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
         parts["pt"]["addr"] = TASMOTA_PT_OFFSET
         warnings.append("TASMOTA, THE WAY BACK IS EXPERIMENTAL: the package replaces Shelly's bootloader and moves the partition "
                         f"table from 0x{old_pt:x} to 0x{TASMOTA_PT_OFFSET:x}. Shelly's updater is gone after the install. Going back over the "
-                        "network worked once on a dev board with Shelly 2.0.1 and FAILED with Shelly 2.2.0 (the board looped, only UART helped; see docs/tasmota.md): "
-                        "do not count on it. Only UART (with a flash backup) brings the device back. The installer must write the app to slot 0 "
+                        "network worked twice on a dev board, only right after a --slot-swap install; after one Tasmota update it ended in a boot loop that only UART "
+                        "ended (read docs/tasmota.md first, do not count on it). Otherwise only UART (with a flash backup) brings the device back. The installer must write the app to slot 0 "
                         "(send checks that; send --slot-swap helps). Experimental: run on one ESP32-C6 dev board only.")
         warnings.append("Shelly's file system image is replaced by an erased one; Tasmota formats it on its first start.")
         if "nvs" in parts:
