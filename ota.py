@@ -81,7 +81,7 @@ PC_GROUP = "this PC"
 CAFILE_HELP = "check TLS against the CA certificates in PEM only (e.g. Shelly's CA); TLS stays on, unlike --insecure"
 SLOT_SWAP_HELP = ("EXPERIMENTAL, seen working on two dev boards only: if the installer will write to slot 1, send the package with "
                   "app_0/app_1 subtypes swapped in its partition table (labels and addresses stay Shelly's), so ESPHome's "
-                  "bootloader starts slot 1; no restore first. Needs a package built with --esphome-factory and --pt-addr "
+                  "bootloader starts slot 1; no restore first. Needs a package built with build --tasmota, or with --esphome-factory and --pt-addr "
                   "0x8000 (the table has to be moved: at Shelly's address it would not work) and a readable target slot. The installer writes the table to flash: if it goes wrong, a serial connection and a flash "
                   "dump are needed to bring the device back. Going back to Shelly's firmware afterwards worked on two dev boards (ESPHome OTA of Shelly's app image, then restore; see the docs)")
 

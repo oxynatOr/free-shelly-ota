@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from shelly_ota import bootswap, builder, slotswap, tasmota  # noqa: E402
+from shelly_ota import bootswap, builder, logview, sender, slotswap, tasmota  # noqa: E402
 from shelly_ota.builder import OtaError  # noqa: E402
 from shelly_ota.devicegen import ENTRY, MAGIC, parse_partitions  # noqa: E402
 from shelly_ota.profile import Profile  # noqa: E402
@@ -245,6 +245,40 @@ class SlotSwapTests(unittest.TestCase):
         built = self._build()
         res = slotswap.swap_package(built.output, self.tmp / "same.zip", 0)
         self.assertFalse(res.changed)
+
+
+class SendTextTests(unittest.TestCase):
+    """`send` words its messages for a Tasmota package: its own bootloader, and its own way back."""
+
+    def package(self, app: bytes) -> Path:
+        path = Path(tempfile.mkdtemp()) / "p.zip"
+        self.addCleanup(shutil.rmtree, path.parent)
+        with zipfile.ZipFile(path, "w") as z:
+            z.writestr("manifest.json", json.dumps({"parts": {"app": {"src": "app.bin"}}}))
+            z.writestr("app.bin", app)
+        return path
+
+    def test_a_tasmota_package_is_recognised_by_its_app(self):
+        self.assertTrue(tasmota.is_tasmota_package(self.package(b"x" * 64 + tasmota.APP_MARKER)))
+        self.assertFalse(tasmota.is_tasmota_package(self.package(b"an ESPHome app that talks about Tasmota")))
+        self.assertFalse(tasmota.is_tasmota_package(Path("does-not-exist.zip")))
+
+    def test_the_texts_name_tasmota_and_not_esphome(self):
+        for text in (sender.TASMOTA_SLOT_SWAP_WARNING, sender.slot_swap_after_text(1, tasmota_package=True),
+                     sender.slot_swap_after_text(0, swapped=False, tasmota_package=True), sender.table_not_moved_text("Tasmota")):
+            self.assertNotIn("ESPHome", text)
+
+    def test_the_way_back_depends_on_the_slot(self):
+        self.assertIn("only before the first Tasmota update", sender.tasmota_way_back_text(1))
+        self.assertIn("only UART", sender.TASMOTA_SLOT_0_TEXT)
+        for target in (0, None):
+            self.assertIn("do not try the way back over the network", sender.tasmota_way_back_text(target))
+
+    def test_the_log_warning_about_a_kept_loader_names_the_firmware(self):
+        session = logview.Session(level=logview.Level.normal, out=(lines := []).append)
+        session.firmware_name = "Tasmota"
+        session.device("shellytest 5 9.000 2 2|2xx_ota_backend.cpp:689 Boot: cur 010003ff, new 00000000, min 010002ff, update? 0")
+        self.assertTrue(any("Tasmota's bootloader was NOT written" in l for l in lines), lines)
 
 
 if __name__ == "__main__":

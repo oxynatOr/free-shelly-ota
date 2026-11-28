@@ -139,6 +139,19 @@ def override_header(project: Project) -> str:
     return "\n".join(lines) + "\n"
 
 
+APP_MARKER = b"arendst/Tasmota"   # in every Tasmota app image, in no ESPHome one
+
+
+def is_tasmota_package(zip_path: Path) -> bool:
+    """Whether the app part of the package is Tasmota, so that `send` words its messages for it. False if it cannot be read."""
+    try:
+        with zipfile.ZipFile(zip_path) as zf:
+            parts = json.loads(zf.read("manifest.json"))["parts"]
+            return APP_MARKER in zf.read(parts["app"]["src"])
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile):
+        return False
+
+
 def default_environment(profile: Profile) -> str:
     if profile.platform not in SUPPORTED:
         raise OtaError(f"Tasmota has only been tried on ESP32-C6 devices so far; {profile.name} is {profile.platform}. "
@@ -237,7 +250,7 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
         parts["pt"]["addr"] = TASMOTA_PT_OFFSET
         warnings.append("TASMOTA, THE WAY BACK IS EXPERIMENTAL: the package replaces Shelly's bootloader and moves the partition "
                         f"table from 0x{old_pt:x} to 0x{TASMOTA_PT_OFFSET:x}. Shelly's updater is gone after the install. Going back over the "
-                        "network worked twice on a dev board, only right after a --slot-swap install; after one Tasmota update it ended in a boot loop that only UART "
+                        "network worked on a dev board only while Tasmota ran from app_1 (right after an install into slot 1); after one Tasmota update it ended in a boot loop that only UART "
                         "ended (read docs/tasmota.md first, do not count on it). Otherwise only UART (with a flash backup) brings the device back. The installer must write the app to slot 0 "
                         "(send checks that; send --slot-swap helps). Experimental: run on one ESP32-C6 dev board only.")
         warnings.append("Shelly's file system image is replaced by an erased one; Tasmota formats it on its first start.")

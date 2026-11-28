@@ -110,13 +110,13 @@ Tasmota; `Expect:` switches off `100-continue`, which its web server does not ha
 ## Going back to Shelly (experimental)
 
 > [!CAUTION]
-> **This works only if Shelly's app lands in `app_0`.** That was the case right after a `send --slot-swap` install, before any Tasmota update (Tasmota then runs from
-> `app_1`). After one Tasmota web update the upload lands in `app_1`, and Shelly's app then finds no valid boot state and restarts forever (seen on the dev board with
+> **This works only if Shelly's app lands in `app_0`.** That was the case right after an install that wrote **slot 1** (`send --slot-swap` said `The installer writes to slot 1`), before any
+> Tasmota update (Tasmota then runs from `app_1`). After an install into slot 0 Tasmota runs from `app_0`: do not try it. After one Tasmota web update the upload lands in `app_1`, and Shelly's app then finds no valid boot state and restarts forever (seen on the dev board with
 > the 2.2.0 and with the 2.0.1 app): Tasmota is gone, nothing answers on the network, only UART helps. **If you cannot tell which slot Tasmota runs from, do not do this.**
 
 Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0), without UART:
 
-1. Right after `send --slot-swap`, take **Shelly's own app image** (`Mini1G4.bin` inside the official package; 2.0.1 and 2.2.0 were used) and upload it through Tasmota's web update
+1. Right after a `send --slot-swap` that wrote slot 1, take **Shelly's own app image** (`Mini1G4.bin` inside the official package; 2.0.1 and 2.2.0 were used) and upload it through Tasmota's web update
    (the `curl` calls above, with this file). Tasmota writes it to the other slot and restarts into it.
 2. **Wait at least 2 minutes and do not reset or unplug.** Shelly's firmware starts under Tasmota's bootloader (log: `pt @ 0x10000; boot part: app_0`), writes a boot
    state and commits after 90 s. A reset before step 3 is finished starts Tasmota again, also after the commit.
