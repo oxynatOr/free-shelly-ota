@@ -73,7 +73,7 @@ file.
 | `DEVICE` | yes | | Profile name |
 | `APP.bin` | yes, unless `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
 | `--compile YAML` | no | none | Compile this ESPHome config first and use its `firmware.ota.bin` as `APP.bin` and its `firmware.factory.bin` as `--esphome-factory`; the YAML is also checked (`--esphome-yaml`). Give it instead of `APP.bin`. See [Compile](#compile) |
-| `--tasmota YAML` | no | none | Experimental: compile Tasmota in Docker with the Wi-Fi, IP and MQTT defaults of this project file and pack it into the official package; instead of `APP.bin`. ESP32-C6 profiles only. The way back over the network worked once on a dev board. See [Tasmota](tasmota.md) |
+| `--tasmota YAML` | no | none | Experimental: compile Tasmota in Docker with the Wi-Fi, IP and MQTT defaults of this project file and pack it into the official package; instead of `APP.bin`. ESP32-C6 profiles only. Do not count on a way back over the network: it worked once with Shelly 2.0.1 and failed with 2.2.0. See [Tasmota](tasmota.md) |
 | `--runner auto\|esphome\|docker` | no | `auto` | Only with `--compile`: how ESPHome is run. `auto` takes the `esphome` command from the PATH, else Docker |
 | `--image NAME:TAG` | no | a fixed ESPHome version | Only with `--compile` and Docker: the ESPHome image |
 | `--esphome-yaml YAML` | no | none | Also check the partition offset and `partitions:` CSV of this config, and run the [credential check](credential-check.md) |

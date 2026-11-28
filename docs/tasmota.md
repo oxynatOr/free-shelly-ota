@@ -109,9 +109,14 @@ Tasmota; `Expect:` switches off `100-continue`, which its web server does not ha
 
 ## Going back to Shelly (experimental)
 
+> [!CAUTION]
+> **Do not do this with Shelly 2.2.0.** On the dev board (2026-11-28) Shelly's 2.2.0 app, uploaded through Tasmota, found no valid boot state
+> (`no valid boot state!`, `core init failed`) and restarted in a loop: 184 times, no commit. Tasmota was gone and nothing answered on the network, so only
+> UART brings such a device back. The steps below were seen **once, with the 2.0.1 app**.
+
 Seen once on the ESP32-C6 dev board (`Mini1G4`, 2.0.1, 2026-11-07), after a Tasmota install made with `--slot-swap`, without UART:
 
-1. Take **Shelly's own app image**, the `app` part of the official package (`Mini1G4.bin` inside the cached ZIP), and upload it through Tasmota's web update
+1. Take **Shelly's own app image of 2.0.1**, the `app` part of the official package (`Mini1G4.bin` inside the cached ZIP), and upload it through Tasmota's web update
    (the `curl` calls above, with this file). Tasmota writes it to the other slot and restarts into it.
 2. **Leave the board alone for at least 90 s.** Shelly's firmware starts under Tasmota's bootloader (log: `pt @ 0x10000; boot part: app_0`), writes a fresh boot state and
    commits it after 90 s (`Commit after 90 seconds`, then `Committing update`). A reset or power cycle before that is a risk.
@@ -124,8 +129,8 @@ if a step fails, UART is the way out.
 
 ## Limits and risks
 
-- **The way back is experimental.** Shelly's bootloader is gone and `restore` does not work directly; it worked once on a dev board with the steps
-  [below](#going-back-to-shelly-experimental). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
+- **Do not count on a way back.** Shelly's bootloader is gone and `restore` does not work directly. The network route worked once with the 2.0.1 app and
+  failed with 2.2.0 ([below](#going-back-to-shelly-experimental)). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
 - **One chip, one board.** ESP32-C3 and the classic ESP32 are refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
   (GPIOs) for the device afterwards, and none is shipped here.
 - **Shelly's file system image is dropped** and the NVS part is wiped, like with ESPHome.

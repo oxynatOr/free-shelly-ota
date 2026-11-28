@@ -182,5 +182,16 @@ Same ESP32-C6 board (8 MB), fresh DevKit image of the official `Mini1G4` 2.2.0 p
 - The second `otadata` sector (`0x12000`) held data that is not a valid ESP-IDF entry (CRC does not match), although the package ships that area erased. What wrote
   it was not examined; the bootloader started the right slot before and after the web update. Not compared with the 2.0.1 runs.
 - eFuse values were the same before and after (flash encryption and secure boot off; one `BLOCK3` bit was already set before this run).
-- Not run: the way back to Shelly, `restore`, a send without `--slot-swap`.
+- Not run: `restore`, a send without `--slot-swap`.
 - `send --slot-swap` needs the official package in the cache, and its warnings speak of ESPHome's bootloader also for a Tasmota package.
+
+### The way back with the 2.2.0 app failed (same day)
+
+Shelly's 2.2.0 `Mini1G4` app (the `app` part of the official package) uploaded through Tasmota's web update (answer 200). Tasmota restarted; its bootloader started the
+Shelly app (`pt @ 0x10000; boot part: app_1`). The app logged `no valid boot state!`, `failed to read boot state: -6`, `Failed to apply update`, `core init failed`,
+`ShOS init failed: -32`, `Restarting`, and did so 184 times within about 150 s. No `Commit` line. Both `otadata` sectors then held valid ESP-IDF entries (sequence 2
+and 3), written by Tasmota's two web updates. Nothing on the network answers in this state.
+
+Open: why the 2.0.1 app wrote a fresh boot state in the 2026-11-07 run and 2.2.0 does not; whether the number of Tasmota web updates before (one here) matters;
+whether the 2.0.1 app would start from this state. The ESPHome way back with a 2.2.0 layout worked on ESP32-C3 boards, so this may be particular to Tasmota, to the
+ESP32-C6 or to the `otadata` content: not known.
