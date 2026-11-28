@@ -215,3 +215,14 @@ Each from a fresh DevKit image (base 2.2.0) and a `send --slot-swap` install.
 - Not tried: an even number of web updates; an install without the slot swap.
 - Fourth run, same day: fresh image, `send --slot-swap`, no web update, the **2.2.0** app: `boot part: app_0`, `Committing update (slot 1)`, then `restore` in the same
   UART session. After a reset `Shelly OS loader 1.0.3`, `Booting app 1`, `Mini1G4 2.2.0`; no `no valid boot state` line in the whole log. The app version does not decide.
+
+### Correction (same day): not the slot, the boot state in `otadata`
+
+Fifth run: fresh image, `send --slot-swap` (slot 1), then **two** Tasmota web updates, then the 2.2.0 app. Tasmota's Information page marks the running partition
+(`Partition app_1*`): `app_1` after the install, `app_0` after one update, `app_1` after two. The Shelly app then landed in `app_0` (`boot part: app_0`) and **still looped**
+(`no valid boot state!`, 320 restarts, no commit). Afterwards both `otadata` sectors held ESP-IDF entries (sequence 3 at `0x12000`, 4 at `0x11000`).
+
+So the reading above ("a new boot state only from `app_0`") is **wrong**. What fits all five runs: after the install one `otadata` sector (`0x12000`) holds Shelly's own boot
+state, left by the installer (the "data that is not an ESP-IDF entry" noted for the first run). Tasmota's first app write puts its entry in `0x11000`; a second write goes to
+`0x12000` and destroys Shelly's state. The upload of Shelly's app is itself such a write. So it works only if it is the first one after the install. This is read from the
+sector contents and the outcomes, not from Shelly's or Tasmota's code. Not tried: an install into slot 0; putting a Shelly boot state back over UART.

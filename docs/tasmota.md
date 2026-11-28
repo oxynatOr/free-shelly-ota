@@ -110,26 +110,29 @@ Tasmota; `Expect:` switches off `100-continue`, which its web server does not ha
 ## Going back to Shelly (experimental)
 
 > [!CAUTION]
-> **This works only if Shelly's app lands in `app_0`.** That was the case right after an install that wrote **slot 1** (`send --slot-swap` said `The installer writes to slot 1`), before any
-> Tasmota update (Tasmota then runs from `app_1`). After an install into slot 0 Tasmota runs from `app_0`: do not try it. After one Tasmota web update the upload lands in `app_1`, and Shelly's app then finds no valid boot state and restarts forever (seen on the dev board with
-> the 2.2.0 and with the 2.0.1 app): Tasmota is gone, nothing answers on the network, only UART helps. **If you cannot tell which slot Tasmota runs from, do not do this.**
+> **Only if Tasmota has never been updated since the install.** One Tasmota update (or two, or more) and the route is gone: Shelly's app then finds no valid boot state
+> (`no valid boot state!`) and restarts forever. Tasmota is lost, nothing answers on the network, only UART helps. Seen on the dev board with the 2.0.1 and the 2.2.0
+> app, whichever slot the app landed in. **If you are not sure that no update ever ran, do not do this.**
 
-Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0), without UART:
+Why: Shelly's installer leaves its own boot state in the `otadata` area. Tasmota's first write of an app (an update, or this upload) uses the other half and leaves it
+there; Shelly's app finds it and carries on. A second write overwrites it, and Shelly's app does not make a new one.
 
-1. Right after a `send --slot-swap` that wrote slot 1, take **Shelly's own app image** (`Mini1G4.bin` inside the official package; 2.0.1 and 2.2.0 were used) and upload it through Tasmota's web update
+Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0), each time as the **first** upload after a
+`send --slot-swap` that wrote slot 1, without UART:
+
+1. Take **Shelly's own app image** (`Mini1G4.bin` inside the official package; 2.0.1 and 2.2.0 were used) and upload it through Tasmota's web update
    (the `curl` calls above, with this file). Tasmota writes it to the other slot and restarts into it.
-2. **Wait at least 2 minutes and do not reset or unplug.** Shelly's firmware starts under Tasmota's bootloader (log: `pt @ 0x10000; boot part: app_0`), writes a boot
-   state and commits after 90 s. A reset before step 3 is finished starts Tasmota again, also after the commit.
+2. **Wait at least 2 minutes and do not reset or unplug.** Shelly's firmware starts under Tasmota's bootloader (log: `pt @ 0x10000`), writes a boot state and commits
+   after 90 s. A reset before step 3 is finished starts Tasmota again, also after the commit. **Do not upload anything again in that case:** it would be the second write.
 3. Join the board's Shelly access point and run `python ota.py restore DEVICE`. The installer logs `Boot: cur 00000001, ... update? 1` and installs Shelly's
    bootloader and the newest cached firmware; after a reset the board logs `Shelly OS loader 1.0.3` and `Booting app 1`.
 
-Tested on one board, not on a device in a wall or a socket.
-If a step fails, UART is the way out.
+Not tried: the same after an install that wrote slot 0. Tested on one board, not on a device in a wall or a socket. If a step fails, UART is the way out.
 
 ## Limits and risks
 
-- **Do not count on a way back.** Shelly's bootloader is gone and `restore` does not work directly. The network route works only from one of the two slots,
-  and from the other one the board loops ([below](#going-back-to-shelly-experimental)). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
+- **Do not count on a way back.** Shelly's bootloader is gone and `restore` does not work directly. The network route works only as long as Tasmota was never
+  updated; after an update the board loops ([below](#going-back-to-shelly-experimental)). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
 - **One chip, one board.** ESP32-C3 and the classic ESP32 are refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
   (GPIOs) for the device afterwards, and none is shipped here.
 - **Shelly's file system image is dropped** and the NVS part is wiped, like with ESPHome.
