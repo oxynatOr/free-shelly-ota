@@ -170,3 +170,17 @@ way back above, this covers: install with the slot swap, repeated Tasmota update
 2. Which bootloader does a Tasmota C6 build produce, and do its flash mode, size and frequency match Shelly's (`bootswap` header check)?
 3. Does Tasmota start from `app_0` with Shelly's stock table, and does a Tasmota OTA to `app_1` boot?
 4. Does the file system (`fs_0`) matter, or can the package leave it out?
+
+## Run on a board 2026-11-28: after the port onto 0.8.0, base 2.2.0
+
+Same ESP32-C6 board (8 MB), fresh DevKit image of the official `Mini1G4` 2.2.0 package, package built with `build --tasmota` on the ported branch.
+
+- `send --slot-swap --dry-run`, then `send --slot-swap`: the installer wrote to slot 1, logged `The bootloader will be replaced (current 010003ff, minimum 010009ff)`,
+  moved the partition table (`PT is being moved`) and confirmed the update.
+- Tasmota 16.0.0 started and joined the Wi-Fi of the project file; boot count and uptime showed no restart during the first 2 minutes.
+- Tasmota's web update with the same firmware wrote `app_0` (equal to the file afterwards) and started from it (`otadata` sequence 2).
+- The second `otadata` sector (`0x12000`) held data that is not a valid ESP-IDF entry (CRC does not match), although the package ships that area erased. What wrote
+  it was not examined; the bootloader started the right slot before and after the web update. Not compared with the 2.0.1 runs.
+- eFuse values were the same before and after (flash encryption and secure boot off; one `BLOCK3` bit was already set before this run).
+- Not run: the way back to Shelly, `restore`, a send without `--slot-swap`.
+- `send --slot-swap` needs the official package in the cache, and its warnings speak of ESPHome's bootloader also for a Tasmota package.

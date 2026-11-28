@@ -8,7 +8,7 @@
 the same way `build --compile` does it for ESPHome. `send` then installs it over the network, without UART.
 
 > [!IMPORTANT]
-> **Experimental.** It has run on **one ESP32-C6 dev board** (the `Mini1G4` profile, base firmware 2.0.1), 2026-11-05 and 2026-11-07, and on no real device. Only
+> **Experimental.** It has run on **one ESP32-C6 dev board** (the `Mini1G4` profile, base firmware 2.0.1 on 2026-11-05 and 2026-11-07, 2.2.0 on 2026-11-28), and on no real device. Only
 > ESP32-C6 profiles are accepted; other chips are refused until someone has tried them. Details and measurements: [research notes](research/tasmota.md).
 
 ## What it is
