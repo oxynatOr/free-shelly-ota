@@ -917,7 +917,7 @@ def build_parser() -> argparse.ArgumentParser:
                    help=f"with --compile and Docker: the ESPHome image (default: {compile_.DEFAULT_IMAGE})")
     g.add_argument("--tasmota", type=Path, metavar="YAML",
                    help="experimental: compile Tasmota in Docker with the Wi-Fi/IP/MQTT defaults of this project file and pack it "
-                        "into the official package (ESP32-C6 only so far; the way back is experimental)")
+                        "into the official package (ESP32-C3 and C6, dev boards only so far; the way back is experimental)")
     g = b.add_argument_group("app and bootloader")
     g.add_argument("--esphome-factory", type=Path, metavar="FACTORY.bin",
                    help="also swap in ESPHome's bootloader and a clean otadata from this factory image (same build as "

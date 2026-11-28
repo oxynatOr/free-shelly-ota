@@ -8,8 +8,8 @@
 the same way `build --compile` does it for ESPHome. `send` then installs it over the network, without UART.
 
 > [!IMPORTANT]
-> **Experimental.** It has run on **one ESP32-C6 dev board** (the `Mini1G4` profile, base firmware 2.0.1 on 2026-11-05 and 2026-11-07, 2.2.0 on 2026-11-28), and on no real device. Only
-> ESP32-C6 profiles are accepted; other chips are refused until someone has tried them. Details and measurements: [research notes](research/tasmota.md).
+> **Experimental.** It has run on **two dev boards** (ESP32-C6 as `Mini1G4`, base 2.0.1 and 2.2.0; ESP32-C3 as `RGBCCTBulbG3`, base 2.2.1; 2026-11-05 to 2026-11-28), and on no real device. Only
+> ESP32-C3 and ESP32-C6 profiles are accepted; the classic ESP32 is refused. Devices with the table at `0xf000` have not been tried. Details and measurements: [research notes](research/tasmota.md).
 
 ## What it is
 
@@ -117,8 +117,8 @@ Tasmota; `Expect:` switches off `100-continue`, which its web server does not ha
 Why: Shelly's installer leaves its own boot state in the `otadata` area. Tasmota's first write of an app (an update, or this upload) uses the other half and leaves it
 there; Shelly's app finds it and carries on. A second write overwrites it, and Shelly's app does not make a new one.
 
-Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0), each time as the **first** upload after a
-`send --slot-swap` that wrote slot 1, without UART:
+Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0) and once on an ESP32-C3 board
+(`RGBCCTBulbG3`, 2.2.1, 2026-11-28), each time as the **first** upload after a `send --slot-swap` that wrote slot 1, without UART:
 
 1. Take **Shelly's own app image** (`Mini1G4.bin` inside the official package; 2.0.1 and 2.2.0 were used) and upload it through Tasmota's web update
    (the `curl` calls above, with this file). Tasmota writes it to the other slot and restarts into it.
@@ -127,13 +127,14 @@ Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.
 3. Join the board's Shelly access point and run `python ota.py restore DEVICE`. The installer logs `Boot: cur 00000001, ... update? 1` and installs Shelly's
    bootloader and the newest cached firmware; after a reset the board logs `Shelly OS loader 1.0.3` and `Booting app 1`.
 
-Not tried: the same after an install that wrote slot 0. Tested on one board, not on a device in a wall or a socket. If a step fails, UART is the way out.
+A bulb opens no access point after step 2: switch it on over Bluetooth first (`python ota.py ble call WiFi.SetConfig ...`, [ble](commands.md#ble)), without resetting
+the device. Not tried: the same after an install that wrote slot 0. Tested on dev boards only, not on a device in a wall or a socket. If a step fails, UART is the way out.
 
 ## Limits and risks
 
 - **Do not count on a way back.** Shelly's bootloader is gone and `restore` does not work directly. The network route works only as long as Tasmota was never
   updated; after an update the board loops ([below](#going-back-to-shelly-experimental)). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
-- **One chip, one board.** ESP32-C3 and the classic ESP32 are refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
+- **Two boards.** One ESP32-C6 and one ESP32-C3 dev board, with one profile each. The classic ESP32 is refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
   (GPIOs) for the device afterwards, and none is shipped here.
 - **Shelly's file system image is dropped** and the NVS part is wiped, like with ESPHome.
 - **The installer must write to slot 0**, as for ESPHome; `send` checks it.

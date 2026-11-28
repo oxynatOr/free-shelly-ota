@@ -226,3 +226,18 @@ So the reading above ("a new boot state only from `app_0`") is **wrong**. What f
 state, left by the installer (the "data that is not an ESP-IDF entry" noted for the first run). Tasmota's first app write puts its entry in `0x11000`; a second write goes to
 `0x12000` and destroys Shelly's state. The upload of Shelly's app is itself such a write. So it works only if it is the first one after the install. This is read from the
 sector contents and the outcomes, not from Shelly's or Tasmota's code. Not tried: an install into slot 0; putting a Shelly boot state back over UART.
+
+## Run on a board 2026-11-28: ESP32-C3
+
+An ESP32-C3 (8 MB, flash encryption and secure boot off) taken from a bulb, used as a dev board: DevKit image of `RGBCCTBulbG3` 2.2.1, then
+`build --tasmota` (`tasmota32c3`, Tasmota 16.0.0, firmware 2217360 bytes).
+
+- First build refused: Tasmota's bootloader allows chip revision 0, Shelly's asks for v0.3. The build now sets Tasmota's loader to Shelly's minimum (and still refuses a
+  higher one).
+- A bare board with a bulb firmware opens no access point; it was switched on over BLE (`WiFi.SetConfig` with `is_open: false` and a password; the firmware refused to
+  enable it without one).
+- `send --slot-swap`: slot 1, loader replaced (`current 010003ff, minimum 010009ff`), table moved. Tasmota started and joined the Wi-Fi.
+- Way back as the first upload: `boot part: app_0`, `Write BS0/BS1`, `Committing update (slot 1)`, no `no valid boot state`; then BLE to enable the access point, `restore`,
+  `Installing BL 20272`; after a reset `Shelly OS loader 1.0.3`, `Booting app 1`, 2.2.1.
+- Second install from a fresh image: no restart in 90 s; Tasmota's web update twice, running partition `app_1` -> `app_0` -> `app_1` (Information page, marked `*`).
+- Not tried: a device with the table at `0xf000`, the way back after an update (expected to loop as on the C6), LEDs, buttons.

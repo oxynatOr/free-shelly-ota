@@ -21,7 +21,7 @@ Where the project stands and where it goes next.
 
 ## Next
 
-- **Tasmota (experimental).** `build --tasmota` packs a Tasmota build into the package; it has run on one ESP32-C6 dev board, including Tasmota's own web update
+- **Tasmota (experimental).** `build --tasmota` packs a Tasmota build into the package; it has run on an ESP32-C6 and an ESP32-C3 dev board, including Tasmota's own web update
   ([guide](docs/tasmota.md), [research notes](docs/research/tasmota.md)). Still open: a real device, the ESP32-C3 and classic ESP32 profiles (their bootloader and table offsets), a GPIO template per device,
   and the way back (it worked once over the network on the dev board; UART otherwise).
 - **Slot swap on a real device.** `send --slot-swap` is seen on dev boards, but not on a unit in a wall: the one report so far could not read the target slot (the device's UDP log did not arrive). Needs a Gen3 or Gen4 unit with a readable slot and a UART adapter at hand; a small follow-up for `ota.py inspect` (a note instead of no warning for a table at 0x8000) is also open.

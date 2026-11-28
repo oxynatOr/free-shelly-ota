@@ -1,4 +1,4 @@
-"""Pack a Tasmota image into an official Shelly OTA ZIP (experimental, ESP32-C6 only so far).
+"""Pack a Tasmota image into an official Shelly OTA ZIP (experimental; ESP32-C3 and ESP32-C6, dev boards only so far).
 
 What the package holds (run on an ESP32-C6 dev board 2026-11-05, see docs/research/tasmota.md):
   boot     Tasmota's bootloader; its flash size nibble is set to the device's, the appended SHA-256 recomputed
@@ -26,8 +26,8 @@ from .devicegen import parse_partitions
 from .profile import Profile
 
 TASMOTA_PT_OFFSET = builder.RELOCATED_PT_ADDR   # 0x8000: CONFIG_PARTITION_TABLE_OFFSET of Tasmota's Arduino libs; the same address `build --pt-addr` uses
-SUPPORTED = ("esp32c6",)            # only this chip has been run on a board
-ENVIRONMENTS = {"esp32c6": "tasmota32c6"}
+SUPPORTED = ("esp32c3", "esp32c6")   # both run on dev boards only
+ENVIRONMENTS = {"esp32c3": "tasmota32c3", "esp32c6": "tasmota32c6"}
 DEFAULT_BOOT_MIN_VERSION = "1.0.9"  # above every loader seen (1.0.3), so the installer writes the bootloader
 
 
@@ -154,30 +154,39 @@ def is_tasmota_package(zip_path: Path) -> bool:
 
 def default_environment(profile: Profile) -> str:
     if profile.platform not in SUPPORTED:
-        raise OtaError(f"Tasmota has only been tried on ESP32-C6 devices so far; {profile.name} is {profile.platform}. "
+        raise OtaError(f"Tasmota has only been tried on ESP32-C3 and ESP32-C6 boards so far; {profile.name} is {profile.platform}. "
                        f"See docs/research/tasmota.md.")
     return ENVIRONMENTS[profile.platform]
 
 
 def patch_bootloader(tasmota_boot: bytes, shelly_boot: bytes, platform: str) -> tuple[bytes, list[str]]:
-    """Tasmota's bootloader for the device: flash size taken from Shelly's loader, SHA-256 recomputed.
+    """Tasmota's bootloader for the device: flash size and minimum chip revision taken from Shelly's loader, SHA-256 recomputed.
 
-    Chip, flash mode, frequency and minimum chip revision must already be equal (else OtaError): only the size, which
-    Tasmota's board file sets to 4 MB, is patched.
+    Chip, flash mode and frequency must already be equal (else OtaError). Tasmota's board file sets the size to 4 MB, and
+    Tasmota may allow older chip revisions than Shelly does; both are set to the device's values. A bootloader that asks for
+    a newer chip than Shelly's does is refused.
     """
     mine = bytearray(bootswap.verify_image(tasmota_boot, "Tasmota bootloader"))
     theirs = bootswap.verify_image(shelly_boot, "Shelly bootloader")
-    for label, sl in (("flash mode", slice(2, 3)), ("chip id", slice(12, 14)), ("minimum chip revision", slice(14, 15))):
+    for label, sl in (("flash mode", slice(2, 3)), ("chip id", slice(12, 14))):
         if mine[sl] != theirs[sl]:
-            raise OtaError(bootswap._header_mismatch_message(label, bytes(mine[sl]), theirs[sl], platform))
+            raise OtaError(bootswap._header_mismatch_message(label, bytes(mine[sl]), theirs[sl], platform, "Tasmota"))
     if mine[3] & 0x0F != theirs[3] & 0x0F:
-        raise OtaError(bootswap._header_mismatch_message("flash size/frequency", bytes(mine[3:4]), theirs[3:4], platform))
+        raise OtaError(bootswap._header_mismatch_message("flash size/frequency", bytes(mine[3:4]), theirs[3:4], platform, "Tasmota"))
+    # esp_image_header_t: byte 14 the old revision field, bytes 15-16 the minimum revision (major * 100 + minor)
+    if mine[14] > theirs[14] or int.from_bytes(mine[15:17], "little") > int.from_bytes(theirs[15:17], "little"):
+        raise OtaError(bootswap._header_mismatch_message("minimum chip revision", bytes(mine[14:15]), theirs[14:15], platform, "Tasmota"))
     notes = []
     if mine[3] != theirs[3]:
         notes.append(f"Tasmota's bootloader says {bootswap._describe('flash size/frequency', bytes(mine[3:4]), platform)}; "
                      f"patched to the device's {bootswap._describe('flash size/frequency', theirs[3:4], platform)} "
                      f"and the SHA-256 recomputed.")
+    if mine[14:17] != theirs[14:17]:
+        notes.append("Tasmota's bootloader allows older chip revisions than the device's loader; the minimum revision is set to "
+                     "Shelly's value and the SHA-256 recomputed.")
+    if notes:
         mine[3] = theirs[3]
+        mine[14:17] = theirs[14:17]
         if mine[23] == 1:
             mine[-32:] = hashlib.sha256(bytes(mine[:-32])).digest()
     bootswap.verify_image(bytes(mine), "patched Tasmota bootloader")
@@ -252,7 +261,7 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
                         f"table from 0x{old_pt:x} to 0x{TASMOTA_PT_OFFSET:x}. Shelly's updater is gone after the install. Going back over the "
                         "network worked on a dev board only as long as Tasmota had never been updated; after any Tasmota update it ended in a boot loop that only UART "
                         "ended (read docs/tasmota.md first, do not count on it). Otherwise only UART (with a flash backup) brings the device back. The installer must write the app to slot 0 "
-                        "(send checks that; send --slot-swap helps). Experimental: run on one ESP32-C6 dev board only.")
+                        "(send checks that; send --slot-swap helps). Experimental: run on dev boards only (ESP32-C3 and ESP32-C6).")
         warnings.append("Shelly's file system image is replaced by an erased one; Tasmota formats it on its first start.")
         if "nvs" in parts:
             warnings.append("NVS part is included: applying this package wipes NVS (settings of the stock firmware).")

@@ -20,11 +20,12 @@ from shelly_ota.profile import Profile  # noqa: E402
 C6 = 0x000D
 
 
-def make_image(*, chip=C6, mode=2, size_freq=0x30, app=False, data_len=2000, fill=0x11) -> bytes:
+def make_image(*, chip=C6, mode=2, size_freq=0x30, app=False, data_len=2000, fill=0x11, min_rev=0) -> bytes:
     """A valid ESP image (checksum and appended SHA-256); app=True gives it the app descriptor magic."""
     hdr = bytearray(24)
     hdr[0], hdr[1], hdr[2], hdr[3] = 0xE9, 1, mode, size_freq
     hdr[12:14] = chip.to_bytes(2, "little")
+    hdr[14], hdr[15:17] = min_rev, min_rev.to_bytes(2, "little")
     hdr[23] = 1
     data = bytearray([fill]) * data_len
     if app:
@@ -125,8 +126,9 @@ class ProjectTests(unittest.TestCase):
 
     def test_other_chips_are_refused(self):
         with self.assertRaises(OtaError):
-            tasmota.default_environment(profile(platform="esp32c3"))
+            tasmota.default_environment(profile(platform="esp32"))
         self.assertEqual(tasmota.default_environment(profile()), "tasmota32c6")
+        self.assertEqual(tasmota.default_environment(profile(platform="esp32c3")), "tasmota32c3")
 
 
 class BootloaderTests(unittest.TestCase):
@@ -145,6 +147,18 @@ class BootloaderTests(unittest.TestCase):
         for bad in (dict(mode=3), dict(chip=5), dict(size_freq=0x32)):
             with self.assertRaises(OtaError, msg=str(bad)):
                 tasmota.patch_bootloader(make_image(**bad), make_image(), "esp32c6")
+
+
+    def test_a_lower_minimum_chip_revision_is_raised_to_the_devices(self):
+        out, notes = tasmota.patch_bootloader(make_image(fill=0x44), make_image(min_rev=3), "esp32c3")
+        self.assertEqual((out[14], int.from_bytes(out[15:17], "little")), (3, 3))
+        bootswap.verify_image(out, "patched")
+        self.assertEqual(len(notes), 1)
+
+    def test_a_higher_minimum_chip_revision_is_refused(self):
+        with self.assertRaises(OtaError) as ctx:
+            tasmota.patch_bootloader(make_image(min_rev=3), make_image(), "esp32c3")
+        self.assertIn("The Tasmota bootloader differs", str(ctx.exception))
 
 
 class BuildTests(unittest.TestCase):
