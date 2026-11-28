@@ -212,4 +212,6 @@ Each from a fresh DevKit image (base 2.2.0) and a `send --slot-swap` install.
   `Boot: cur 00000001, new 010003ff, min 010002ff, update? 1`, `Installing new PT1`, `Installing BL 21232`). After a reset: `Shelly OS loader 1.0.3`, `Booting app 1`,
   `Mini1G4 2.2.0`.
 - Reading: Shelly's app writes a new boot state when it starts from `app_0`, not from `app_1`. This is an inference from three runs, not from the code.
-- Not tried: the 2.2.0 app from `app_0`; an even number of web updates; an install without the slot swap.
+- Not tried: an even number of web updates; an install without the slot swap.
+- Fourth run, same day: fresh image, `send --slot-swap`, no web update, the **2.2.0** app: `boot part: app_0`, `Committing update (slot 1)`, then `restore` in the same
+  UART session. After a reset `Shelly OS loader 1.0.3`, `Booting app 1`, `Mini1G4 2.2.0`; no `no valid boot state` line in the whole log. The app version does not decide.

@@ -114,16 +114,16 @@ Tasmota; `Expect:` switches off `100-continue`, which its web server does not ha
 > `app_1`). After one Tasmota web update the upload lands in `app_1`, and Shelly's app then finds no valid boot state and restarts forever (seen on the dev board with
 > the 2.2.0 and with the 2.0.1 app): Tasmota is gone, nothing answers on the network, only UART helps. **If you cannot tell which slot Tasmota runs from, do not do this.**
 
-Seen twice on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, 2026-11-28 with base 2.2.0), without UART:
+Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0), without UART:
 
-1. Right after `send --slot-swap`, take **Shelly's own app image of 2.0.1** (`Mini1G4.bin` inside the official 2.0.1 package) and upload it through Tasmota's web update
+1. Right after `send --slot-swap`, take **Shelly's own app image** (`Mini1G4.bin` inside the official package; 2.0.1 and 2.2.0 were used) and upload it through Tasmota's web update
    (the `curl` calls above, with this file). Tasmota writes it to the other slot and restarts into it.
 2. **Wait at least 2 minutes and do not reset or unplug.** Shelly's firmware starts under Tasmota's bootloader (log: `pt @ 0x10000; boot part: app_0`), writes a boot
    state and commits after 90 s. A reset before step 3 is finished starts Tasmota again, also after the commit.
 3. Join the board's Shelly access point and run `python ota.py restore DEVICE`. The installer logs `Boot: cur 00000001, ... update? 1` and installs Shelly's
    bootloader and the newest cached firmware; after a reset the board logs `Shelly OS loader 1.0.3` and `Booting app 1`.
 
-The 2.2.0 app was only tried from `app_1`, where it looped; from `app_0` it has not been tried. Tested on one board, not on a device in a wall or a socket.
+Tested on one board, not on a device in a wall or a socket.
 If a step fails, UART is the way out.
 
 ## Limits and risks
