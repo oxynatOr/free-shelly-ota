@@ -21,6 +21,7 @@ TOP_PAGES = [
     ("Background and open questions", "background.md"),
     ("Bootloader and slots", "bootloader-and-slots.md"),
     ("Slot swap (experimental)", "slot-swap.md"),
+    ("Tasmota (experimental)", "tasmota.md"),
     ("Recovery over UART", "recovery-uart.md"),
     ("Test on a dev board", "devkit.md"),
     ("Dev board runs", "devkit-runs.md"),
@@ -29,6 +30,7 @@ TOP_PAGES = [
     ("Developer guide", "guide-developers.md"),
     ("Gen1 research", "research/gen1.md"),
     ("AZ Plug research", "research/plugaz.md"),
+    ("Tasmota research", "research/tasmota.md"),
 ]
 
 _LINK = re.compile(r"(\]\()([^)\s#]+)((?:#[^)\s]*)?\))")

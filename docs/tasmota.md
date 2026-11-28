@@ -1,0 +1,140 @@
+# Tasmota instead of ESPHome (experimental)
+
+[← README](../README.md) · [Documentation](README.md) · [Commands](commands.md#build) · [Recovery over UART](recovery-uart.md) · [Research notes](research/tasmota.md)
+
+[🎯 What it is](#what-it-is) · [🪜 Steps](#steps) · [📝 The project file](#the-project-file) · [🔁 Tasmota updates](#updating-tasmota-afterwards) · [⚠️ Limits](#limits-and-risks)
+
+`ota.py build DEVICE --tasmota PROJECT.yaml` compiles [Tasmota](https://github.com/arendst/Tasmota) in Docker and packs it into the official Shelly OTA package,
+the same way `build --compile` does it for ESPHome. `send` then installs it over the network, without UART.
+
+> [!IMPORTANT]
+> **Experimental.** It has run on **one ESP32-C6 dev board** (the `Mini1G4` profile, base firmware 2.0.1), 2026-11-05 and 2026-11-07, and on no real device. Only
+> ESP32-C6 profiles are accepted; other chips are refused until someone has tried them. Details and measurements: [research notes](research/tasmota.md).
+
+## What it is
+
+The package keeps Shelly's partition table bytes, but the installer writes them to `0x8000`, where Tasmota's bootloader and app look for them (Shelly keeps
+them at `0x10000` on the ESP32-C6). Tasmota's own bootloader replaces Shelly's, so no second stage is needed.
+
+| Part | What the package holds |
+| --- | --- |
+| `boot` | Tasmota's `bootloader.bin`, flash size set to the device's, SHA-256 recomputed, `min_version` raised so the installer writes it |
+| `pt` | Shelly's table, unchanged, with the address `0x8000` in the manifest |
+| `otadata` | erased |
+| `app` | Tasmota's `firmware.bin` (about 2.2 MB, the slots have 3 MB) |
+| `fs` | erased (Tasmota formats it on its first start) |
+
+Tasmota then alternates between `app_0` and `app_1` for its own updates. There is no `safeboot` partition in this layout.
+
+## Steps
+
+You need Docker (running), a cached official package (`python ota.py fetch DEVICE`) and a project file.
+
+1. **Write the project file and a `secrets.yaml`** next to it (see below). Keep both out of the repository.
+2. **Check it:**
+
+   ```
+   python ota.py build Mini1G4 --tasmota tasmota.yaml --dry-run
+   ```
+
+3. **Build it.** The first build downloads the PlatformIO platform and compiles Tasmota (about 4 minutes cold, under 2 with the cache):
+
+   ```
+   python ota.py build Mini1G4 --tasmota tasmota.yaml
+   ```
+
+4. **Send it** like any package. If `send` says the installer would write to slot 1, you have two ways
+   ([why](bootloader-and-slots.md#the-app-must-land-in-slot-0)):
+
+   ```
+   python ota.py send Mini1G4 out/Mini1G4-tasmota-<date>.zip --watch 120
+   ```
+
+   - **`restore` first:** `python ota.py restore Mini1G4`, wait about two minutes, send again.
+   - **`--slot-swap` (experimental), no `restore`:** `python ota.py send Mini1G4 out/Mini1G4-tasmota-<date>.zip --slot-swap --watch 120`. `send` reads the target slot and
+     swaps the two app subtypes in the package's table, so the slot the installer writes to is the one Tasmota's bootloader starts. This works with the Tasmota
+     package because its table already sits at a new address (`0x8000`); no `--pt-addr` is needed. Idea and code by [WulffTech](https://github.com/WulffTech)
+     ([#111](https://github.com/oxynatOr/free-shelly-ota/issues/111)); see [Slot swap](slot-swap.md).
+
+With a `wifi:` block Tasmota joins your network right after the restart; without one it opens its own access point.
+
+## The project file
+
+It looks like an ESPHome file, so the [credential check](credential-check.md) reads it unchanged. `!secret name` is taken from `secrets.yaml` next to the file (or
+`--secrets FILE`).
+
+```yaml
+environment: tasmota32c6        # default for the profile's chip
+tag: v16.0.0                    # Tasmota release to build (default: the tool's)
+
+wifi:                           # 2.4 GHz only, the ESP32-C6 has no 5 GHz
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+static_ip:                      # optional; address, gateway and subnet are all required
+  address: <free address>
+  gateway: <router address>
+  subnet: 255.255.255.0
+  dns: <router address>         # default: the gateway
+
+mqtt:                           # optional
+  host: <broker>
+  port: 1883
+  user: tasmota
+  password: !secret mqtt_password
+
+backlog: "Hostname my-plug"     # optional first-start commands (USER_BACKLOG)
+```
+
+The tool turns this into a `user_config_override.h` (`STA_SSID1`, `STA_PASS1`, `WIFI_IP_ADDRESS`, `WIFI_GATEWAY`, `WIFI_SUBNETMASK`, `WIFI_DNS`, `MQTT_*`,
+`USER_BACKLOG`). They are **defaults**: they apply on a fresh file system (the package ships an erased one), settings saved later win. Tasmota still opens its
+own access point if the Wi-Fi cannot be joined.
+
+> [!WARNING]
+> **The Wi-Fi password is in the package in plain text.** `build` and `send` warn about it. Do not share, upload or commit the package.
+> The generated header exists only in a temporary folder and is removed from the Docker volume after the build.
+
+## Updating Tasmota afterwards
+
+Tasmota's own web update works and writes the other slot (checked: `app_1` equals the uploaded file, `otadata` selects it). In a browser it is the normal
+**Firmware Upgrade** page. With `curl` three things are needed, otherwise Tasmota answers "Upload Successful" and changes nothing:
+
+```
+curl -H "Referer: http://<device>/up" http://<device>/up
+curl -H "Expect:" -H "Referer: http://<device>/up" -F "u2=@firmware.bin" http://<device>/u2
+```
+
+The first call opens the upgrade page, which tells Tasmota what kind of file comes; without it the upload is ignored. The `Referer` header is required by
+Tasmota; `Expect:` switches off `100-continue`, which its web server does not handle.
+
+## Going back to Shelly (experimental)
+
+Seen once on the ESP32-C6 dev board (`Mini1G4`, 2.0.1, 2026-11-07), after a Tasmota install made with `--slot-swap`, without UART:
+
+1. Take **Shelly's own app image**, the `app` part of the official package (`Mini1G4.bin` inside the cached ZIP), and upload it through Tasmota's web update
+   (the `curl` calls above, with this file). Tasmota writes it to the other slot and restarts into it.
+2. **Leave the board alone for at least 90 s.** Shelly's firmware starts under Tasmota's bootloader (log: `pt @ 0x10000; boot part: app_0`), writes a fresh boot state and
+   commits it after 90 s (`Commit after 90 seconds`, then `Committing update`). A reset or power cycle before that is a risk.
+3. Join the board's Shelly access point and run `python ota.py restore DEVICE`. The installer logs `The bootloader will be replaced (current 00000001, minimum ...)`,
+   writes Shelly's bootloader and firmware, and the board boots `Shelly OS loader 1.0.3` with the original table at `0x10000`. After a reset it logs `Booting app 1`
+   (committed).
+
+Tested on one board and one firmware, not on a device in a wall or a socket. It is the same route as the [ESPHome way back](slot-swap.md#the-way-back-over-the-network-seen-on-two-boards);
+if a step fails, UART is the way out.
+
+## Limits and risks
+
+- **The way back is experimental.** Shelly's bootloader is gone and `restore` does not work directly; it worked once on a dev board with the steps
+  [below](#going-back-to-shelly-experimental). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
+- **One chip, one board.** ESP32-C3 and the classic ESP32 are refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
+  (GPIOs) for the device afterwards, and none is shipped here.
+- **Shelly's file system image is dropped** and the NVS part is wiped, like with ESPHome.
+- **The installer must write to slot 0**, as for ESPHome; `send` checks it.
+- **eFuses.** The installer logs eFuse lines for an unsigned package (`FW signatures: want 07, got 00`), as with ESPHome packages
+  ([Background](background.md#efuse)). On the dev board flash encryption, secure boot and the download mode were still off afterwards; `BLOCK3` was not read.
+- **Licences.** Tasmota is GPL-3.0. The tool builds it on your machine and does not ship binaries; a package you share contains Tasmota under the GPL
+  (and, with credentials, your secrets: do not share it).
+
+---
+
+[Commands](commands.md#build) · [Bootloader and slots](bootloader-and-slots.md) · [Credential check](credential-check.md) · [Research notes](research/tasmota.md)

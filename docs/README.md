@@ -27,6 +27,7 @@ not work. The README has the short version; these pages have the details.
 | [Commands](commands.md) | `fetch`, `build`, `send`, `restore`, `ble`, `log` and the rest, with all options |
 | [Bootloader and slots](bootloader-and-slots.md) | Why ESPHome's bootloader is shipped, `min_version`, why the app must land in slot 0 |
 | [Slot swap](slot-swap.md) | Experimental: install without a `restore` first, and the way back over the network |
+| [Tasmota (experimental)](tasmota.md) | `build --tasmota`: Tasmota instead of ESPHome, the project file, Tasmota's own updates, the limits |
 | [Troubleshooting](troubleshooting.md) | Header errors, empty log, battery devices, power cycle |
 | [Background](background.md) | Why `send` uses a URL update, the Gen4 signature check, eFuse |
 | [Recovery over UART](recovery-uart.md) | Back to Shelly OS with `esptool` |

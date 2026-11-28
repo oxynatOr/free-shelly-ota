@@ -73,6 +73,7 @@ file.
 | `DEVICE` | yes | | Profile name |
 | `APP.bin` | yes, unless `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
 | `--compile YAML` | no | none | Compile this ESPHome config first and use its `firmware.ota.bin` as `APP.bin` and its `firmware.factory.bin` as `--esphome-factory`; the YAML is also checked (`--esphome-yaml`). Give it instead of `APP.bin`. See [Compile](#compile) |
+| `--tasmota YAML` | no | none | Experimental: compile Tasmota in Docker with the Wi-Fi, IP and MQTT defaults of this project file and pack it into the official package; instead of `APP.bin`. ESP32-C6 profiles only. The way back over the network worked once on a dev board. See [Tasmota](tasmota.md) |
 | `--runner auto\|esphome\|docker` | no | `auto` | Only with `--compile`: how ESPHome is run. `auto` takes the `esphome` command from the PATH, else Docker |
 | `--image NAME:TAG` | no | a fixed ESPHome version | Only with `--compile` and Docker: the ESPHome image |
 | `--esphome-yaml YAML` | no | none | Also check the partition offset and `partitions:` CSV of this config, and run the [credential check](credential-check.md) |
@@ -128,6 +129,10 @@ The config is checked first (before the compile, which takes minutes), then comp
 - **The `esphome` command** keeps its own cache (`~/.cache/esphome`) and writes the build files next to the YAML. Under WSL keep the YAML in the Linux home (`~/...`), not on `/mnt/c` or `/mnt/i`, which is slow.
 - **Image.** The Docker image has a fixed ESPHome version, not `latest`, so the same YAML gives the same build next month. `--image NAME:TAG` takes another one. The `esphome` command is whatever version you installed; for two comparable packages use the same version for both.
 - **Not with `APP.bin`.** Either give the binary or `--compile`; `--runner` and `--image` need `--compile`.
+
+### Tasmota
+
+`--tasmota YAML` is the Tasmota counterpart of `--compile`: the project file (`environment:`, `wifi:`, `static_ip:`, `mqtt:`, `backlog:`) becomes a `user_config_override.h`, Tasmota is built in Docker (own image, volume `free-shelly-tasmota-cache`) and packed with its own bootloader and Shelly's partition table moved to `0x8000`. `--runner`, `--image`, `--esphome-factory`, `--esphome-yaml`, `--drop` and `APP.bin` do not go with it. `--secrets`, `--boot-min-version`, `--fail-on-secrets`, `--tag`, `-o`, `--force` and `--dry-run` do (a dry run checks the project and compiles nothing). Experimental, one dev board so far: [Tasmota](tasmota.md).
 
 ## send
 
