@@ -311,3 +311,21 @@ ESP32-C6 dev board, `Mini1G4` package compiled with the home Wi-Fi, installed wi
 console: with `OtaUrl` at a file on the PC (the board fetched it), then at `http://ota.tasmota.com/tasmota32/release/tasmota32c6.bin`, then
 once more. Each logged `Successful. Restarting` and came back with `CFG: Loaded from File` and its Wi-Fi; no boot loop, also after a
 reset. `app_0` was read as running after the third update; the partition was not read after the others. Afterwards the flash was erased.
+
+## Runs on the C3 board 2026-11-29, and why the way back fails
+
+ESP32-C3 board, `S1G3` 2.2.0, each run from an erased flash plus the `devkit` image, over the board's access points.
+
+- Release package: way back plus `restore` ok; in a separate install two web updates (`app_1` -> `app_0` -> `app_1`).
+- Package with the home Wi-Fi: `Upgrade 1` from a file on the PC and from the release URL, slot changed each time.
+- Shelly with markers: same result as on the C6 (slot 0: all readable in `fs_0`; slot 1: device name and MQTT in `fs_1`).
+- Install into slot 0, then way back: Shelly in `app_1` logged `Old FS @ 0x700000`, `used: 12288` (Tasmota's file system),
+  `Device identifiers set, REBOOT IS REQUIRED`. In the working runs `Old FS @ 0x320000` held about 500 kB.
+- Tried: renaming `fs_0` to `spiffs` in the package's table so that Tasmota would take it. Shelly's installer logged
+  `Slot switch is required`, `Skipping app` (and the download broke off). Dropped.
+- `restore` (Shelly then in slot 0), `send --slot-swap`, way back: ok.
+- After two web updates without a put-back record: `no valid boot state!` loop.
+- Record of `0x12000` saved to a file with Berry after the install, two web updates, put back (`0x11000` erased), upload:
+  `Committing update`, `restore` ok, Shelly's loader boots `app 1`. Also in a run before it up to the commit.
+- One `restore` whose download broke off (`DATA_LOSS`) after `Installing BL`: the board looped on `Booting app 1`.
+- Several `send`s to this board's access point broke off at about 20 % (weak link); repeating them worked.

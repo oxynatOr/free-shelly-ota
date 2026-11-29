@@ -86,9 +86,8 @@ listed there; they are kept in `fw/tasmota/<tag>/`, so later builds need no `--d
 > **No Wi-Fi is set.** After the install Tasmota opens its access point `tasmota-XXXXXX-NNNN` (web page at `http://192.168.4.1`) for 3 minutes. Join it and enter your
 > Wi-Fi there; if you miss the window, restart the device. A device in a wall must be within reach of your PC or phone for this.
 
-Run on the ESP32-C3 (`S1G3`) and ESP32-C6 (`Mini1G4`) dev boards on 2026-11-29 with 16.0.0: install, start, access point and web page. On the C6 board also:
-two web updates with `tasmota32c6.bin` (the app slot changed each time, settings kept, also after a reset) and, in a separate install, the way
-back with `restore`. Neither was run on the C3 board with these images.
+Run on the ESP32-C3 (`S1G3`) and ESP32-C6 (`Mini1G4`) dev boards on 2026-11-29 with 16.0.0: install, start, access point and web page. On both also: two web
+updates (the app slot changed each time, settings kept, also after a reset) and, in a separate install, the way back with `restore`.
 
 ## The project file
 
@@ -145,7 +144,7 @@ Seen on the C6 dev board on 2026-11-29: `send` of package A, back with `restore`
 network, and A's password was found in the NVS partition. No way to prevent this with Tasmota's commands was tried; erasing the NVS partition over UART removes it.
 Whether the old settings let you back in depends on them: with a package built with `wifi:` the access point comes up when that network is gone.
 
-**Shelly's own data stays in the flash.** Tasmota's file manager does not show it, but it can be read out with a serial adapter. Seen on the C6 board
+**Shelly's own data stays in the flash.** Tasmota's file manager does not show it, but it can be read out with a serial adapter. Seen on the C6 and C3 boards
 with made-up values (device name, MQTT server and user, a script, a stored value; no passwords were set): with Shelly running from slot 0,
 all of them were still readable in `fs_0` after Tasmota's install; from slot 1, Tasmota formatted `fs_1`, yet device name, MQTT server and
 user were still readable there. Expect the same of your Wi-Fi and MQTT passwords, which was not tested. To really remove them, erase the
@@ -169,7 +168,7 @@ curl -H "Expect:" -H "Referer: http://<device>/up" -F "u2=@firmware.bin" http://
 The first call opens the upgrade page, which tells Tasmota what kind of file comes; without it the upload is ignored. The `Referer` header is required by
 Tasmota; `Expect:` switches off `100-continue`, which its web server does not handle.
 
-**Over the OTA URL** (`Upgrade 1`) it worked on the C6 board on 2026-11-29, starting from a package compiled with `wifi:`: from a file on a PC
+**Over the OTA URL** (`Upgrade 1`) it worked on the C6 and C3 boards on 2026-11-29, starting from a package compiled with `wifi:`: from a file on a PC
 and from Tasmota's `ota.tasmota.com` release URL. Settings and Wi-Fi were kept. The new image is Tasmota's own, so features of your own
 build are gone after it. This is a Tasmota update too: afterwards there is no way back over the network.
 
@@ -189,12 +188,43 @@ Shelly's firmware and its protections are gone. Before you connect a load:
 ## Going back to Shelly (experimental)
 
 > [!CAUTION]
-> **Only if Tasmota has never been updated since the install.** One Tasmota update (or two, or more) and the route is gone: Shelly's app then finds no valid boot state
-> (`no valid boot state!`) and restarts forever. Tasmota is lost, nothing answers on the network, only UART helps. Seen on the dev board with the 2.0.1 and the 2.2.0
-> app, whichever slot the app landed in. **If you are not sure that no update ever ran, do not do this.**
+> **Decide before you install.** The way back over the network needs two things in the flash, and no Tasmota setting or build flag provides them.
+> Dev boards only; if a step fails, only UART helps.
 
-Why: Shelly's installer leaves its own boot state in the `otadata` area. Tasmota's first write of an app (an update, or this upload) uses the other half and leaves it
-there; Shelly's app finds it and carries on. A second write overwrites it, and Shelly's app does not make a new one.
+| Needed | Why | What to do |
+| --- | --- | --- |
+| **Installed into slot 1** | Shelly's app needs the old file system of the slot it lands in. After an install into slot 0, Tasmota has taken exactly that one (`fs_1`): Shelly finds no files of its own, sets "device identifiers", restarts before it commits, and Tasmota is back (seen on C6 and C3) | If `send` says the installer writes slot 0: `restore` first, wait two minutes, then `send --slot-swap` (run on the C3 board, way back ok) |
+| **Shelly's boot state record** | Shelly's installer leaves it in `otadata`. One Tasmota app write keeps it, a second destroys it: `no valid boot state!`, restarting forever | Do not update Tasmota, or save the record right after the install and put it back ([below](#after-tasmota-updates-keep-shellys-record)) |
+
+**Check before you try:** Tasmota's **Information** page marks the running partition with `*`. Right after the install it is `app_1`. If it is `app_0` after an
+odd number of updates, Shelly would need the file system Tasmota uses: run one more update first (expected from the cause above, not tried).
+
+> [!WARNING]
+> **Keep the connection good during `restore`.** On the C3 board a `restore` whose download broke off had already installed Shelly's loader; the board then
+> restarted forever and needed UART.
+
+### After Tasmota updates: keep Shelly's record
+
+Run on the ESP32-C3 board only (2026-11-29, `S1G3`): install, save, two web updates, put back, way back, `restore`, all fine. It writes raw flash with Tasmota's
+Berry; the commands were sent as `Br ...` in the console (serial), not tried in the web console. The addresses are those of the tables used here.
+
+1. **Right after the install, before any update**, save the record to a file (it survives updates). The answer must be `"4096"`:
+
+   ```
+   Br import flash var f=open('/shbs.bin','w') f.write(flash.read(0x12000,4096)) f.close() var g=open('/shbs.bin','r') var n=size(g.readbytes()) g.close() return n
+   ```
+
+2. **Immediately before the upload of Shelly's app**, put it back. The answer must be `"true"`; if it is not, do not upload:
+
+   ```
+   Br import flash var f=open('/shbs.bin','r') var b=f.readbytes() f.close() assert(size(b)==4096) flash.erase(0x11000,4096) flash.erase(0x12000,4096) flash.write(0x12000,b) return flash.read(0x12000,4096)==b
+   ```
+
+Without a saved file there is no tried way: the record belongs to this device and this install.
+
+### The upload
+
+Without a put-back record, the steps below work **only if Tasmota has never been updated since the install**.
 
 Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.1, twice on 2026-11-28 with base 2.2.0) and twice on an ESP32-C3 board
 (`RGBCCTBulbG3` 2.2.1 and `S1G3` 2.2.0 with its table at `0xf000`), each time as the **first** upload after a `send --slot-swap` that wrote slot 1, without UART:
@@ -209,8 +239,7 @@ Seen three times on the ESP32-C6 dev board (`Mini1G4`, 2026-11-07 with base 2.0.
 A bulb opens no access point after step 2: switch it on over Bluetooth first (`python ota.py ble call WiFi.SetConfig ...`, [ble](commands.md#ble)), without resetting
 the device.
 
-**After an install that wrote slot 0 it did not work** (one try, C6, 2026-11-29): Shelly's app started, set its device identifiers and restarted itself
-before it committed, so Tasmota came back. Nothing was lost, but a second upload would be the second write. Tested on dev boards only, not on a device in a wall or a socket. If a step fails, UART is the way out.
+After an install that wrote slot 0 it did not work (table above); a second upload would then be the second write. Tested on dev boards only, not on a device in a wall or a socket. If a step fails, UART is the way out.
 
 ## Limits and risks
 

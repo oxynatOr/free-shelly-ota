@@ -497,7 +497,8 @@ TASMOTA_SLOT_SWAP_WARNING = (
 
 
 TASMOTA_SLOT_0_TEXT = ("The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back to Shelly over the "
-                       f"network after this install (the one try from slot 0 failed), only UART. See {TASMOTA_DOC}.")
+                       f"network after this install (Tasmota takes the file system Shelly would need), only UART. For a way back, stop here, run "
+                       f"'ota.py restore' first, wait two minutes and send again with --slot-swap. See {TASMOTA_DOC}.")
 
 
 def tasmota_way_back_text(target: int | None) -> str:
