@@ -290,3 +290,17 @@ packages with different made-up Wi-Fi names (A, B).
    partition held A's name and password, nothing of B.
 4. Way back from slot 0: upload accepted, Shelly's app started in `app_1`, logged `Device identifiers set, REBOOT IS REQUIRED`, restarted before
    any commit; Tasmota ran again (`Loaded from File`). Not repeated. The board was erased and flashed with the release image.
+
+## Run on a board 2026-11-29: release images, and what is left of Shelly's data
+
+ESP32-C6 dev board, each run from an erased flash plus the `devkit` image, installed with `send`, over the board's access points.
+
+- Release package, then Shelly's app over Tasmota's web update as first write: committed, `restore` ok, `Booting app 1` after a reset.
+- Release package, then `tasmota32c6.bin` twice over the web update: `app_1` -> `app_0` -> `app_1`, `CFG: Loaded from File` each time,
+  still `app_1` after a reset.
+- Shelly configured with markers (device name, MQTT server and user, script name and code, one KVS value; no passwords), then the
+  release package. Marker hits in the raw partitions; `nvs` had none before and after, Tasmota's file manager listed only
+  `.drvset000` and `.settings`:
+  - Shelly in slot 0 (data in `fs_0`, installer wrote slot 1): `fs_0` held every marker after the install.
+  - Shelly in slot 1 (after a `restore`; data in `fs_1`, installer wrote slot 0): `fs_1` still held device name, MQTT server and user;
+    the script and the stored value were gone.

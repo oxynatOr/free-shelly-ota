@@ -86,8 +86,9 @@ listed there; they are kept in `fw/tasmota/<tag>/`, so later builds need no `--d
 > **No Wi-Fi is set.** After the install Tasmota opens its access point `tasmota-XXXXXX-NNNN` (web page at `http://192.168.4.1`) for 3 minutes. Join it and enter your
 > Wi-Fi there; if you miss the window, restart the device. A device in a wall must be within reach of your PC or phone for this.
 
-Run on the ESP32-C3 (`S1G3`) and ESP32-C6 (`Mini1G4`) dev boards on 2026-11-29 with 16.0.0: install, start, access point and web page. Not run with these images:
-Tasmota's web update and the way back.
+Run on the ESP32-C3 (`S1G3`) and ESP32-C6 (`Mini1G4`) dev boards on 2026-11-29 with 16.0.0: install, start, access point and web page. On the C6 board also:
+two web updates with `tasmota32c6.bin` (the app slot changed each time, settings kept, also after a reset) and, in a separate install, the way
+back with `restore`. Neither was run on the C3 board with these images.
 
 ## The project file
 
@@ -143,6 +144,12 @@ device. `ap_on_failure: false` under `wifi:` keeps Tasmota's behaviour. Seen on 
 Seen on the C6 dev board on 2026-11-29: `send` of package A, back with `restore`, `send` of package B. Tasmota logged `CFG: Loaded from NVS` and still used A's
 network, and A's password was found in the NVS partition. No way to prevent this with Tasmota's commands was tried; erasing the NVS partition over UART removes it.
 Whether the old settings let you back in depends on them: with a package built with `wifi:` the access point comes up when that network is gone.
+
+**Shelly's own data stays in the flash.** Tasmota's file manager does not show it, but it can be read out with a serial adapter. Seen on the C6 board
+with made-up values (device name, MQTT server and user, a script, a stored value; no passwords were set): with Shelly running from slot 0,
+all of them were still readable in `fs_0` after Tasmota's install; from slot 1, Tasmota formatted `fs_1`, yet device name, MQTT server and
+user were still readable there. Expect the same of your Wi-Fi and MQTT passwords, which was not tested. To really remove them, erase the
+whole flash over UART before you give a device away.
 
 **File system.** Shelly's partitions are named `fs_0` and `fs_1`. Tasmota looks for one named `spiffs` and, finding none, takes **`fs_1`**, whichever slot it runs
 from, and keeps a copy of its settings there (`/.settings`). In the run above both partitions held only Shelly's files after `restore`. With parts written over
@@ -207,7 +214,7 @@ before it committed, so Tasmota came back. Nothing was lost, but a second upload
   updated; after an update the board loops ([below](#going-back-to-shelly-experimental)). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
 - **Two boards.** One ESP32-C6 and one ESP32-C3 dev board, with three profiles. The classic ESP32 is refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
   (GPIOs) for the device afterwards, and none is shipped here.
-- **Not tried:** Tasmota's update over the OTA URL (only the file upload was run), and web update and way back with the release images.
+- **Not tried:** Tasmota's update over the OTA URL (only the file upload was run).
 - **Shelly's file system image is dropped.** The package has an `nvs` part, but an earlier Tasmota's settings survived it
   ([Settings from an earlier Tasmota](#settings-from-an-earlier-tasmota)).
 - **The installer must write to slot 0**, as for ESPHome; `send` checks it.
