@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import http.client
 import http.server
 import json
 import re
@@ -159,16 +160,26 @@ class FakeRpcShelly:
 
     def download(self, url):
         """Fetch the ZIP; with `slow` in small steps and pauses."""
-        with urllib.request.urlopen(url) as resp:
-            if not self.slow:
+        if not self.slow:
+            with urllib.request.urlopen(url) as resp:
                 resp.read()
-                return
-            step, pause = self.slow
-            try:
+            return
+        step, pause = self.slow
+        u = urllib.parse.urlsplit(url)
+        conn = http.client.HTTPConnection(u.hostname, u.port)
+        conn.sock = sock = socket.socket()
+        # a small receive window like a device: else the PC's kernel takes much of the ZIP ahead of what was read (Linux)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32 * 1024)
+        try:
+            sock.connect((u.hostname, u.port))
+            conn.request("GET", u.path)
+            with conn.getresponse() as resp:
                 while resp.read(step):
                     time.sleep(pause)
-            except OSError:
-                pass   # the PC stopped serving
+        except OSError:
+            pass   # the PC stopped serving
+        finally:
+            conn.close()
 
     def finish_update(self, url):
         """Like the real device: the download takes a moment, progress is reported, then success (or an error)."""
