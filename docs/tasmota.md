@@ -37,7 +37,7 @@ You need Docker (running), a cached official package (`python ota.py fetch DEVIC
    python ota.py build Mini1G4 --tasmota tasmota.yaml --dry-run
    ```
 
-3. **Build it.** The first build downloads the PlatformIO platform and compiles Tasmota (about 4 minutes cold, under 2 with the cache):
+3. **Build it.** The first build downloads the PlatformIO platform and compiles Tasmota (about 4 minutes cold, about 2 with the downloads cached):
 
    ```
    python ota.py build Mini1G4 --tasmota tasmota.yaml
@@ -111,7 +111,8 @@ own access point if the Wi-Fi cannot be joined.
 
 > [!WARNING]
 > **The Wi-Fi password is in the package in plain text.** `build` and `send` warn about it. Do not share, upload or commit the package.
-> The generated header exists only in a temporary folder and is removed from the Docker volume after the build.
+> After every build, also a failed one, the tool removes from the Docker volume what was made from your settings (header, binaries, objects, Tasmota's copies);
+> the Tasmota source and the toolchain stay cached, so the next build compiles Tasmota again (a few minutes) but downloads nothing.
 
 ## Updating Tasmota afterwards
 

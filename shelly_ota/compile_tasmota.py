@@ -41,7 +41,8 @@ def build_command(environment: str, project: Path, image: str = DEFAULT_IMAGE, *
     source tree inside the container, so nothing is written to the checkout.
     """
     project = Path(project).resolve()
-    cmd = ["docker", "run", "--rm", "-v", f"{CACHE_VOLUME}:{_SRC}", "-v", f"{project}:/project:ro"]
+    cmd = ["docker", "run", "--rm", "-v", f"{CACHE_VOLUME}:{_SRC}", "-v", f"{project}:/project:ro",
+           "-e", "PLATFORMIO_BUILD_CACHE_DIR=/tmp/pio-build-cache"]   # compiled objects must not outlive the build
     if uid_gid is not None:
         cmd += ["-e", f"HOST_UID={uid_gid[0]}", "-e", f"HOST_GID={uid_gid[1]}"]
     return cmd + [image, "pio", "run", "-e", environment]
@@ -63,12 +64,24 @@ def prepare_command(project: Path, image: str = DEFAULT_IMAGE, *, tag: str = DEF
 
 def copy_back_command(project: Path, environment: str, image: str = DEFAULT_IMAGE) -> list[str]:
     """Copy the environment's binaries from the volume to <project>/.tasmota/<environment>/ (the project mount is read-only
-    for the build, so this step mounts it writable). The override header, which may hold credentials, is removed from the volume."""
+    for the build, so this step mounts it writable)."""
     script = (f'mkdir -p /project/.tasmota/{environment} && cd {_SRC}/.pio/build/{environment} && '
-              f'cp -p bootloader.bin partitions.bin firmware.bin firmware.factory.bin /project/.tasmota/{environment}/; '
-              f'rc=$?; rm -f {_SRC}/tasmota/user_config_override.h; exit $rc')
+              f'cp -p bootloader.bin partitions.bin firmware.bin firmware.factory.bin /project/.tasmota/{environment}/')
     return ["docker", "run", "--rm", "-v", f"{CACHE_VOLUME}:{_SRC}", "-v", f"{Path(project).resolve()}:/project",
             "--entrypoint", "sh", image, "-c", script]
+
+
+# Everything in the volume that is made from the override header and so may hold the Wi-Fi and MQTT passwords: the header
+# itself, the build folders (binaries, ELF, objects), Tasmota's copies in build_output, the generated list of all defines, and
+# an object cache of an older version of this tool. The source tree and the downloaded toolchain stay.
+_LEFTOVERS = ("tasmota/user_config_override.h", "tasmota/tasmota_defines_for_berry.h", "tasmota/tasmota_defines_for_berry.be",
+              ".pio/build", "build_output", ".cache")
+
+
+def cleanup_command(image: str = DEFAULT_IMAGE) -> list[str]:
+    """Remove what the build made from the volume."""
+    script = "rm -rf " + " ".join(f"{_SRC}/{name}" for name in _LEFTOVERS)
+    return ["docker", "run", "--rm", "-v", f"{CACHE_VOLUME}:{_SRC}", "--entrypoint", "sh", image, "-c", script]
 
 
 def ensure_image(image: str, run: Callable[..., "subprocess.CompletedProcess"] = subprocess.run) -> None:
@@ -112,13 +125,22 @@ def compile_tasmota(project: Path, environment: str, image: str = DEFAULT_IMAGE,
     stale = Path(project) / ".tasmota" / environment
     if stale.is_dir():
         shutil.rmtree(stale)      # a failed build must not hand back the files of an earlier one
-    for cmd in (prepare_command(project, image, tag=tag), build_command(environment, project, image, tag=tag),
-                copy_back_command(project, environment, image)):
+    try:
+        for step, cmd in (("preparing the source", prepare_command(project, image, tag=tag)),
+                          ("compile", build_command(environment, project, image, tag=tag)),
+                          ("copying the binaries", copy_back_command(project, environment, image))):
+            try:
+                done = run(cmd, check=False)
+            except OSError as e:
+                raise CompileError(f"Could not start docker: {e}") from e
+            if done.returncode != 0:
+                raise CompileError(f"The Tasmota build failed at '{step}' (exit code {done.returncode}). The messages above say why.")
+    finally:      # also after a failed or interrupted build: no passwords stay in the volume
         try:
-            done = run(cmd, check=False)
-        except OSError as e:
-            raise CompileError(f"Could not start docker: {e}") from e
-        if done.returncode != 0:
-            raise CompileError(f"The Tasmota build failed at '{cmd[-1][:60] if cmd[-2] == '-c' else 'compile'}' "
-                               f"(exit code {done.returncode}). The messages above say why.")
+            cleaned = run(cleanup_command(image), check=False).returncode == 0
+        except OSError:
+            cleaned = False
+        if not cleaned:
+            print(f"WARNING: the build output could not be removed from the Docker volume {CACHE_VOLUME}; it may hold your "
+                  "Wi-Fi password.")
     return find_binaries(project, environment, since=started)

@@ -21,6 +21,17 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(cmd[-4:], ["pio", "run", "-e", "tasmota32c6"])
         self.assertIn("HOST_UID=1000", cmd)
 
+    def test_the_object_cache_stays_inside_the_build_container(self):
+        cmd = ct.build_command("tasmota32c6", Path("proj"))
+        self.assertIn("PLATFORMIO_BUILD_CACHE_DIR=/tmp/pio-build-cache", cmd)
+
+    def test_cleanup_removes_what_can_hold_the_passwords_and_keeps_source_and_toolchain(self):
+        script = ct.cleanup_command()[-1]
+        for gone in ("user_config_override.h", ".pio/build", "build_output", "tasmota_defines_for_berry.h", "/.cache"):
+            self.assertIn(gone, script)
+        self.assertNotIn(".pio-core", script)
+        self.assertNotIn("rm -rf /tasmota ", script + " ")
+
     def test_prepare_pins_the_tag(self):
         cmd = ct.prepare_command(Path("proj"), tag="v15.0.1")
         self.assertIn("--branch v15.0.1", cmd[-1])
@@ -58,7 +69,8 @@ class CompileTests(unittest.TestCase):
                 return Done(0)
 
             result = ct.compile_tasmota(Path(d), "tasmota32c6", which=lambda _: "docker", run=run)
-            self.assertEqual(len(calls), 5)   # info, image inspect, prepare, build, copy back
+            self.assertEqual(len(calls), 6)   # info, image inspect, prepare, build, copy back, cleanup
+            self.assertIn("rm -rf", calls[-1][-1])
             self.assertEqual(result.app.name, "firmware.bin")
             self.assertIsNone(result.bootloader)
 
@@ -73,6 +85,18 @@ class CompileTests(unittest.TestCase):
             self.assertEqual(calls[-1][:3], ["docker", "build", "-t"])
             with self.assertRaises(CompileError):
                 ct.ensure_image("someone/else:1", run)
+
+    def test_a_failed_build_is_cleaned_up_too(self):
+        with tempfile.TemporaryDirectory() as d:
+            calls = []
+
+            def run(cmd, **kw):
+                calls.append(cmd)
+                return Done(1 if "pio" in cmd else 0)
+
+            with self.assertRaises(CompileError):
+                ct.compile_tasmota(Path(d), "tasmota32c6", which=lambda _: "docker", run=run)
+            self.assertIn("rm -rf", calls[-1][-1])
 
     def test_failed_build(self):
         with tempfile.TemporaryDirectory() as d:
