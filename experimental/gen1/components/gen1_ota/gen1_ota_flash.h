@@ -31,6 +31,10 @@ static_assert(STAGE + MAX_IMAGE <= STAGE_LIMIT, "staging area overlaps the ESPHo
 // Shared by the 8267 receiver (gen1_ota.cpp) and the ESPHome OTA backend (gen1_ota_backend.cpp).
 uint32_t le32(const uint8_t *p);
 bool layout_ok(uint32_t *buf);  // buf: 4 kB, 4-byte aligned
+// The SDK takes the flash size from the header at address 0 and keeps its parameters in the last 16 kB of that size. If it
+// takes the flash for too small, they lie inside the staging area: the app would crash after an install. No update then.
+uint32_t sdk_flash_size();
+inline bool sdk_flash_ok() { return sdk_flash_size() >= STAGE_LIMIT + 0x4000; }
 // rBoot image check of the staged image (STAGE .. STAGE + size); nullptr = fine, else the reason
 const char *check_image(uint32_t size, uint32_t *tmp);
 // Copies the staged image over slot 0 from IRAM and lets the watchdog reset the chip; never returns

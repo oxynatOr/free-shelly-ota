@@ -26,8 +26,6 @@ extern "C" {
 #include <c_types.h>
 #include <spi_flash.h>
 #include <user_interface.h>
-// ROM variable: pointer to the SDK's SpiFlashChip { deviceId, chip_size, ... }, bound under a private name
-extern uint32_t *gen1_flashchip __asm__("flashchip");
 }
 
 #include "gen1_ota_flash.h"
@@ -108,14 +106,15 @@ OTAResponseTypes ESP8266OTABackend::begin(size_t image_size, OTAType ota_type) {
     this->abort();
     return OTA_RESPONSE_ERROR_WRONG_CURRENT_FLASH_CONFIG;
   }
+  if (!gen1_ota::sdk_flash_ok()) {
+    ESP_LOGE(TAG, "the SDK takes the flash for %u bytes (header at address 0), too small for the staging area",
+             (unsigned) gen1_ota::sdk_flash_size());
+    this->abort();
+    return OTA_RESPONSE_ERROR_WRONG_CURRENT_FLASH_CONFIG;
+  }
   this->bytes_received_ = 0;
   this->buffer_len_ = 0;  // fill level of the staging sector buffer
   this->md5_set_ = false;
-  // The SDK's flash routines refuse sectors beyond the size it took from the flash header (0xf0 / unknown on some images: 512 kB
-  // seen), the staging area lies above. Use the size of the chip itself.
-  uint32_t sdk_size = gen1_flashchip != nullptr ? gen1_flashchip[1] : 0, real_size = ESP.getFlashChipRealSize();
-  ESP_LOGD(TAG, "flash: SDK %u, chip %u", (unsigned) sdk_size, (unsigned) real_size);
-  if (gen1_flashchip != nullptr && real_size > sdk_size && real_size <= 0x1000000) gen1_flashchip[1] = real_size;
   wifi_set_sleep_type(NONE_SLEEP_T);
   esp8266::preferences_prevent_write(true);
   this->md5_.init();

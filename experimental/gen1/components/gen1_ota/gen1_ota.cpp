@@ -20,6 +20,8 @@ int gen1_rom_spi_write(uint32_t addr, void *src, uint32_t size) __asm__("SPIWrit
 int gen1_rom_spi_erase(uint32_t sector) __asm__("SPIEraseSector");
 int gen1_rom_spi_unlock(void) __asm__("SPIUnlock");
 void gen1_rom_cache_off(void) __asm__("Cache_Read_Disable");
+// ROM variable: pointer to the SDK's SpiFlashChip { deviceId, chip_size, ... }, bound under a private name
+extern uint32_t *gen1_flashchip __asm__("flashchip");
 
 // SDK 2.2.x of the Arduino core puts the RF calibration at flash size - 0x4000 = 0x1FC000, which is where the stock firmware
 // keeps its RF init data: after the first ESPHome boot the stock would boot-loop. The component adds
@@ -49,6 +51,8 @@ static uint32_t crc32_update(uint32_t crc, const uint8_t *p, size_t n) {
 }
 
 uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((uint32_t) p[3] << 24); }
+
+uint32_t sdk_flash_size() { return gen1_flashchip != nullptr ? gen1_flashchip[1] : 0; }
 
 // rBoot config sector: [0]=0xE1 magic, [1]=version, [3]=current rom, [5]=rom count, [6]=previous rom, [7]=unconfirmed flag,
 // [9]=set to 1 by the stock's updater (found on a real plug; the stock does not write a new package while it is 1; `revert` clears it),
@@ -200,6 +204,8 @@ void Gen1OTAComponent::on_safe_shutdown() {
 
 void Gen1OTAComponent::setup() {
   if (this->legacy_ && this->password_.empty()) this->mark_failed();
+  if (!sdk_flash_ok())
+    ESP_LOGE(TAG, "the SDK takes the flash for %u bytes (header at address 0): updates are refused", (unsigned) sdk_flash_size());
   // Diagnosis only, no influence on the boot: why did the chip start? After an install it is always the hardware watchdog (the
   // installer waits for it), a power cut by a co-processor shows as "Power on" / "External System".
   const rst_info *ri = ESP.getResetInfoPtr();
@@ -319,6 +325,7 @@ void Gen1OTAComponent::handle_(WiFiClient &c) {
   uint8_t *b = reinterpret_cast<uint8_t *>(buf);
   const char *err = nullptr;
   if (!layout_ok(buf)) err = "ERR layout (not a Shelly Gen1 rBoot layout)\n";
+  if (!err && !sdk_flash_ok()) err = "ERR flashsize (the SDK takes the flash for too small, see the README)\n";
   if (!err) {  // header, password and layout are fine: the client may send the image now
     c.print("READY\n");
     c.flush();

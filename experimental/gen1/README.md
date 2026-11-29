@@ -193,7 +193,7 @@ The device has to end up with the **stock firmware in slot 1** (the fallback) an
 
 1. Device sends 16 random bytes (nonce).
 2. Client sends `"G1OT"`, u32 size, u32 crc32 (zlib), little endian, then `HMAC-SHA256(password, nonce || those 12 bytes)`.
-3. Device answers `READY\n`, or `ERR auth`, `ERR size`, `ERR layout` and closes (a wrong password also costs one second).
+3. Device answers `READY\n`, or `ERR auth`, `ERR size`, `ERR layout`, `ERR flashsize` and closes (a wrong password also costs one second).
 4. Client sends the image. The device stages it, verifies CRC and image structure, answers `OK\n` (or `ERR crc`, `ERR verify`,
    `ERR flash`, `ERR image`, `ERR receive`) and installs.
 
@@ -236,6 +236,10 @@ Host side: `python -m pytest tests` (conversion, image check, protocol against a
 "unknown" it assumed 512 kB and read its parameters from 0x7C000, inside the staging area: the app crashed in the Wi-Fi start after
 an update, and the stock firmware in the other slot restarted in a loop. With a 2 MB header both work. A factory dump of one Shelly
 H&T says 2 MB. On a dev board, flash with `esptool write-flash -fm dout -fs 2MB -ff 40m`.
+
+Since then the component refuses an update (both ways) when the SDK's parameter area would lie inside the staging area: port 8267
+answers `ERR flashsize`, ESPHome's OTA says "ESP has been flashed with wrong flash size" (its advice to change the `board` option
+does not help here), and the log says it at the start. `revert` still works. Tried on the D1 mini with both headers (2026-11-29).
 
 ## What is not tested
 
