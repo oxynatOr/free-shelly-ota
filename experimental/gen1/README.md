@@ -239,7 +239,8 @@ H&T says 2 MB. On a dev board, flash with `esptool write-flash -fm dout -fs 2MB 
 
 Since then the component refuses an update (both ways) when the SDK's parameter area would lie inside the staging area: port 8267
 answers `ERR flashsize`, ESPHome's OTA says "ESP has been flashed with wrong flash size" (its advice to change the `board` option
-does not help here), and the log says it at the start. `revert` still works. Tried on the D1 mini with both headers (2026-11-29).
+does not help here), and the log says it at the start. `revert` does not work then either: it answers `ERR stock`, because the SDK
+cannot read the other slot, and the app keeps running. Only a UART flash helps. Tried on the D1 mini with both headers (2026-11-29).
 
 ## What is not tested
 
