@@ -169,6 +169,10 @@ curl -H "Expect:" -H "Referer: http://<device>/up" -F "u2=@firmware.bin" http://
 The first call opens the upgrade page, which tells Tasmota what kind of file comes; without it the upload is ignored. The `Referer` header is required by
 Tasmota; `Expect:` switches off `100-continue`, which its web server does not handle.
 
+**Over the OTA URL** (`Upgrade 1`) it worked on the C6 board on 2026-11-29, starting from a package compiled with `wifi:`: from a file on a PC
+and from Tasmota's `ota.tasmota.com` release URL. Settings and Wi-Fi were kept. The new image is Tasmota's own, so features of your own
+build are gone after it. This is a Tasmota update too: afterwards there is no way back over the network.
+
 ## After the install: make it safe
 
 Shelly's firmware and its protections are gone. Before you connect a load:
@@ -214,7 +218,6 @@ before it committed, so Tasmota came back. Nothing was lost, but a second upload
   updated; after an update the board loops ([below](#going-back-to-shelly-experimental)). Otherwise only UART with a flash backup brings Shelly firmware back ([Recovery over UART](recovery-uart.md)).
 - **Two boards.** One ESP32-C6 and one ESP32-C3 dev board, with three profiles. The classic ESP32 is refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
   (GPIOs) for the device afterwards, and none is shipped here.
-- **Not tried:** Tasmota's update over the OTA URL (only the file upload was run).
 - **Shelly's file system image is dropped.** The package has an `nvs` part, but an earlier Tasmota's settings survived it
   ([Settings from an earlier Tasmota](#settings-from-an-earlier-tasmota)).
 - **The installer must write to slot 0**, as for ESPHome; `send` checks it.

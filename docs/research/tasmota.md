@@ -304,3 +304,10 @@ ESP32-C6 dev board, each run from an erased flash plus the `devkit` image, insta
   - Shelly in slot 0 (data in `fs_0`, installer wrote slot 1): `fs_0` held every marker after the install.
   - Shelly in slot 1 (after a `restore`; data in `fs_1`, installer wrote slot 0): `fs_1` still held device name, MQTT server and user;
     the script and the stored value were gone.
+
+## Run on a board 2026-11-29: update over the OTA URL
+
+ESP32-C6 dev board, `Mini1G4` package compiled with the home Wi-Fi, installed with `send --slot-swap`, then `Upgrade 1` over the serial
+console: with `OtaUrl` at a file on the PC (the board fetched it), then at `http://ota.tasmota.com/tasmota32/release/tasmota32c6.bin`, then
+once more. Each logged `Successful. Restarting` and came back with `CFG: Loaded from File` and its Wi-Fi; no boot loop, also after a
+reset. `app_0` was read as running after the third update; the partition was not read after the others. Afterwards the flash was erased.
