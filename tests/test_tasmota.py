@@ -131,6 +131,33 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(tasmota.default_environment(profile(platform="esp32c3")), "tasmota32c3")
 
 
+class DeviceTests(unittest.TestCase):
+    def test_a_slot_too_small_for_tasmota_is_refused_also_with_the_override(self):
+        for allow in (False, True):
+            with self.assertRaisesRegex(OtaError, "does not fit"):
+                tasmota.check_device(profile(app_slot_size=0x190000), allow)
+
+    def test_unsuitable_devices_need_the_override(self):
+        for name in tasmota.UNSUITABLE:
+            with self.assertRaisesRegex(OtaError, "--allow-unsuitable"):
+                tasmota.check_device(profile(name=name))
+            self.assertIn(name, tasmota.check_device(profile(name=name), True)[0])
+
+    def test_other_devices_pass_without_a_warning(self):
+        self.assertEqual(tasmota.check_device(profile()), [])
+
+    def test_unsuitable_names_are_real_profiles(self):
+        devices = Path(__file__).resolve().parent.parent / "devices"
+        self.assertEqual([n for n in tasmota.UNSUITABLE if not (devices / f"{n}.yaml").is_file()], [])
+
+    def test_wifi_opens_the_access_point_on_failure_unless_switched_off(self):
+        on = tasmota.override_header(tasmota.Project(wifi={"ssid": "x"}))
+        off = tasmota.override_header(tasmota.Project(wifi={"ssid": "x", "ap_on_failure": False}))
+        self.assertIn("#define WIFI_CONFIG_TOOL WIFI_MANAGER", on)
+        self.assertNotIn("WIFI_CONFIG_TOOL", off)
+        self.assertNotIn("WIFI_CONFIG_TOOL", tasmota.override_header(tasmota.Project()))
+
+
 class BootloaderTests(unittest.TestCase):
     def test_size_nibble_is_patched_and_digest_stays_valid(self):
         mine = make_image(size_freq=0x20, fill=0x44)

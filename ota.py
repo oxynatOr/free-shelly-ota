@@ -468,7 +468,9 @@ def _build_tasmota(args, p, wanted) -> None:
             raise builder.OtaError(f"--tasmota cannot be combined with {name}.")
     if args.runner != "auto" or args.image:
         raise builder.OtaError("--runner and --image only go with --compile (Tasmota is always built with Docker).")
-    default_env = tasmota.default_environment(p)      # refuses chips that were not tried
+    for warning in tasmota.check_device(p, args.allow_unsuitable):
+        ui.say(f"WARNING: {warning}")
+    default_env = tasmota.default_environment(p)
     project = tasmota.load_project(args.tasmota, args.secrets)
     environment = project.environment or default_env
     output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, Path("tasmota"), tag=builder.check_tag(args.tag))
@@ -510,7 +512,9 @@ def _build_tasmota_release(args, p, wanted) -> None:
             raise builder.OtaError(f"--tasmota-release cannot be combined with {name}.")
     if args.runner != "auto" or args.image:
         raise builder.OtaError("--runner and --image only go with --compile.")
-    environment = tasmota.default_environment(p)      # refuses chips that were not tried
+    for warning in tasmota.check_device(p, args.allow_unsuitable):
+        ui.say(f"WARNING: {warning}")
+    environment = tasmota.default_environment(p)
     release = tasmota_release.check_tag(args.tasmota_release)
     output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, Path("tasmota-release"), tag=builder.check_tag(args.tag))
     would_replace = output.exists() and args.output is None and not args.force
@@ -536,6 +540,8 @@ def cmd_build(args) -> None:
         return _build_tasmota_release(args, p, wanted)
     if args.tasmota:
         return _build_tasmota(args, p, wanted)
+    if args.allow_unsuitable:
+        raise builder.OtaError("--allow-unsuitable only goes with --tasmota or --tasmota-release.")
     if not args.compile and not args.app:
         raise builder.OtaError("Give APP.bin, or --compile YAML to build it from an ESPHome config.")
     if not args.compile and (args.runner != "auto" or args.image):
@@ -950,6 +956,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--tasmota-release", nargs="?", const=compile_tasmota.DEFAULT_TAG, metavar="TAG",
                    help="experimental: pack Tasmota's own release images (default tag: %(const)s) instead of compiling; no Wi-Fi is "
                         "set, and --download fetches them from GitHub")
+    g.add_argument("--allow-unsuitable", action="store_true",
+                   help="with --tasmota or --tasmota-release: build also for a device Tasmota is not expected to work on "
+                        "(battery, radar, unsupported LED chip); for tests")
     g = b.add_argument_group("app and bootloader")
     g.add_argument("--esphome-factory", type=Path, metavar="FACTORY.bin",
                    help="also swap in ESPHome's bootloader and a clean otadata from this factory image (same build as "

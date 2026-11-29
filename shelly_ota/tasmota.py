@@ -29,6 +29,13 @@ TASMOTA_PT_OFFSET = builder.RELOCATED_PT_ADDR   # 0x8000: CONFIG_PARTITION_TABLE
 SUPPORTED = ("esp32c3", "esp32c6")   # both run on dev boards only
 ENVIRONMENTS = {"esp32c3": "tasmota32c3", "esp32c6": "tasmota32c6"}
 DEFAULT_BOOT_MIN_VERSION = "1.0.9"  # above every loader seen (1.0.3), so the installer writes the bootloader
+MIN_APP_SLOT = 0x230000             # Tasmota 16.0.0 is about 2.2 MB; the Gen2 C3 "Mini" devices have 1.6 MB slots
+# Devices the package would build for, but where plain Tasmota is not expected to work (none of them was tried).
+UNSUITABLE = {
+    "HTG3": "it runs on batteries and this build is not set up for deep sleep, so expect empty batteries",
+    "PresenceG4": "no Tasmota support for its presence sensor is known",
+    "RGBCCTBulbG3": "Tasmota 16.0.0 has no driver for its LED chip (KP18068), so the lamp would stay dark",
+}
 
 
 @dataclass
@@ -79,11 +86,13 @@ def load_project(path: Path, secrets_file: Path | None = None) -> Project:
 
     project = Project(
         environment=value(raw.get("environment")), tag=value(raw.get("tag")),
-        wifi=block("wifi", ("ssid", "password")),
+        wifi=block("wifi", ("ssid", "password", "ap_on_failure")),
         static_ip=block("static_ip", ("address", "gateway", "subnet", "dns", "dns2")),
         mqtt=block("mqtt", ("host", "port", "user", "password")),
         backlog=value(raw.get("backlog")),
     )
+    if not isinstance(project.wifi.get("ap_on_failure", True), bool):
+        raise OtaError(f"{path.name}: wifi: ap_on_failure must be true or false.")
     missing = [k for k in ("address", "gateway", "subnet") if project.static_ip and k not in project.static_ip]
     if missing:
         raise OtaError(f"{path.name}: static_ip: needs {', '.join(missing)} (Tasmota's defaults 192.168.1.x would be used otherwise).")
@@ -107,6 +116,9 @@ def override_header(project: Project) -> str:
         defines.append(("STA_SSID1", _c_string(project.wifi["ssid"], "wifi: ssid")))
         if project.wifi.get("password"):
             defines.append(("STA_PASS1", _c_string(project.wifi["password"], "wifi: password")))
+        if project.wifi.get("ap_on_failure", True):
+            # Tasmota's default (WIFI_RETRY) never opens the access point once an SSID is set: a typo would lock you out
+            defines.append(("WIFI_CONFIG_TOOL", "WIFI_MANAGER"))
     ip = project.static_ip
     for key, name in (("address", "WIFI_IP_ADDRESS"), ("gateway", "WIFI_GATEWAY"), ("subnet", "WIFI_SUBNETMASK"),
                       ("dns", "WIFI_DNS"), ("dns2", "WIFI_DNS2")):
@@ -159,6 +171,22 @@ def default_environment(profile: Profile) -> str:
     return ENVIRONMENTS[profile.platform]
 
 
+def check_device(profile: Profile, allow_unsuitable: bool = False) -> list[str]:
+    """Refuse, before anything is compiled or downloaded, a device Tasmota does not fit (OtaError) or is not expected to work
+    on (OtaError unless allow_unsuitable, then a warning)."""
+    default_environment(profile)   # refuses other chips
+    if profile.app_slot_size < MIN_APP_SLOT:
+        raise OtaError(f"Tasmota does not fit {profile.name}: its app slot holds {profile.app_slot_size / 1024:.0f} KB, "
+                       "Tasmota's image is about 2.2 MB.")
+    reason = UNSUITABLE.get(profile.name)
+    if reason is None:
+        return []
+    if not allow_unsuitable:
+        raise OtaError(f"Tasmota is not expected to work on {profile.name}: {reason}.\n"
+                       "  Only for tests, for example on a dev board: add --allow-unsuitable.")
+    return [f"--allow-unsuitable: Tasmota is not expected to work on {profile.name}: {reason}."]
+
+
 def patch_bootloader(tasmota_boot: bytes, shelly_boot: bytes, platform: str) -> tuple[bytes, list[str]]:
     """Tasmota's bootloader for the device: flash size and minimum chip revision taken from Shelly's loader, SHA-256 recomputed.
 
@@ -208,6 +236,8 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
     builder.check_output_is_no_input(output, official_zip, firmware, bootloader)
     profile = builder.resolve_layout(profile, official_zip)   # a profile with several flash layouts: the one of this package
     app = Path(firmware).read_bytes()
+    if len(app) > profile.app_slot_size:
+        raise OtaError(f"Tasmota's image is {len(app)} bytes, the app slot of {profile.name} only holds {profile.app_slot_size}.")
     warnings = builder.check_app_image(app, profile.platform, profile.app_slot_size, profile.app_ptn)
 
     secrets_found: list[str] | None = None
