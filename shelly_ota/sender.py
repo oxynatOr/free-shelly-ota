@@ -201,6 +201,12 @@ class DownloadWatch:
         return (self.size - b1) / ((b1 - b0) / (t1 - t0))
 
 
+# Send buffer of the file server. Without a limit the kernel can take megabytes ahead of the receiver (seen on Linux loopback:
+# most of a 3.2 MB ZIP), and "sent" then says little about what the device has: progress, estimate and the wait for a slow
+# download all rest on it.
+SEND_BUFFER = 64 * 1024
+
+
 class _QuickServer(http.server.ThreadingHTTPServer):
     """ThreadingHTTPServer without the reverse lookup of its own address.
 
@@ -209,6 +215,7 @@ class _QuickServer(http.server.ThreadingHTTPServer):
     """
 
     def server_bind(self) -> None:
+        self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, SEND_BUFFER)   # the accepted connections inherit it
         socketserver.TCPServer.server_bind(self)
         host, port = self.server_address[:2]
         self.server_name, self.server_port = str(host), port

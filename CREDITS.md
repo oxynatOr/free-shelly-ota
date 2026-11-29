@@ -66,6 +66,7 @@ People are listed once, in the highest of these groups they reached. Newest firs
 <th align="left">What</th>
 </tr></thead>
 <tbody>
+<tr><td valign="top"><a href="https://github.com/jonnevw"><b>jonnevw</b></a></td><td valign="top"><a href="docs/devices/Mini1PMG4.md"><img src="https://img.shields.io/badge/-Mini_1PM_Gen4-0969da?style=flat-square" alt="Mini 1PM Gen4"></a> <a href="https://github.com/oxynatOr/free-shelly-ota/issues/159"><img src="https://img.shields.io/badge/-%23159-6e7781?style=flat-square" alt="#159"></a></td><td valign="top">First real-device report · OTA from 1.5.99 · Later OTA</td></tr>
 <tr><td valign="top"><a href="https://github.com/majoto85"><b>majoto85</b></a></td><td valign="top"><a href="docs/devices/S2PMG3.md"><img src="https://img.shields.io/badge/-2PM_Gen3-0969da?style=flat-square" alt="2PM Gen3"></a> <a href="https://github.com/oxynatOr/free-shelly-ota/issues/92"><img src="https://img.shields.io/badge/-%2392-6e7781?style=flat-square" alt="#92"></a></td><td valign="top">OTA from 1.4.99 · Later OTA · eFuse lines</td></tr>
 </tbody></table>
 

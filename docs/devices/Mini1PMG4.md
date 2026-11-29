@@ -2,7 +2,8 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State of the Zigbee variant: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
 ![Generation: 4](https://img.shields.io/badge/gen-4-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 ![Package: 2.1.0](https://img.shields.io/badge/package-2.1.0-lightgrey.svg?style=flat-square)
@@ -128,7 +129,15 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
-Played through on a dev board with the DevKit image on 2026-10-23 (see [Dev board runs](../devkit-runs.md)); not on the real device yet. Please report the `--watch` log of a real device, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+**Partly checked (reported 2026-11-29, thanks to [jonnevw](https://github.com/jonnevw),
+[#159](https://github.com/oxynatOr/free-shelly-ota/issues/159)):** `Mini1PMG4` from stock `1.5.99-g4prod1` over OTA with
+`--esphome-factory` and the config above. ESPHome runs and a later ESPHome OTA took effect.
+
+Not reported: relay, power meter, button, the official package version used, and a `send` log. If you flash one, please
+report these, especially the log lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`. If the relay
+does not react after the update, disconnect the device from mains once ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
+
+Played through on a dev board with the DevKit image before, on 2026-10-23 (see [Dev board runs](../devkit-runs.md)).
 
 ## Zigbee variant
 
