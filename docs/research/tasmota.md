@@ -263,3 +263,17 @@ Files from the GitHub release `arendst/Tasmota` v16.0.0, SHA-256 equal to the li
   `Status` commands at `192.168.4.1`.
 - Not run: Tasmota's web update, the way back, a restart cycle beyond a few resets.
 - The release app is built for Tasmota's safeboot layout, but ran from Shelly's two-slot table like the own build.
+
+## Run on a board 2026-11-29: Wi-Fi fallback and which file system Tasmota uses
+
+ESP32-C6 dev board, the parts of a `Mini1G4` package written with esptool at the installer's addresses (slot 0), not installed with `send`.
+Made-up Wi-Fi values.
+
+- Only `otadata`, `nvs`, `app_0` and `fs_0` written over an older Tasmota: `BootCount 15`, no SSID, the new defaults did not apply.
+  `fs_0` stayed empty; `fs_1` (`0x700000`) held LittleFS with `/.settings`. Source: `UfsInitOnce` tries the label `spiffs`, then `fs_1`.
+- `nvs` and `fs_1` erased: `BootCount 2` after the run below, SSID from the package, `WifiConfig 2`; access point at 40 s, restart at 222 s,
+  next try.
+- Shelly's `fs.img` (official 2.2.0) in `fs_1`, `nvs` erased: `BootCount 1`, defaults applied; `index.html`, `ca.pem` and
+  `shelly_cloud.pem` no longer in the partition's directory, `.settings` there, `UfsFree 884` of 896: formatted. 219 of 224 blocks
+  were byte-identical to the image, so old data blocks remain in the flash.
+- C3 board, release image, by console commands: `WifiConfig 4` with an unknown SSID, no access point in 100 s; `WifiConfig 2`, access point.

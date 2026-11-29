@@ -22,7 +22,7 @@ them at `0x10000` on the ESP32-C6). Tasmota's own bootloader replaces Shelly's, 
 | `pt` | Shelly's table, unchanged, with the address `0x8000` in the manifest |
 | `otadata` | erased |
 | `app` | Tasmota's `firmware.bin` (about 2.2 MB; the accepted devices have slots of 2.5 MB or more) |
-| `fs` | erased (Tasmota formats it on its first start) |
+| `fs` | erased. Tasmota does not use this one when it lands in `fs_0`: its file system is always `fs_1` ([below](#the-file-system)) |
 
 Tasmota then alternates between `app_0` and `app_1` for its own updates. There is no `safeboot` partition in this layout.
 
@@ -118,18 +118,32 @@ backlog: "Hostname my-plug"     # optional first-start commands (USER_BACKLOG)
 ```
 
 The tool turns this into a `user_config_override.h` (`STA_SSID1`, `STA_PASS1`, `WIFI_IP_ADDRESS`, `WIFI_GATEWAY`, `WIFI_SUBNETMASK`, `WIFI_DNS`, `MQTT_*`,
-`USER_BACKLOG`). They are **defaults**: they apply on a fresh file system (the package ships an erased one), settings saved later win.
+`USER_BACKLOG`). They are **defaults**: they apply when Tasmota finds no settings of its own, which is the case after Shelly's firmware ([why](#the-file-system));
+settings saved later win.
 
 **If the Wi-Fi cannot be joined**, the package makes Tasmota open its access point for 3 minutes, then restart and try again
 (`WifiConfig 2`). Tasmota on its own only retries and never opens the access point once a network is set, so a typo would leave the
 device unreachable. The price: while your router is off for a while, anyone nearby can join that access point and reconfigure the
-device. `ap_on_failure: false` under `wifi:` keeps Tasmota's behaviour. Seen on the C3 dev board on 2026-11-29 with the commands
-(`WifiConfig 4`: no access point in 100 s; `WifiConfig 2`: access point), not with a package built this way.
+device. `ap_on_failure: false` under `wifi:` keeps Tasmota's behaviour. Seen on 2026-11-29: with the commands on the C3 board
+(`WifiConfig 4`: no access point in 100 s), and with a package built this way, written over UART to the C6 board: access point after
+40 s, restart after 3 more minutes, then the next try.
 
 > [!WARNING]
 > **The Wi-Fi password is in the package in plain text.** `build` and `send` warn about it. Do not share, upload or commit the package.
 > After every build, also a failed one, the tool removes from the Docker volume what was made from your settings (header, binaries, objects, Tasmota's copies);
 > the Tasmota source and the toolchain stay cached, so the next build compiles Tasmota again (a few minutes) but downloads nothing.
+
+## The file system
+
+Shelly's partitions are named `fs_0` and `fs_1`. Tasmota looks for one named `spiffs` and, finding none, takes **`fs_1`**, whichever
+slot it runs from. It keeps a copy of its settings there (`/.settings`). Seen on the C6 dev board on 2026-11-29 (written over UART):
+
+- With Shelly's file system image (the one of the official `Mini1G4` package) in `fs_1`, Tasmota formatted it and started fresh: the
+  project file's defaults applied and none of Shelly's files were left in its file system. Not tried with the file system of a device
+  that was in use; old blocks can stay in the flash until they are overwritten.
+- **With settings of an earlier Tasmota in `fs_1`, they win over the new package**, also after the NVS partition was erased: a new
+  `wifi:` block was ignored. This can happen when you install a second time and neither install nor Shelly wrote `fs_1` in between.
+  `fs_1` also keeps your Wi-Fi password until something overwrites it.
 
 ## Updating Tasmota afterwards
 
@@ -187,7 +201,8 @@ the device. Not tried: the same after an install that wrote slot 0. Tested on de
 - **Two boards.** One ESP32-C6 and one ESP32-C3 dev board, with three profiles. The classic ESP32 is refused. The device's relay, meter and buttons were not involved: Tasmota needs a template
   (GPIOs) for the device afterwards, and none is shipped here.
 - **Not tried:** Tasmota's update over the OTA URL (only the file upload was run), and web update and way back with the release images.
-- **Shelly's file system image is dropped** and the NVS part is wiped, like with ESPHome.
+- **Shelly's file system image is dropped** and the NVS part is wiped, like with ESPHome. Settings of an earlier Tasmota can survive
+  both ([The file system](#the-file-system)).
 - **The installer must write to slot 0**, as for ESPHome; `send` checks it.
 - **eFuses.** The installer logs eFuse lines for an unsigned package (`FW signatures: want 07, got 00`), as with ESPHome packages
   ([Background](background.md#efuse)). On the dev board flash encryption, secure boot and the download mode were still off afterwards; `BLOCK3` was not read.

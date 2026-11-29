@@ -5,7 +5,7 @@ What the package holds (run on an ESP32-C6 dev board 2026-11-05, see docs/resear
   pt       Shelly's partition table bytes, but addressed at 0x8000: Tasmota's bootloader and app read it there
   otadata  erased
   app      Tasmota's firmware.bin
-  fs       erased (Shelly's file system is of no use to Tasmota)
+  fs       erased (Shelly's file system is of no use to Tasmota). Tasmota itself always uses the partition fs_1, see docs/tasmota.md
 The installer writes the parts where the manifest says, so Shelly's table moves from 0x10000 to 0x8000 and its loader is gone.
 """
 
@@ -109,7 +109,7 @@ def _c_string(text, what: str) -> str:
 
 
 def override_header(project: Project) -> str:
-    """The user_config_override.h that gives Tasmota these defaults (they apply on a fresh file system; settings saved
+    """The user_config_override.h that gives Tasmota these defaults (they apply when Tasmota has no settings yet; settings saved
     later win)."""
     defines: list[tuple[str, str]] = []
     if project.wifi.get("ssid"):
@@ -299,7 +299,8 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
                         "network worked on a dev board only as long as Tasmota had never been updated; after any Tasmota update it ended in a boot loop that only UART "
                         "ended (read docs/tasmota.md first, do not count on it). Otherwise only UART (with a flash backup) brings the device back. The installer must write the app to slot 0 "
                         "(send checks that; send --slot-swap helps). Experimental: run on dev boards only (ESP32-C3 and ESP32-C6).")
-        warnings.append("Shelly's file system image is replaced by an erased one; Tasmota formats it on its first start.")
+        warnings.append("Shelly's file system image is replaced by an erased one. Tasmota keeps its settings in the partition fs_1: "
+                        "settings of an earlier Tasmota there win over this package's defaults.")
         if "nvs" in parts:
             warnings.append("NVS part is included: applying this package wipes NVS (settings of the stock firmware).")
 
