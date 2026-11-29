@@ -277,3 +277,16 @@ Made-up Wi-Fi values.
   `shelly_cloud.pem` no longer in the partition's directory, `.settings` there, `UfsFree 884` of 896: formatted. 219 of 224 blocks
   were byte-identical to the image, so old data blocks remain in the flash.
 - C3 board, release image, by console commands: `WifiConfig 4` with an unknown SSID, no access point in 100 s; `WifiConfig 2`, access point.
+
+## Run on a board 2026-11-29: install, way back, install again with `send`
+
+ESP32-C6 dev board, `Mini1G4` 2.2.0, started from an erased flash plus the `devkit` image. Everything over the board's own access points, two
+packages with different made-up Wi-Fi names (A, B).
+
+1. `send` A with `--slot-swap` (slot 1): `CFG: Use defaults`, network A tried, access point after 40 s.
+2. Shelly's app over Tasmota's web update (running `app_1`), 150 s, then `restore`: `Shelly OS loader 1.0.3`, `Booting app 1`, also after a
+   reset. `fs_0` and `fs_1` held Shelly's files only, no `.settings`, no trace of A.
+3. `send` B (the installer wrote slot 0, nothing to swap): installed and started, but `CFG: Loaded from NVS, Count 5` and network **A**. The NVS
+   partition held A's name and password, nothing of B.
+4. Way back from slot 0: upload accepted, Shelly's app started in `app_1`, logged `Device identifiers set, REBOOT IS REQUIRED`, restarted before
+   any commit; Tasmota ran again (`Loaded from File`). Not repeated. The board was erased and flashed with the release image.
