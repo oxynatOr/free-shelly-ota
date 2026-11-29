@@ -19,7 +19,7 @@ import textwrap
 from pathlib import Path
 
 from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, compile_tasmota, devicegen, devkit, firmware, lint, logview, logwatch,
-                        profile, rpc, secrets_check, sender, tasmota, ui)
+                        profile, rpc, secrets_check, sender, tasmota, tasmota_release, ui)
 from shelly_ota.logview import Level
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
@@ -501,10 +501,39 @@ def _build_tasmota(args, p, wanted) -> None:
     _print_build_result(result, secrets, args, output)
 
 
+def _build_tasmota_release(args, p, wanted) -> None:
+    """build --tasmota-release [TAG]: pack Tasmota's own release images into the official package, without compiling."""
+    for value, name in ((args.app, "APP.bin"), (args.compile, "--compile"), (args.esphome_factory, "--esphome-factory"),
+                        (args.esphome_yaml, "--esphome-yaml"), (args.drop or args.drop_fs, "--drop"), (args.pt_addr is not None, "--pt-addr"),
+                        (args.tasmota, "--tasmota"), (args.secrets, "--secrets")):
+        if value:
+            raise builder.OtaError(f"--tasmota-release cannot be combined with {name}.")
+    if args.runner != "auto" or args.image:
+        raise builder.OtaError("--runner and --image only go with --compile.")
+    environment = tasmota.default_environment(p)      # refuses chips that were not tried
+    release = tasmota_release.check_tag(args.tasmota_release)
+    output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, Path("tasmota-release"), tag=builder.check_tag(args.tag))
+    would_replace = output.exists() and args.output is None and not args.force
+    if would_replace and not args.dry_run:
+        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.")
+    official = _official_for_build(p, args, wanted)
+    if args.dry_run:
+        ui.say(f"DRY RUN: nothing downloaded and nothing written. A real build takes {environment} of Tasmota {release} and writes {output}")
+        return
+    images = tasmota_release.fetch(environment, release, download=args.download, say=ui.say)
+    result = tasmota.build(p, images.app, images.bootloader, official, output, boot_min_version=args.boot_min_version,
+                           tag=args.tag, release=release)
+    builder.write_report(result)
+    ui.say(f"OK: {result.output}")
+    _print_build_result(result, None, args, output)
+
+
 def cmd_build(args) -> None:
     p = profile.load_profile(args.device)
     wanted = _layout_for_build(p, args)
     p = wanted or p
+    if args.tasmota_release:
+        return _build_tasmota_release(args, p, wanted)
     if args.tasmota:
         return _build_tasmota(args, p, wanted)
     if not args.compile and not args.app:
@@ -903,7 +932,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--force", action="store_true", help="overwrite an existing output file")
     ca.set_defaults(func=cmd_ca)
 
-    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --compile YAML | --tasmota YAML) [options]",
+    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --compile YAML | --tasmota YAML | --tasmota-release) [options]",
                  epilog=_epilog("build PlugMG3 app.ota.bin --esphome-factory app.factory.bin", "build"))
     b.add_argument("device", metavar="DEVICE", help=dev_help)
     b.add_argument("app", type=Path, nargs="?", metavar="APP.bin",
@@ -918,6 +947,9 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--tasmota", type=Path, metavar="YAML",
                    help="experimental: compile Tasmota in Docker with the Wi-Fi/IP/MQTT defaults of this project file and pack it "
                         "into the official package (ESP32-C3 and C6, dev boards only so far; the way back is experimental)")
+    g.add_argument("--tasmota-release", nargs="?", const=compile_tasmota.DEFAULT_TAG, metavar="TAG",
+                   help="experimental: pack Tasmota's own release images (default tag: %(const)s) instead of compiling; no Wi-Fi is "
+                        "set, and --download fetches them from GitHub")
     g = b.add_argument_group("app and bootloader")
     g.add_argument("--esphome-factory", type=Path, metavar="FACTORY.bin",
                    help="also swap in ESPHome's bootloader and a clean otadata from this factory image (same build as "

@@ -195,8 +195,12 @@ def patch_bootloader(tasmota_boot: bytes, shelly_boot: bytes, platform: str) -> 
 
 def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path, output: Path, *,
           boot_min_version: str | None = None, tag: str | None = None,
-          secrets: dict[str, list[bytes]] | None = None, fail_on_secrets: bool = False) -> builder.BuildResult:
-    """Write the Tasmota package. firmware is Tasmota's firmware.bin, bootloader its bootloader.bin (same build)."""
+          secrets: dict[str, list[bytes]] | None = None, fail_on_secrets: bool = False,
+          release: str | None = None) -> builder.BuildResult:
+    """Write the Tasmota package. firmware is Tasmota's firmware.bin, bootloader its bootloader.bin (same build).
+
+    release: the images are Tasmota's own release files of this tag (see tasmota_release): there are no settings of the user in
+    them, so there is nothing to check for credentials."""
     tag = builder.check_tag(tag)
     default_environment(profile)  # refuses other chips
     if boot_min_version and not re.fullmatch(r"\d+\.\d+\.\d+", boot_min_version):
@@ -207,7 +211,10 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
     warnings = builder.check_app_image(app, profile.platform, profile.app_slot_size, profile.app_ptn)
 
     secrets_found: list[str] | None = None
-    if secrets is not None:
+    if release:
+        warnings.append(f"Tasmota's own release image {release}: no Wi-Fi is set. After the install Tasmota opens its access point "
+                        "(tasmota-XXXXXX-NNNN, http://192.168.4.1) for 3 minutes; restart the device if you miss it.")
+    elif secrets is not None:
         secrets_found = sorted(secrets_check.scan(app, secrets))
         if secrets_found:
             warnings.append("CREDENTIALS IN THE IMAGE: " + ", ".join(secrets_found) + " are stored in plain text in this "
@@ -283,5 +290,6 @@ def build(profile: Profile, firmware: Path, bootloader: Path, official_zip: Path
         official_version=manifest["version"], official_build_id=manifest.get("build_id"), tag=tag, warnings=warnings,
         replaced=["boot", "otadata", "pt", "fs"], secrets_found=secrets_found,
         profile_name=profile.name, profile_revision=profile.revision,
-        options={"firmware": "tasmota", "pt_offset": TASMOTA_PT_OFFSET, "boot_min_version": target, "tag": tag},
+        options={"firmware": "tasmota", "pt_offset": TASMOTA_PT_OFFSET, "boot_min_version": target, "tag": tag,
+                 **({"release": release} if release else {})},
     )

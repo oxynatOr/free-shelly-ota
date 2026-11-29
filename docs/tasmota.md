@@ -58,6 +58,25 @@ You need Docker (running), a cached official package (`python ota.py fetch DEVIC
 
 With a `wifi:` block Tasmota joins your network right after the restart; without one it opens its own access point.
 
+## Without compiling: Tasmota's release images
+
+```
+python ota.py fetch Mini1G4 --insecure
+python ota.py build Mini1G4 --tasmota-release --download
+python ota.py send Mini1G4 out/Mini1G4-tasmota-release-<date>.zip --slot-swap --watch 120
+```
+
+`--tasmota-release [TAG]` (default `v16.0.0`) packs Tasmota's own files instead of compiling: `tasmota32c3.bin` or `tasmota32c6.bin` as the app, and the bootloader
+from the matching `factory.bin`. `--download` fetches them from the [Tasmota release](https://github.com/arendst/Tasmota/releases) and checks each against the SHA-256
+listed there; they are kept in `fw/tasmota/<tag>/`, so later builds need no `--download`. No Docker is needed.
+
+> [!IMPORTANT]
+> **No Wi-Fi is set.** After the install Tasmota opens its access point `tasmota-XXXXXX-NNNN` (web page at `http://192.168.4.1`) for 3 minutes. Join it and enter your
+> Wi-Fi there; if you miss the window, restart the device. A device in a wall must be within reach of your PC or phone for this.
+
+Run on the ESP32-C3 (`S1G3`) and ESP32-C6 (`Mini1G4`) dev boards on 2026-11-29 with 16.0.0: install, start, access point and web page. Not run with these images:
+Tasmota's web update and the way back.
+
 ## The project file
 
 It looks like an ESPHome file, so the [credential check](credential-check.md) reads it unchanged. `!secret name` is taken from `secrets.yaml` next to the file (or
