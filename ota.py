@@ -19,7 +19,7 @@ import textwrap
 from pathlib import Path
 
 from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, devicegen, devkit, firmware, lint, logview, logwatch,
-                        profile, rpc, secrets_check, sender, ui)
+                        pinout, profile, rpc, secrets_check, sender, ui)
 from shelly_ota.logview import Level
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
@@ -33,6 +33,7 @@ COMMANDS = [
         ("fetch", "get the official firmware ZIP (downloads if missing)"),
         ("add-device", "create a device profile from an official ZIP"),
         ("partition-csv", "write the stock partition table as ESPHome partitions CSV"),
+        ("yaml", "write an ESPHome config skeleton from the known pins"),
     ]),
     ("Build", [
         ("build", "build an OTA ZIP from your app image"),
@@ -276,6 +277,17 @@ def cmd_partition_csv(args) -> None:
         ui.say(f"Wrote {args.output}")
     else:
         print(text, end="")
+
+
+def cmd_yaml(args) -> None:
+    text = pinout.skeleton_for(profile.load_profile(args.device))
+    if not args.output:
+        print(text, end="")
+        return
+    if args.output.exists() and not args.force:
+        raise builder.OtaError(f"{args.output} already exists (use --force to overwrite).")
+    args.output.write_text(text, encoding="utf-8")
+    ui.say(f"Wrote {args.output}. It is a skeleton without any protection: read its header before you use it.")
 
 
 def cmd_devkit(args) -> None:
@@ -822,6 +834,13 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--cafile", type=Path, metavar="PEM", help="check TLS against this CA file")
     pc.set_defaults(func=cmd_partition_csv)
 
+    y = _command(sub, "yaml", usage="ota.py yaml DEVICE [options]",
+                 epilog=_epilog("yaml PlugSG3 -o my-plug.yaml", "yaml", "Only for devices with a file in pinouts/."))
+    y.add_argument("device", metavar="DEVICE", help=dev_help)
+    y.add_argument("-o", "--output", type=Path, metavar="YAML", help="write to this file (default: print)")
+    y.add_argument("--force", action="store_true", help="overwrite an existing output file")
+    y.set_defaults(func=cmd_yaml)
+
     dk = _command(sub, "devkit", usage="ota.py devkit DEVICE [options]",
                   epilog=_epilog("devkit PlusUni", "devkit",
                                  "Writes out/<Device>-devkit-<version>.bin and prints the esptool commands. It flashes nothing itself."))
@@ -976,7 +995,7 @@ def main() -> None:
     args = build_parser().parse_args()
     ui.configure(args.color)
     quiet = getattr(args, "quiet", False) or getattr(args, "log_level", None) == "quiet"
-    if not quiet and not (args.func is cmd_partition_csv and not args.output):   # that command prints data to stdout
+    if not quiet and not (args.func in (cmd_partition_csv, cmd_yaml) and not args.output):   # these print data to stdout
         ui.say(f"free-shelly-ota {buildinfo.current().short()}")
     try:
         args.func(args)

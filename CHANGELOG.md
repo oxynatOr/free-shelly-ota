@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- `ota.py yaml <Profile>` writes an ESPHome config skeleton: the profile's `esp32:` block, `api`, `ota` and Wi-Fi with `!secret`, and the parts of the device. It has no overload or overtemperature protection. For now only `PlugSG3`, `PlugMG3` and `S1G4`; the three configs compile and pack with ESPHome 2026.10.0, none was flashed. Not breaking: a new command.
+- Pinouts as data (`pinouts/<Profile>.yaml`): the pin tables of those three device pages are generated from them (`python -m shelly_ota.pinout --write`), with the same pins, partly reworded. Not breaking: documentation only.
+
 ### Fixed
 - `send` could count the ZIP as downloaded while much of it was still waiting in the PC's own send buffer (seen on Linux over loopback; not measured with a real device). The buffer of its file server is now limited to 64 kB, so the progress, the time estimate and the wait for a slow download follow what the receiver has taken. This also fixes 5 tests that failed on Linux with a firmware cache. Not breaking: no option or output changed.
 - `profiles --check-api --download` failed with `No https 'url' in update API reply` for a release the update API lists only when asked with a device version (seen with `PlusRGBWPM` 2.0.3): the download now asks the same way as the check. Not breaking.

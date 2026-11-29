@@ -67,13 +67,17 @@ ota:
 
 ## Pins
 
+<!-- pinout:start, generated from pinouts/PlugSG3.yaml, edit there -->
+
 | Function | Pin |
 | --- | --- |
 | Relay | GPIO4 |
 | Button (pull-up, inverted) | GPIO18 |
-| BL0942 power meter (UART1, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7** |
+| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 |
 | Internal temperature (NTC) | GPIO3 |
-| LED: addressable, WS2812, 4 pixels | GPIO5 |
+| LED: addressable (WS2812, 4 pixels) | GPIO5 |
+
+<!-- pinout:end -->
 
 Source: the owner's config on the ESPHome device page, which the owner runs on real plugs. The firmware agrees: it sets up UART1 with
 RX 6 / TX 7, a button on GPIO18 and an RMT LED on GPIO5 with 4 pixels.

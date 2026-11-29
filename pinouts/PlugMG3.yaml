@@ -1,0 +1,18 @@
+# Pins of the Shelly Plug M Gen3. rx / tx are the ESP's point of view.
+source: "Read from the stock firmware and tested on a real plug; NTC reading compared in #122 (thanks to onkelfarmor)."
+parts:
+  - {type: relay, gpio: 0, status: confirmed}
+  - {type: button, gpio: 7, status: confirmed}
+  - {type: bl0942, tx: 4, rx: 5, baud: 9600, status: confirmed, note: "8N1"}
+  - type: bl0942_cf
+    gpio: 3
+    status: confirmed
+    note: "Multiplexed: CF by default, zero-cross after a register write the stock firmware does"
+  - {type: led_rgb, red: 18, green: 10, blue: 19, inverted: true, status: confirmed, note: "Common anode"}
+  - type: ntc
+    name: "NTC"
+    gpio: 1
+    beta: 3950
+    ohm: 10000
+    status: confirmed
+    note: "ADC1_CH1; 37.3 °C in ESPHome against 36.9 °C in Shelly's firmware a few minutes earlier ([#122](https://github.com/oxynatOr/free-shelly-ota/issues/122))"
