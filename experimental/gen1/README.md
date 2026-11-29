@@ -146,8 +146,9 @@ Off by default: an existing configuration does not change.
 Tested: on the D1 mini (2026-11-13, ESPHome 2026.10.0: three uploads, wrong password, a file that is no image, a reset during the
 copy) and on one real Shelly H&T Gen1 (SHHT-1) from the ESPHome Builder (2026-11-17 with 2026.10.2, 2026-11-20 with 2026.11.0, also
 with `encryption:`). The H&T needs its own support for its second microcontroller, which is not part of this repository.
-Those runs used the build before it was merged into this folder (without `revert`). The merged code compiles (2026.10.0 and 2026.11.0)
-but has not run on a device yet. Not tested: a Plug S, a Shelly 1, an image close to the size limit (`plugs.yaml` with `esphome_ota`
+Those runs used the build before it was merged into this folder (without `revert`). The merged code ran on the D1 mini on 2026-11-29
+(ESPHome 2026.11.0, Shelly 1 layout): `esphome upload` A to B, `push` back to A, a crashing image (stock boots), `revert` (stock
+boots) and a reset during the copy (stock boots). It has not run on a real device yet. Not tested: a Plug S, a Shelly 1, an image close to the size limit (`plugs.yaml` with `esphome_ota`
 builds to 410,320 bytes of 425,984).
 
 ### Way back to the stock firmware, without UART
@@ -230,6 +231,11 @@ On the D1 mini with the Shelly 1 layout (2 MB header, 4 MB chip), ESPHome 2026.1
 | `revert` with the unconfirmed flag set | the stock tries to take over the old file system and reverts to ESPHome (`Update failed, reverting to ROM 0`): this is why the flag stays 0 |
 
 Host side: `python -m pytest tests` (conversion, image check, protocol against a simulated device).
+
+**Flash size in the boot header.** The SDK takes the flash size from the header at address 0. On a bench image whose header says
+"unknown" it assumed 512 kB and read its parameters from 0x7C000, inside the staging area: the app crashed in the Wi-Fi start after
+an update, and the stock firmware in the other slot restarted in a loop. With a 2 MB header both work. A factory dump of one Shelly
+H&T says 2 MB. On a dev board, flash with `esptool write-flash -fm dout -fs 2MB -ff 40m`.
 
 ## What is not tested
 
