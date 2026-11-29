@@ -251,3 +251,15 @@ Same ESP32-C3 board, fresh DevKit image of `S1G3` 2.2.0 (partition table at `0xf
 - Way back as the first upload: `pt @ 0xf000; boot part: app_0` (Shelly's table was still there), boot state written, committed, no `no valid boot state`. `restore` over the
   board's access point; after a reset `Shelly OS loader 1.0.3`, `Booting app 1`, `pt @ 0xf000; boot part: app_1`.
 - Second install from a fresh image: no restart in 90 s, two web updates, running partition `app_1` -> `app_0` -> `app_1`.
+
+## Run on a board 2026-11-29: Tasmota's release images instead of an own build
+
+Files from the GitHub release `arendst/Tasmota` v16.0.0, SHA-256 equal to the listed digests: `tasmota32c3.bin`, `tasmota32c3.factory.bin`, `tasmota32c6.bin`,
+`tasmota32c6.factory.bin`. Package made with `shelly_ota.tasmota.build` from a script (the tool has no option for it): app = the `.bin`, bootloader = the first image of the
+`factory.bin` (11408 bytes on the C3, 12864 on the C6, the same sizes as from an own build). The usual patches applied (flash size, on the C3 also the minimum chip revision).
+
+- ESP32-C3 (`S1G3` 2.2.0, table at `0xf000`) and ESP32-C6 (`Mini1G4` 2.2.0): `send --slot-swap` wrote slot 1, replaced the loader and moved the table.
+- Both started (`Tasmota Version 16.0.0(release-tasmota32)`), reported `WifiManager active for 3 minutes`, opened their own access point, and served the web page and
+  `Status` commands at `192.168.4.1`.
+- Not run: Tasmota's web update, the way back, a restart cycle beyond a few resets.
+- The release app is built for Tasmota's safeboot layout, but ran from Shelly's two-slot table like the own build.
