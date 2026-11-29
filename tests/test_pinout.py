@@ -79,7 +79,7 @@ class PinoutTests(unittest.TestCase):
 
     def _run(self, *argv) -> str:
         out = io.StringIO()
-        args = ota.build_parser().parse_args(["yaml", *argv])
+        args = ota.build_parser().parse_args(["config", *argv])
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(io.StringIO()):
             args.func(args)
         return out.getvalue()

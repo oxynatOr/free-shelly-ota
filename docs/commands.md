@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 yaml](#yaml) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
@@ -17,7 +17,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Prepare | [`fetch`](#fetch) | Download the official package and keep it in `fw/` |
 | Prepare | [`add-device`](#add-device) | Create a device profile from an official ZIP (`--parent` for a variant) |
 | Prepare | [`partition-csv`](#partition-csv) | Write the stock partition table as ESPHome `partitions:` CSV (`-o FILE`) |
-| Prepare | [`yaml`](#yaml) | Write an ESPHome config skeleton from the known pins (`-o FILE`) |
+| Prepare | [`config`](#config) | Write an ESPHome config skeleton from the known pins (`-o FILE`) |
 | Build | [`build`](#build) | Replace the app part, check the image, write the ZIP to `out/` |
 | Deploy | [`send`](#send) | Check the device, serve the ZIP, trigger the update |
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
@@ -295,9 +295,9 @@ profile's `pt_offset`.
 | `--insecure` / `--cafile PEM` | no | none | How the download checks TLS (see [`fetch`](#fetch)) |
 | `--force` | no | off | Overwrite an existing output file |
 
-## yaml
+## config
 
-Writes an ESPHome config to start from: `python ota.py yaml PlugSG3 -o my-plug.yaml`. It has the `esp32:` block of the profile (first
+Writes an ESPHome config to start from: `python ota.py config PlugSG3 -o my-plug.yaml`. It has the `esp32:` block of the profile (first
 flash layout; the header names the other CSVs), `api`, `ota` and Wi-Fi with `!secret`, and the parts listed in
 `pinouts/<Profile>.yaml`. A pin that is not confirmed appears only as a comment. Only some devices have such a file yet; the command
 names them.

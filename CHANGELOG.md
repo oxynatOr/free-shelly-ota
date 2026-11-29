@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- `ota.py yaml <Profile>` writes an ESPHome config skeleton: the profile's `esp32:` block, `api`, `ota` and Wi-Fi with `!secret`, and the parts of the device. It has no overload or overtemperature protection. For now only `PlugSG3`, `PlugMG3` and `S1G4`; the three configs compile and pack with ESPHome 2026.10.0, none was flashed. Not breaking: a new command.
+- `ota.py config <Profile>` writes an ESPHome config skeleton: the profile's `esp32:` block, `api`, `ota` and Wi-Fi with `!secret`, and the parts of the device. It has no overload or overtemperature protection. For now only `PlugSG3`, `PlugMG3` and `S1G4`; the three configs compile and pack with ESPHome 2026.10.0, none was flashed. Not breaking: a new command.
 - Pinouts as data (`pinouts/<Profile>.yaml`): the pin tables of those three device pages are generated from them (`python -m shelly_ota.pinout --write`), with the same pins, partly reworded. Not breaking: documentation only.
 
 ### Fixed

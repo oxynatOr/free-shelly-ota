@@ -6,7 +6,7 @@ profile revision.
     python -m shelly_ota.pinout            # check: files valid, device pages up to date
     python -m shelly_ota.pinout --write    # rewrite the tables between the markers
 
-The ESPHome skeleton made from the same files is `python ota.py yaml <Profile>`.
+The ESPHome skeleton made from the same files is `python ota.py config <Profile>`.
 """
 
 import sys

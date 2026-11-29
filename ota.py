@@ -33,7 +33,7 @@ COMMANDS = [
         ("fetch", "get the official firmware ZIP (downloads if missing)"),
         ("add-device", "create a device profile from an official ZIP"),
         ("partition-csv", "write the stock partition table as ESPHome partitions CSV"),
-        ("yaml", "write an ESPHome config skeleton from the known pins"),
+        ("config", "write an ESPHome config skeleton from the known pins"),
     ]),
     ("Build", [
         ("build", "build an OTA ZIP from your app image"),
@@ -279,7 +279,7 @@ def cmd_partition_csv(args) -> None:
         print(text, end="")
 
 
-def cmd_yaml(args) -> None:
+def cmd_config(args) -> None:
     text = pinout.skeleton_for(profile.load_profile(args.device))
     if not args.output:
         print(text, end="")
@@ -834,12 +834,12 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--cafile", type=Path, metavar="PEM", help="check TLS against this CA file")
     pc.set_defaults(func=cmd_partition_csv)
 
-    y = _command(sub, "yaml", usage="ota.py yaml DEVICE [options]",
-                 epilog=_epilog("yaml PlugSG3 -o my-plug.yaml", "yaml", "Only for devices with a file in pinouts/."))
+    y = _command(sub, "config", usage="ota.py config DEVICE [options]",
+                 epilog=_epilog("config PlugSG3 -o my-plug.yaml", "config", "Only for devices with a file in pinouts/."))
     y.add_argument("device", metavar="DEVICE", help=dev_help)
     y.add_argument("-o", "--output", type=Path, metavar="YAML", help="write to this file (default: print)")
     y.add_argument("--force", action="store_true", help="overwrite an existing output file")
-    y.set_defaults(func=cmd_yaml)
+    y.set_defaults(func=cmd_config)
 
     dk = _command(sub, "devkit", usage="ota.py devkit DEVICE [options]",
                   epilog=_epilog("devkit PlusUni", "devkit",
@@ -995,7 +995,7 @@ def main() -> None:
     args = build_parser().parse_args()
     ui.configure(args.color)
     quiet = getattr(args, "quiet", False) or getattr(args, "log_level", None) == "quiet"
-    if not quiet and not (args.func in (cmd_partition_csv, cmd_yaml) and not args.output):   # these print data to stdout
+    if not quiet and not (args.func in (cmd_partition_csv, cmd_config) and not args.output):   # these print data to stdout
         ui.say(f"free-shelly-ota {buildinfo.current().short()}")
     try:
         args.func(args)
