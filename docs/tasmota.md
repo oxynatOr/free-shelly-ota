@@ -52,18 +52,18 @@ You need Docker (running), a cached official package (`python ota.py fetch DEVIC
    python ota.py build Mini1G4 --tasmota tasmota.yaml
    ```
 
-4. **Send it** like any package. If `send` says the installer would write to slot 1, you have two ways
-   ([why](bootloader-and-slots.md#the-app-must-land-in-slot-0)):
+4. **Send it with `--slot-swap`** (experimental):
 
    ```
-   python ota.py send Mini1G4 out/Mini1G4-tasmota-<date>.zip --watch 120
+   python ota.py send Mini1G4 out/Mini1G4-tasmota-<date>.zip --slot-swap --watch 120
    ```
 
-   - **`restore` first:** `python ota.py restore Mini1G4`, wait about two minutes, send again.
-   - **`--slot-swap` (experimental), no `restore`:** `python ota.py send Mini1G4 out/Mini1G4-tasmota-<date>.zip --slot-swap --watch 120`. `send` reads the target slot and
-     swaps the two app subtypes in the package's table, so the slot the installer writes to is the one Tasmota's bootloader starts. This works with the Tasmota
-     package because its table already sits at a new address (`0x8000`); no `--pt-addr` is needed. Idea and code by [WulffTech](https://github.com/WulffTech)
-     ([#111](https://github.com/oxynatOr/free-shelly-ota/issues/111)); see [Slot swap](slot-swap.md).
+   `send` reads the slot the installer will write to. For **slot 1** it swaps the two app subtypes in the package's table, so Tasmota's bootloader starts that
+   slot; this works because the table already sits at a new address (`0x8000`), no `--pt-addr` needed. Idea and code by
+   [WulffTech](https://github.com/WulffTech) ([#111](https://github.com/oxynatOr/free-shelly-ota/issues/111)); see [Slot swap](slot-swap.md).
+
+   For **slot 0** `send` stops and sends nothing: from there is no [way back](#going-back-to-shelly-experimental). Run `python ota.py restore Mini1G4`, wait about
+   two minutes, and send again. If you do not need a way back, add `--accept-no-way-back`.
 
 With a `wifi:` block Tasmota joins your network right after the restart; without one it opens its own access point.
 
@@ -193,7 +193,7 @@ Shelly's firmware and its protections are gone. Before you connect a load:
 
 | Needed | Why | What to do |
 | --- | --- | --- |
-| **Installed into slot 1** | Shelly's app needs the old file system of the slot it lands in. After an install into slot 0, Tasmota has taken exactly that one (`fs_1`): Shelly finds no files of its own, sets "device identifiers", restarts before it commits, and Tasmota is back (seen on C6 and C3) | If `send` says the installer writes slot 0: `restore` first, wait two minutes, then `send --slot-swap` (run on the C3 board, way back ok) |
+| **Installed into slot 1** (`send` stops otherwise) | Shelly's app needs the old file system of the slot it lands in. After an install into slot 0, Tasmota has taken exactly that one (`fs_1`): Shelly finds no files of its own, sets "device identifiers", restarts before it commits, and Tasmota is back (seen on C6 and C3) | If `send` stops because of slot 0: `restore` first, wait two minutes, then `send --slot-swap` (run on the C3 board, way back ok) |
 | **Shelly's boot state record** | Shelly's installer leaves it in `otadata`. One Tasmota app write keeps it, a second destroys it: `no valid boot state!`, restarting forever | Do not update Tasmota, or save the record right after the install and put it back ([below](#after-tasmota-updates-keep-shellys-record)) |
 
 **Check before you try:** Tasmota's **Information** page marks the running partition with `*`. Right after the install it is `app_1`. If it is `app_0` after an
@@ -249,7 +249,7 @@ After an install that wrote slot 0 it did not work (table above); a second uploa
   (GPIOs) for the device afterwards, and none is shipped here.
 - **Shelly's file system image is dropped.** The package has an `nvs` part, but an earlier Tasmota's settings survived it
   ([Settings from an earlier Tasmota](#settings-from-an-earlier-tasmota)).
-- **The installer must write to slot 0**, as for ESPHome; `send` checks it.
+- **The slot matters.** Use `send --slot-swap`; a Tasmota install into slot 0 needs `--accept-no-way-back`.
 - **eFuses.** The installer logs eFuse lines for an unsigned package (`FW signatures: want 07, got 00`), as with ESPHome packages
   ([Background](background.md#efuse)). On the dev board flash encryption, secure boot and the download mode were still off afterwards; `BLOCK3` was not read.
 - **Licences.** Tasmota is GPL-3.0. The tool builds it on your machine and does not ship binaries; a package you share contains Tasmota under the GPL

@@ -496,9 +496,17 @@ TASMOTA_SLOT_SWAP_WARNING = (
     f"UART helped. Read {TASMOTA_DOC} before you try it.")
 
 
-TASMOTA_SLOT_0_TEXT = ("The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back to Shelly over the "
-                       f"network after this install (Tasmota takes the file system Shelly would need), only UART. For a way back, stop here, run "
-                       f"'ota.py restore' first, wait two minutes and send again with --slot-swap. See {TASMOTA_DOC}.")
+TASMOTA_SLOT_0_TEXT = ("The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back to Shelly over "
+                       f"the network after this install (Tasmota takes the file system Shelly would need), only UART. See {TASMOTA_DOC}.")
+
+
+def tasmota_slot_0_refusal(device: str) -> str:
+    """Why send stops a Tasmota install into slot 0, and how to get slot 1 or to go on anyway."""
+    return (f"{TASMOTA_SLOT_0_TEXT}\n\n"
+            "Nothing was sent. For an install with a way back, install the official firmware first (that moves Shelly to the "
+            "other slot), wait about two minutes, then send with --slot-swap:\n\n"
+            f"  python ota.py restore {device}\n\n"
+            "To install into slot 0 anyway, without a way back over the network, add --accept-no-way-back.")
 
 
 def tasmota_way_back_text(target: int | None) -> str:
@@ -556,7 +564,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
          wait: float = DEFAULT_WAIT, sleep: Callable[[float], None] = time.sleep,
          ask: Callable[[str], str] = input, out: Callable[[str], None] = ui.say, restoring: bool = False,
          level: Level = Level.verbose, logfile: logview.LogFile | None = None,
-         session: logview.Session | None = None, slot_swap: Path | None = None) -> bool:
+         session: logview.Session | None = None, slot_swap: Path | None = None, accept_no_way_back: bool = False) -> bool:
     """Returns True if the device downloaded the whole ZIP (or on a successful dry run).
 
     A device that has only just started refuses the update ("Not committed"). send() notices that from the uptime and
@@ -572,6 +580,9 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     `slot_swap` (EXPERIMENTAL, issue #111): a directory the caller owns and removes. With it, a package that carries
     ESPHome's bootloader goes out with a partition table in which the slot the installer will write to is ota_0 (see
     slotswap); the swapped copy is written there. None (the default) sends the package exactly as it is.
+
+    A Tasmota package is not sent when the installer would write to slot 0, because there is no way back from there;
+    accept_no_way_back sends it anyway.
     """
     session = session or logview.Session(level=level, out=out, logfile=logfile)
     say = session.say
@@ -712,6 +723,11 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                                   f"If the installer writes to slot 1, the old app starts instead.")
             elif target == 0:
                 say(Level.normal, f"Update target slot: 0 (the slot {fw}'s bootloader starts).")
+            elif is_tasmota and not ignore_slot:
+                server.httpd.server_close()
+                raise OtaError(f"The installer would write to slot {target}, but Tasmota's bootloader starts app_0, so the old "
+                               "firmware would start again. Send again with --slot-swap: it makes slot 1 the one that starts, and "
+                               "that is also the install with a way back to Shelly.")
             elif ignore_slot:
                 say(Level.quiet, f"WARNING: the installer will write to slot {target}, but {fw}'s bootloader starts app_0 "
                                   "(sending anyway because of --ignore-slot).")
@@ -727,8 +743,11 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
         say(Level.normal, f"NOTE: no official {profile.name} ZIP cached, so it was not checked whether this package replaces "
                           "Shelly's bootloader. Fetch it and try again, or look at the package with 'ota.py inspect':\n\n"
                           f"  python ota.py fetch {profile.name} --insecure")
-    if is_tasmota and boot_replaced and target == 0:   # said before the question, not only after the install
-        say(Level.quiet, f"WARNING: {TASMOTA_SLOT_0_TEXT}")
+    if is_tasmota and boot_replaced and target == 0:
+        if not accept_no_way_back:
+            server.httpd.server_close()
+            raise OtaError(tasmota_slot_0_refusal(profile.name))
+        say(Level.quiet, f"WARNING: {TASMOTA_SLOT_0_TEXT} (sending anyway because of --accept-no-way-back).")
     session.expect_new_loader = quiet_about_kept_loader(boot_replaced, keeps_loader, restoring)
     note = secrets_check.report_note(zip_path)
     if note:

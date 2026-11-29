@@ -170,6 +170,7 @@ warns and goes on, because the download is what counts. A device without `HTTP.G
 | `--yes` | no | off | Do not ask before flashing |
 | `--dry-run` | no | off | Check the device (also whether it can reach this PC), send nothing |
 | `--ignore-slot` | no | off | Send even if the installer would write to a slot that ESPHome's bootloader does not start |
+| `--accept-no-way-back` | no | off | Tasmota packages: send also when the installer writes to slot 0. Without it `send` stops there, because there is no [way back](tasmota.md#going-back-to-shelly-experimental) from slot 0 |
 
 <details>
 <summary>More options</summary>

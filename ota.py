@@ -639,7 +639,7 @@ def _send(args, zip_path: Path, log_name: str | None = None, restoring: bool = F
                         assume_yes=args.yes, dry_run=args.dry_run, force=args.force, user=args.user,
                         password=args.password, watch=args.watch, log_port=args.log_port, ignore_slot=args.ignore_slot,
                         wait=getattr(args, "wait", sender.DEFAULT_WAIT), restoring=restoring, level=level, logfile=logfile,
-                        slot_swap=slot_swap)
+                        slot_swap=slot_swap, accept_no_way_back=getattr(args, "accept_no_way_back", False))
     finally:
         if logfile:
             logfile.close()
@@ -782,6 +782,9 @@ def send_options() -> argparse.ArgumentParser:
                         "or its flash layout is newer than the device's firmware")
     g.add_argument("--ignore-slot", action="store_true",
                    help="send even if the installer would write to a slot that ESPHome's bootloader does not start")
+    g.add_argument("--accept-no-way-back", action="store_true",
+                   help="Tasmota packages: send also when the installer writes to slot 0, from where there is no way back to "
+                        "Shelly over the network")
     g.add_argument("--watch", type=float, default=0, metavar="SEC",
                    help="after the download keep listening up to SEC seconds for the device to confirm the update "
                         "(default: 30 s if the device log shows an update)")
