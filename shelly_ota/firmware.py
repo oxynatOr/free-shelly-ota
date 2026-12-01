@@ -39,7 +39,10 @@ def _version_key(version: str) -> tuple:
     with such a tag has been seen).
     """
     release, _, tag = version.partition("-")
-    numbers = tuple(int(p) if p.isdigit() else 0 for p in release.split("."))
+    numbers = [int(p) if p.isdigit() else 0 for p in release.split(".")]
+    while len(numbers) > 1 and numbers[-1] == 0:   # 1.7 and 1.7.0 are the same release
+        numbers.pop()
+    numbers = tuple(numbers)
     words = tuple((0, int(t)) if t.isdigit() else (1, t.lower()) for t in re.findall(r"\d+|[A-Za-z]+", tag))
     return numbers, not is_prerelease(version), words
 
