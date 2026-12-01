@@ -4,7 +4,7 @@
 
 ![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![State of the beta layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
-![State of the 2.2.0 layout: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![State of the 2.2.0 layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 ![Package: 2.1.0](https://img.shields.io/badge/package-2.1.0-lightgrey.svg?style=flat-square)
@@ -142,6 +142,7 @@ No `EFUSE write error` line appeared, only the `FW signatures` one ([eFuse note]
   so `send` warns that the firmware does not reveal the update target slot and goes on. The installer wrote to the slot the stock
   firmware was not running from (device on slot 1, `Will write to slot 0`); look for that line with `--watch`.
 - On this model ESPHome came up after a power-off of about 30 seconds; whether it would also have started without it was not tested.
+- **eFuse errors in the update log (one plug, 2.2.0 to ESPHome, [#164](https://github.com/oxynatOr/free-shelly-ota/issues/164)):** `EFUSE write error bit[1]` and `bit[2]` appeared while the installer wrote the block. The update still reported success, the device confirmed it and ESPHome started. Not confirmed whether this matters on other units; the 2.1.0 run above had no such line ([eFuse note](../background.md#efuse)).
 - The second plug showed what "not started" can look like: ESPHome, Wi-Fi, the API and the sensors (voltage, frequency, temperature, power under a 1.8 kW load) worked at once, but the relay and the LED did not react, although ESPHome reported the switch as on. After about 30 seconds without power both worked.
 - That plug ran Shelly OS loader 1.0.2 (factory firmware 1.8.99, `Boot: cur 010002ff`). `boot_min_version: 1.0.9` was enough there: `update? 1`, and ESPHome's bootloader was written. A plug that came back from ESPHome through the official 2.0.1 package runs loader 1.0.3 ([why the profile uses 1.0.9](../bootloader-and-slots.md#is-the-new-bootloader-really-written-min_version)).
 - Without `--esphome-factory` Shelly's loader stays: ESPHome runs for three starts, then the old firmware comes back unless an ESPHome OTA arrived in time, and only the first
@@ -199,8 +200,10 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `P
 | 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
 
 > [!NOTE]
-> **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
-> ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
+> **Confirmed on a real plug (2026-12-01, [kbabioch](https://github.com/kbabioch), [#164](https://github.com/oxynatOr/free-shelly-ota/issues/164), thanks):**
+> a plug on stock 2.2.0 got the ESPHome package from `send PlugMG3-beta` with `--esphome-factory`, `Update target slot: 0` was shown,
+> ESPHome started with this table, and a later ESPHome OTA took effect. The relay needed a power cycle, as on the other plugs.
+> Before that it was DevKit-tested (2026-11-25/26) on an ESP32-C3 dev board ([Dev board runs](../devkit-runs.md)).
 
 > [!CAUTION]
 > `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
