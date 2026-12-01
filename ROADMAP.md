@@ -21,6 +21,9 @@ Where the project stands and where it goes next.
 
 ## Next
 
+- **Tasmota (experimental).** `build --tasmota` packs a Tasmota build into the package; it has run on an ESP32-C6 and an ESP32-C3 dev board, including Tasmota's own web update
+  ([guide](docs/tasmota.md), [research notes](docs/research/tasmota.md)). Still open: a real device, the classic ESP32 (refused), GPIO templates that were tried on hardware, the way back after a slot 0
+  install, and the way back (over the network only before the first Tasmota update; UART otherwise).
 - **Slot swap on a real device.** `send --slot-swap` is seen on dev boards, but not on a unit in a wall: the one report so far could not read the target slot (the device's UDP log did not arrive). Needs a Gen3 or Gen4 unit with a readable slot and a UART adapter at hand; a small follow-up for `ota.py inspect` (a note instead of no warning for a table at 0x8000) is also open.
 - **Hardware checks** (these turn 🟡 into ✅): the Plug PM Gen3 readings (and the BL0942 RX pull-up found on the PM Mini),
   the Power Strip outlets and metering, the Duo Bulb's GPIOs (it runs over OTA, the pins are from the stock dump), the Plus Uni with this profile's `boot_min_version` 1.0.9
@@ -44,10 +47,6 @@ Where the project stands and where it goes next.
 
 - **A package without Shelly's ZIP** (`build --standalone`, H&T Gen3 first). The package is built from the facts of the official one that the profile keeps (version, build id, bootloader header) and the partition CSV, with ESPHome's bootloader, `otadata` and partition table and an erased filesystem image, so it holds no file from Shelly and can be shared. Not run on a device yet, and no longer needed for the H&T Gen3: the 2.0.1 package is still served when the request carries the `Shelly-Info` header (`fetch --from-version`).
 - **Shelly Gen1 (ESP8266).** Many old devices (Shelly 1, 1PM, 2.5, Plug S, ...) have no way in except UART, and their owners cannot open them. The official Gen1 package is a Mongoose OS ZIP with a `manifest.json` and an rboot layout with two app slots, updated over HTTP (`/ota?url=`), so an OTA route looks possible. Open: whether an ESPHome image can start from an rboot slot, whether the bootloader part can be replaced, and whether the current stock firmware accepts an unsigned package; the first step would be a bench test on an ESP8266 board with 2 MB flash. Needs its own sender (no RPC on Gen1) and a device and a tester with UART ([#47](https://github.com/oxynatOr/free-shelly-ota/issues/47)). If it works, the README can say all generations instead of Gen2 to Gen4.
-- **Tasmota support.** Pack a Tasmota image into the official package instead of an ESPHome one, the way
-  [tasmota/mgos32-to-tasmota32](https://github.com/tasmota/mgos32-to-tasmota32) converts Shelly packages. Open questions: which of the
-  profiles it fits (ESP32, ESP32-C3, ESP32-C6), the partition table and bootloader Tasmota needs, and the way back. Needs a device and a
-  tester who runs Tasmota.
 - **ESPHome back to Shelly, over the network.** A dead end so far: the Shelly app cannot read ESP-IDF's `otadata`, so pushing the
   official app image through an ESPHome OTA does not bring Shelly OS back. `restore` works only while Shelly firmware still runs;
   after that only UART helps ([Recovery over UART](docs/recovery-uart.md)). Revisit only with new findings.

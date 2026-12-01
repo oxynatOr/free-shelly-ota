@@ -360,6 +360,31 @@ class SlotSwapSendTests(unittest.TestCase):
         self.assertTrue(any("nothing to swap" in l for l in lines), lines)
         self.assertFalse(any("now has app_" in l for l in lines), lines)
 
+    def test_tasmota_into_slot_0_stops_unless_accepted(self):
+        with mock.patch.object(sender.tasmota, "is_tasmota_package", return_value=True):
+            for kw in ({}, {"slot_swap": self.work}, {"force": True, "assume_yes": True, "dry_run": False}):
+                lines, error, shelly = self._send(target_slot=0, **kw)
+                self.assertIn("--accept-no-way-back", error or "", lines)
+                self.assertIn("restore S1PMG3", error)
+                self.assertEqual(shelly.updates, [])
+            lines, error, shelly = self._send(target_slot=0, accept_no_way_back=True, dry_run=False, assume_yes=True)
+            self.assertIsNone(error, lines)
+            self.assertEqual(len(shelly.updates), 1)
+            self.assertTrue(any("because of --accept-no-way-back" in l for l in lines), lines)
+
+    def test_tasmota_with_slot_1_is_sent_with_slot_swap_and_points_there_without(self):
+        with mock.patch.object(sender.tasmota, "is_tasmota_package", return_value=True):
+            lines, error, _ = self._send(target_slot=1)
+            self.assertIn("--slot-swap", error)
+            self.assertNotIn("restore", error)
+            lines, error, _ = self._send(target_slot=1, slot_swap=self.work)
+            self.assertIsNone(error, lines)
+
+    def test_esphome_into_slot_0_is_not_affected(self):
+        lines, error, shelly = self._send(target_slot=0, dry_run=False, assume_yes=True)
+        self.assertIsNone(error, lines)
+        self.assertEqual(len(shelly.updates), 1)
+
     def test_unknown_target_slot_is_refused(self):
         for kw, words in (({}, "could not be read"), ({"core_dump_target": "scratch"}, "Storing core dumps to scratch")):
             lines, error, shelly = self._send(slot_swap=self.work, dry_run=False, assume_yes=True, **kw)
