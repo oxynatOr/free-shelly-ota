@@ -67,6 +67,7 @@ People are listed once, in the highest of these groups they reached. Newest firs
 <th align="left">What</th>
 </tr></thead>
 <tbody>
+<tr><td valign="top"><a href="https://github.com/davidcoulson"><b>davidcoulson</b></a></td><td valign="top"><a href="docs/devices/DimmerG4US.md"><img src="https://img.shields.io/badge/-Dimmer_Gen4_US-0969da?style=flat-square" alt="Dimmer Gen4 US"></a> <a href="https://github.com/oxynatOr/free-shelly-ota/issues/166"><img src="https://img.shields.io/badge/-%23166-6e7781?style=flat-square" alt="#166"></a></td><td valign="top">Request and offer to test on a real unit</td></tr>
 <tr><td valign="top"><a href="https://github.com/majoto85"><b>majoto85</b></a></td><td valign="top"><a href="docs/devices/S2PMG3.md"><img src="https://img.shields.io/badge/-2PM_Gen3-0969da?style=flat-square" alt="2PM Gen3"></a> <a href="https://github.com/oxynatOr/free-shelly-ota/issues/92"><img src="https://img.shields.io/badge/-%2392-6e7781?style=flat-square" alt="#92"></a></td><td valign="top">OTA from 1.4.99 · Later OTA · eFuse lines</td></tr>
 </tbody></table>
 
