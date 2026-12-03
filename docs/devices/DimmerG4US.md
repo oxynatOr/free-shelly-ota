@@ -76,6 +76,9 @@ Source: a device report on one unit ([#166](https://github.com/oxynatOr/free-she
 
 The link as reported (not checked against the firmware by us): frame `AA 55 LEN CMD DATA... CKSUM`, with `CKSUM = -(LEN + sum of the payload bytes) & 0xFF`; the reply is `AA 55 LEN (CMD|0x80) STATUS DATA... CKSUM`, STATUS 0 = ok. `0x30` returns the STM32 firmware version, `0x62 [hi lo]` sets the output level 0..1000 (big-endian, with a built-in ramp), `0x66` returns the metering including the mains voltage. On a 121 V mains with an LED bulb: level 1000 gave 120 V RMS, 500 gave 90 V, 250 gave 78 V, 100 gave 67 V, 0 is off (5.5 V leakage). The lowest usable level depends on the bulb. Leading or trailing edge is not known.
 
+> [!WARNING]
+> **Do not use ESPHome's `shelly_dimmer` light on this device.** It is written for the Gen1 Shelly Dimmer 2 and its own STM32 firmware: it talks at 115200 baud with NRST on GPIO5 and BOOT0 on GPIO4 by default (here it is 57600 baud, NRST GPIO4, BOOT0 GPIO5, so the two pins are swapped), and with `firmware: update: true` it writes a different firmware into the STM32. ESPHome's page says there is no way back to the stock STM32 firmware at the time of writing. On this dimmer that would destroy the mains-side controller. Only the Dimmer 2 is named on that page; this device is not.
+
 ESPHome works with a plain ESP-IDF UART and a template float output (level = brightness x 1000, `min_power` per bulb). Keep BOOT0 low, reset the STM32 first (NRST low for about 30 ms, then high) and wait about 500 ms before the first command.
 
 ## Flash it
