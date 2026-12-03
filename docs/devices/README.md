@@ -83,7 +83,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [Mini 1PM Gen4 (Zigbee)](Mini1PMG4.md#zigbee-variant) | `Mini1PMG4ZB` | `0x10000` | `0x300000` | 🔬 |  |
 | [i4 Gen4](I4G4.md) | `I4G4` | `0x10000` | `0x300000` | 🔬 | Only the beta 2.2.0-beta1 is in the update API |
 | [Dimmer Gen4](DimmerG4.md) | `DimmerG4` | `0x10000` | `0x300000` | 🔬 |  |
-| [Dimmer Gen4 US](DimmerG4US.md) | `DimmerG4US` | `0x10000` | `0x300000` | 🔬 | The dimmer is driven by an STM32 co-processor, not by the ESP directly |
+| [Dimmer Gen4 US](DimmerG4US.md) | `DimmerG4US` | `0x10000` | `0x300000` | 🔬 | Dimming runs on an STM32 behind a UART; pins and protocol measured on one unit, ESPHome over UART works; `send` not run on a real unit |
 | [Dimmer 0/1-10V PM Gen4](Dimmer0110VPMG4.md) | `Dimmer0110VPMG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [1 Mini Gen4](Mini1G4.md) | `Mini1G4` | `0x10000` | `0x300000` | 🔬 |  |
 | [EM Mini Gen4](MiniEMG4.md) | `MiniEMG4` | `0x10000` | `0x2f0000` | 🔬 |  |

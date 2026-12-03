@@ -6,7 +6,7 @@
 ![Generation: 4](https://img.shields.io/badge/gen-4-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 
-[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
+[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
 Gen4 / ESP32-C6, the US dimmer with Matter (`S4DM-0A102US`). Thanks to [davidcoulson](https://github.com/davidcoulson) for the request and the offer to test on a real unit ([#166](https://github.com/oxynatOr/free-shelly-ota/issues/166)). The Zigbee build (`DimmerG4USZB`) has no profile yet.
 
@@ -62,6 +62,22 @@ esphome:
     board_build.flash_size: 8MB
 ```
 
+## Pins
+
+| Function | Pin | Status |
+| --- | --- | --- |
+| STM32 link, UART 1 (57600 8N1) | RX GPIO1, TX GPIO10 | measured on a real unit, works under ESPHome |
+| STM32 reset (NRST) | GPIO4, low = reset | measured on a real unit |
+| STM32 boot (BOOT0) | GPIO5, high = ROM bootloader (8E1), low = app | measured on a real unit; keep it low |
+| Zero-cross, triac or LED driver | none | not on the ESP; the STM32 does it |
+| Button, status LED, NTC | not known | not read |
+
+Source: a device report on one unit ([#166](https://github.com/oxynatOr/free-shelly-ota/issues/166), thanks to [davidcoulson](https://github.com/davidcoulson)): the pins from the stock log line `STM pin configuration`, each confirmed by probing. Only this one unit, one LED bulb and one meter.
+
+The link as reported (not checked against the firmware by us): frame `AA 55 LEN CMD DATA... CKSUM`, with `CKSUM = -(LEN + sum of the payload bytes) & 0xFF`; the reply is `AA 55 LEN (CMD|0x80) STATUS DATA... CKSUM`, STATUS 0 = ok. `0x30` returns the STM32 firmware version, `0x62 [hi lo]` sets the output level 0..1000 (big-endian, with a built-in ramp), `0x66` returns the metering including the mains voltage. On a 121 V mains with an LED bulb: level 1000 gave 120 V RMS, 500 gave 90 V, 250 gave 78 V, 100 gave 67 V, 0 is off (5.5 V leakage). The lowest usable level depends on the bulb. Leading or trailing edge is not known.
+
+ESPHome works with a plain ESP-IDF UART and a template float output (level = brightness x 1000, `min_power` per bulb). Keep BOOT0 low, reset the STM32 first (NRST low for about 30 ms, then high) and wait about 500 ms before the first command.
+
 ## Flash it
 
 1. **Install the requirements** (once):
@@ -109,7 +125,13 @@ In the `--watch` log look for these lines, in this order:
 
 ## Notes for this device
 
-Made from the official 2.0.3 package (the update API lists it as stable, 2026-12-02). Its partition table is identical to the one of [Dimmer Gen4](DimmerG4.md) (checked against its 2.2.0 package), so this page uses the same stock CSV layout. Played through on a dev board with the DevKit image on 2026-12-02 (see [Dev board runs](../devkit-runs.md)): `restore`, then `send` of an ESPHome SoftAP package; ESPHome started from `app_0` with this table and opened its access point. **Dimming runs on an STM32, not on the ESP.** Read from the 2.0.3 package and the log of a board without the hardware, not confirmed on a unit: the ESP app talks to a separate STM32 (Cortex-M0+, probably a G0) over a UART (protocol `STES`): it sends brightness levels and gets status, errors, power readings and the calibration back. The STM32 firmware (`lpsu.bin`, 62 KB, inside the package's file system) is written by the ESP app through the STM32 bootloader (boot and reset pins) when it differs. The ESP code has no zero-cross input of its own; `no_sync`, `no_load` and undervoltage arrive as flags from the STM32. The STM32 firmware is byte-identical on the [Gen3 dimmer](DimmerG3.md) and the [Dimmer Gen4](DimmerG4.md) (all cached versions); the US build is a different binary, but with the same constants, the same comparator and UART setup and the same structure (compiler differences, one error-loop check removed). The 110/120 V, 60 Hz front end on the board cannot be seen from the firmware. The package holds no pin table: the pins come from the device's own configuration, and the app logs them at start (`STM pin configuration: Uart, rx, tx, boot, reset`). Until that line is read from a real unit, put no pins into an ESPHome config, and do not drive the STM32's boot and reset pins. ESPHome has no STES component, so a flashed ESPHome image cannot dim; the STM32 keeps its last firmware. Not run on the real device yet: please post the partition table at `0x10000` of your unit, and the `--watch` log lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+Made from the official 2.0.3 package (the update API lists it as stable, 2026-12-02). Its partition table is identical to the one of [Dimmer Gen4](DimmerG4.md) (checked against its 2.2.0 package), so this page uses the same stock CSV layout. A real unit (stock 1.8.99, slot 0) reports the same table, listed from memory in the report, not diffed byte for byte yet. Played through on a dev board with the DevKit image on 2026-12-02 (see [Dev board runs](../devkit-runs.md)): `restore`, then `send` of an ESPHome SoftAP package; ESPHome started from `app_0` with this table and opened its access point.
+
+**Not run through the installer on the real unit yet.** The reporter flashed his own ESPHome build over UART (after a full-flash backup), so `send`, the bootloader swap and the slot check are untested there. Please post the Shelly OS loader version line from the stock boot log and the `--watch` lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+
+**Dimming runs on an STM32, not on the ESP.** The ESP talks to a separate STM32 over a UART (protocol `STES`, see [Pins](#pins)). It sends the output level and gets status, errors, metering and the calibration back. The ESP code has no zero-cross input of its own; `no_sync`, `no_load` and undervoltage arrive as flags from the STM32. The STM32 firmware (`lpsu.bin`, 62 KB, inside the package's file system) is written by the stock ESP app through the STM32's ROM bootloader when it differs; ESPHome does not touch it, so the unit keeps its stock STM32 firmware (version 60.17 on the reporter's unit). In the package the STM32 firmware is byte-identical on the [Gen3 dimmer](DimmerG3.md) and the [Dimmer Gen4](DimmerG4.md) (all cached versions); the US build is a different binary with the same constants, the same comparator and UART setup and the same structure (read from the firmware, not measured). The 110/120 V, 60 Hz front end of the board cannot be seen from the firmware. ESPHome has no component for `STES`; the reporter's own config uses a plain UART and a template output (see [#166](https://github.com/oxynatOr/free-shelly-ota/issues/166)).
+
+Do not send unknown `STES` commands to a mains-connected unit: the firmware has calibration and configuration flows, and some commands may write to the STM32.
 
 The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly's loader 1.0.3, which would otherwise skip ESPHome's bootloader (`update? 0`).
 
