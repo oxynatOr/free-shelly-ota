@@ -279,5 +279,5 @@ calibration of the BL0937 meter (scales for voltage, current and power as number
   registers a partition table instead and needs a different fix.
 - `firmware.bin` from ESPHome starts with eboot; `gen1_ota.py convert` detects that by the address of the first segment.
 - rBoot's checksum covers only the inner image, not the irom segment; the transfer CRC covers everything.
-- Licence: Apache 2.0 like the rest of this repository (see `../../LICENSE` and `../../NOTICE`). Shelly's files (stock firmware, packages,
+- Licence: Apache 2.0 like the rest of this repository (see `../../LICENSE` and `../../NOTICE`). Exception: `components/gen1_ota/gen1_ota_backend.cpp` and `.h` (the `esphome_ota` backend) are derived in part from ESPHome's GPL-3.0 OTA backend and are marked GPL-3.0-or-later; a firmware built with `esphome_ota: true` is therefore GPL-3.0-or-later like ESPHome's own C++. Shelly's files (stock firmware, packages,
   flash images) are not part of this folder and must not be added; `.gitignore` already excludes `*.bin`, `out/` and `secrets.yaml`.

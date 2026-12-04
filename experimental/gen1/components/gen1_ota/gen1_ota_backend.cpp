@@ -1,3 +1,7 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// This file is derived in part from ESPHome's esphome/components/ota/ota_backend_esp8266.cpp (GPL-3.0, Copyright the ESPHome
+// authors) and therefore carries that licence, not the Apache 2.0 licence of the rest of this repository. It is only compiled into
+// a firmware when `gen1_ota: esphome_ota: true`; the firmware you build with it is then GPL-3.0-or-later as ESPHome's C++ is.
 // OTA backend for ESPHome's own OTA ("ota: platform: esphome") on a Shelly Gen1 (rBoot layout).
 //
 // It replaces core/components/ota/ota_backend_esp8266.cpp (the build leaves that file out, see __init__.py) and implements the
