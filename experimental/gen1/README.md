@@ -192,6 +192,23 @@ The device has to end up with the **stock firmware in slot 1** (the fallback) an
 2. **Over serial (UART):** write the image to 0x8000, the stock app to 0x108000 and the stock file system to 0x1BB000, and set the
    boot config (current rom 0, flags 0). Needs the stock files too.
 
+**WiFi is not taken over from the stock.** The stock keeps its WiFi settings in its own configuration file in its file system (copied between
+its two file systems on each update); ESPHome does not read it and takes the network from its `wifi:` block. Put your WiFi in the configuration
+before you install, or the device only opens its own `ap:` network after the first install (reported by
+[andrewagner86](https://github.com/andrewagner86) for his own firmware on a Shelly 2.5, the same holds for ESPHome).
+
+**Restoring a device to the stock over UART.** The stock's `rboot.bin` has "unknown" as the flash size in its header, so esptool needs `-fs 2MB`
+(otherwise the header it writes is wrong). On a 2.5 (addresses from its manifest; other models differ, see their CSV in
+`components/gen1_ota/partitions/`), with `rboot.bin`, the stock app (`switch25.bin` there), `fs.bin` and `esp_init_data_default_v08.bin` from the
+official package, and a UART adapter on an unpowered-from-mains device:
+
+```
+esptool write-flash --erase-all -fm dout -fs 2MB -ff 40m 0x0 rboot.bin 0x8000 switch25.bin 0xBB000 fs.bin 0x1FC000 esp_init_data_default_v08.bin
+```
+
+With `--erase-all` the result matches a new device, except for the RF calibration, which the stock writes again on its first start (found by
+andrewagner86 on a Shelly 2.5). The stock then runs from slot 0 and the next update through its updater goes to slot 1.
+
 
 ## Protocol (port 8267)
 
