@@ -103,9 +103,9 @@ does not match the profile. Details per device are on its page.
 
 ### Gen1 (ESP8266), in testing
 
-Gen1 has no profile and no device page yet, so `ota.py` cannot update these devices. Shelly's Gen1 update works differently (ESP8266, rBoot, no ESP-IDF partition table), and the way back to Shelly's firmware is different too. What is known and what is still open is in [Research: Shelly Gen1](../research/gen1.md).
+Gen1 has no profile, so `ota.py` cannot update these devices. Shelly's Gen1 update works differently (ESP8266, rBoot, no ESP-IDF partition table), and the way back to Shelly's firmware is different too. What is known and what is still open is in [Research: Shelly Gen1](../research/gen1.md).
 
-🔬 here means: an ESP8266 dev board (a D1 mini) with the model's stock image took ESPHome through Shelly's own updater (`/ota?url=`), in the sequence described in the research page. One real Plug S has been flashed with the test image (🟡 in its row); no other Gen1 model has. 🟡 means the test image ran on a real unit and part of it was checked. 🧪 means the model was not run or does not run on the bare board.
+🔬 here means: an ESP8266 dev board (a D1 mini) with the model's stock image took ESPHome through Shelly's own updater (`/ota?url=`), in the sequence described in the research page. One real Plug S has been flashed with the test image (🟡 in its row); one real H&T has run ESPHome with its own component (🟡, [page](SHHT-1.md)); no other Gen1 model has. 🟡 means the test image ran on a real unit and part of it was checked. 🧪 means the model was not run or does not run on the bare board.
 
 | Device | SoC | Flash | State | Tracking |
 | --- | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ Gen1 has no profile and no device page yet, so `ota.py` cannot update these devi
 | Shelly 2 | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
 | Shelly EM | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
 | Shelly 3EM | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
-| Shelly H&T | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): the stock image stays silent on the bare dev board (probably it sleeps without its STM co-processor); pins read from the firmware, not confirmed |
+| [Shelly H&T](SHHT-1.md) | ESP8266 | 2 MB | 🟡 | One real unit: installed over the network from the factory dump, hourly wake on a battery for a week, Home Assistant, updates from the ESPHome Builder, pins measured; own component repository [esphome-shelly_ht_gen1](https://github.com/oxynatOr/esphome-shelly_ht_gen1). The stock image stays silent on the bare dev board (it sleeps without its STM co-processor) |
 | Shelly Plug (SHPLG2-1) | ESP8266 | 4 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): other layout (slot 0 at `0x100000`): ESPHome crashes right after rBoot starts it, the cache mapping of the second megabyte is not solved |
 
 ## Where devices differ
