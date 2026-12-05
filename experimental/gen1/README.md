@@ -62,8 +62,9 @@ Plug S, Plug US, RGBW2, Bulb, Duo, Vintage, Dimmer, Dimmer 2 and H&T. **A build 
 component then answers `ERR layout` and never confirms its boot), so use the CSV of your model.
 
 Limits: the preferences, EEPROM and RF calibration must stay in the first MB of the flash (an ESPHome limit), and a slot above
-1 MB (the Plug 2) needs the SDK cache mapping, which does **not** work yet: ESPHome still crashes right after rBoot starts it
-(bench result, notes not part of this repository). `convert --partitions` sets the SDK cache byte for the second MB; that is experimental.
+1 MB (the Plug 2) needs the SDK cache mapping. Since the wrap of `Cache_Read_Enable` (see "Slot 0 and slot 1") an image runs from slot 1
+at `0x108000` on the dev board; a slot at `0x100000` (the Plug 2) has not been tried. `convert --partitions` can still set the SDK cache byte
+for the second MB; that is the older, experimental way and does not cover every call.
 
 ## Flash layout of the Shelly 1 (2 MB, rBoot "big flash"; the `shelly1` preset)
 
@@ -177,7 +178,8 @@ set to 0 once over UART, see PLUGS-TEST.md.
 The device has to end up with the **stock firmware in slot 1** (the fallback) and ESPHome in slot 0. Two ways:
 
 1. **Over the stock updater, no serial adapter.** A factory device runs the stock from slot 0, so an ESPHome package would
-   land in slot 1, where ESPHome does not run (see "Why slot 0 only"). The sequence that works (verified on the bench):
+   land in slot 1, where an image without the wrap does not run (see "Slot 0 and slot 1"; with the wrap it should, but `gen1_ota`
+   cannot update from slot 1 yet). The sequence that works (verified on the bench):
    1. `make_stock_pkg.py <stock-dir> --image <image> --out esphome.zip`, serve it over HTTP, call
       `http://<shelly>/ota?url=http://<pc>:8000/esphome.zip`. It lands in slot 1, crashes, rBoot falls back to the stock in slot 0.
    2. `make_stock_pkg.py <stock-dir> --flip --out flip.zip` and update with it: the stock accepts a package with a changed
@@ -203,12 +205,22 @@ Way back: the same handshake with `"G1RV"` and size and crc 0. The device answer
 A password protects against strangers on the network. It does not prove who built the image (there is no signature), and the
 traffic is not encrypted.
 
-## Why slot 0 only
+## Slot 0 and slot 1
 
 rBoot does not map the flash window for slot 1; the stock app does it itself (`Cache_Read_Disable`, read the boot config,
-`Cache_Read_Enable(odd, mb, 1)`). The Arduino SDK that ESPHome uses leaves the default mapping, so an ESPHome build linked for slot 1
-would run the slot-0 bytes. Early mapping experiments broke the SDK's init, so the app is linked for slot 0 (`gen1_slot0.ld`,
-irom at 0x40208010) and always installed there. This is why the first installation needs the flip sequence.
+`Cache_Read_Enable(odd, mb, 1)`). The Arduino SDK that ESPHome uses did the default mapping instead, so an ESPHome build started from slot 1
+ran the slot-0 bytes and crashed. The cause (found by [andrewagner86](https://github.com/andrewagner86) on a Shelly 2.5, issue #47): the
+SDK (`Cache_Read_Enable_New`, at start and after every flash write) and the core (`mmu_wrap_irom_fn`) call the ROM function
+`Cache_Read_Enable` with a map from a byte that only Espressif's bootloader sets. The component now adds
+`-Wl,--wrap=Cache_Read_Enable`; the wrapper reads the current slot from the rBoot config once and passes the MB of that slot on (as
+rBoot's `rboot-bigflash.c` does). A slot at `0x108000` has the same offset in the second MB as slot 0 has in the first, so the same image
+(irom at 0x40208010, `gen1_slot0.ld`) runs from both slots.
+
+Bench result (2026-12-05, D1 mini, Shelly 1 layout, ESPHome 2026.10.0): the image written to slot 1 with the config set to rom 1 starts
+(`Booting rom 1 (0x108000)`), confirms its boot (a flash write from slot 1) and stays there over several resets; the same build also runs
+from slot 0. One start right after flashing fell back to slot 0 once, the cause is open. **Not done yet:** `gen1_ota` (`send`, `push`,
+`revert`) still assumes it runs from slot 0 and answers `ERR state` from slot 1, so the flip sequence below stays the documented route; the
+whole first installation was not re-run with the wrap; the Plug S and the Plug 2 have not run it.
 
 ## What is tested
 
