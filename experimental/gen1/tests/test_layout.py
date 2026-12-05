@@ -21,9 +21,9 @@ def preset(name):
 
 def test_shelly1_matches_the_old_constants():
     lay = preset("SHSW-1")
-    assert (lay.cfg, lay.slot0, lay.slot1, lay.stage, lay.stage_end) == (0x1000, 0x8000, 0x108000, 0x70000, 0xFA000)
+    assert (lay.cfg, lay.slot0, lay.slot1, lay.stage, lay.stage_end) == (0x1000, 0x8000, 0x108000, 0x70000, 0xFB000)
     assert lay.max_image == 0x68000 and lay.irom_org == 0x40208010 and lay.irom_len == 0xB2FF0
-    assert (lay.eeprom, lay.rfcal_sector, lay.cache_bank) == (0xFB000, 0xFC, 0)
+    assert (lay.prefs_end, lay.eeprom, lay.rfcal_sector, lay.data_end, lay.cache_bank) == (0xFB000, 0xFC000, 0xFD, 0xFE000, 0)
 
 
 def test_plug2_layout():
@@ -37,9 +37,9 @@ def test_ld_and_defines():
     lay = preset("SHSW-1")
     ld = L.render_ld(lay)
     assert "org = 0x40208010, len = 0xB2FF0" in ld
-    assert "_SPIFFS_end = 0x402FA000" in ld and "_EEPROM_start = 0x402FB000" in ld
+    assert "_SPIFFS_end = 0x402FB000" in ld and "_EEPROM_start = 0x402FC000" in ld
     d = L.defines(lay)
-    assert d["GEN1_SLOT0"] == "0x8000u" and d["GEN1_RFCAL_SECTOR"] == "0xFCu"
+    assert d["GEN1_SLOT0"] == "0x8000u" and d["GEN1_RFCAL_SECTOR"] == "0xFDu" and d["GEN1_DATA_END"] == "0xFE000u"
     assert d["GEN1_STAGE1"] == "0x170000u" and d["GEN1_STAGE1_END"] == "0x1FB000u"
 
 
@@ -104,3 +104,12 @@ stage, data, scratch, 0x70000, 0x8A000,
 def test_not_a_gen1_package_is_refused():
     with pytest.raises(L.LayoutError):
         L.partitions_from_manifest({"platform": "cc3200", "parts": {}})
+
+
+def test_preferences_lie_outside_both_file_systems_and_slots():
+    for name in ("SHSW-1", "SHSW-25", "SHPLG-S", "SHHT-1"):
+        lay = preset(name)
+        sector = lay.prefs_end  # ESPHome writes the sector that starts at _SPIFFS_end
+        assert sector >= 0xBB000 + 0x40000  # behind fs_0, which is the stock's file system while ESPHome runs from slot 1
+        assert lay.data_end <= 0x100000 and lay.slot0 + lay.slot0_size <= 0xBB000 + 0x40000
+        assert lay.stage_end <= sector  # the staging area ends before the preferences

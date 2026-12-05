@@ -9,11 +9,12 @@
 #define GEN1_SLOT0 0x8000u
 #define GEN1_SLOT1 0x108000u
 #define GEN1_STAGE 0x70000u
-#define GEN1_STAGE_END 0xFA000u
+#define GEN1_STAGE_END 0xFB000u
+#define GEN1_DATA_END 0xFE000u     // end of ESPHome's preferences, EEPROM and RF calibration sectors
 #define GEN1_STAGE1 0x170000u      // staging area while ESPHome runs from slot 1 (0 = none)
 #define GEN1_STAGE1_END 0x1FB000u
 #define GEN1_MAX_IMAGE 0x68000u
-#define GEN1_RFCAL_SECTOR 0xFCu
+#define GEN1_RFCAL_SECTOR 0xFDu
 #endif
 
 namespace esphome {
@@ -26,11 +27,12 @@ static const uint32_t SLOT0 = GEN1_SLOT0;
 static const uint32_t SLOT1 = GEN1_SLOT1;
 static const uint32_t STAGE = GEN1_STAGE;
 static const uint32_t STAGE_LIMIT = GEN1_STAGE_END;
+static const uint32_t DATA_END = GEN1_DATA_END;
 static const uint32_t STAGE1 = GEN1_STAGE1;  // the same for ESPHome running from slot 1 (the stock then sits in slot 0)
 static const uint32_t STAGE1_LIMIT = GEN1_STAGE1_END;
 static const uint32_t MAX_IMAGE = GEN1_MAX_IMAGE;  // the new image has to fit the staging area and not run into it
 static const uint32_t SEC = 4096;
-static_assert(STAGE + MAX_IMAGE <= STAGE_LIMIT, "staging area overlaps the ESPHome preferences");
+static_assert(STAGE + MAX_IMAGE <= STAGE_LIMIT, "staging area is too small");
 static_assert(STAGE1 == 0 || STAGE1 + MAX_IMAGE <= STAGE1_LIMIT, "staging area of slot 1 is too small");
 
 // Shared by the 8267 receiver (gen1_ota.cpp) and the ESPHome OTA backend (gen1_ota_backend.cpp).

@@ -26,7 +26,7 @@ extern uint32_t *gen1_flashchip __asm__("flashchip");
 // SDK 2.2.x of the Arduino core puts the RF calibration at flash size - 0x4000 = 0x1FC000, which is where the stock firmware
 // keeps its RF init data: after the first ESPHome boot the stock would boot-loop. The component adds
 // -Wl,--wrap=user_rf_cal_sector_set; the core's function still runs (it arms the init data spoofing) but the calibration
-// goes to GEN1_RFCAL_SECTOR (0xFC for the Shelly 1), in flash that the layout leaves unused.
+// goes to GEN1_RFCAL_SECTOR (0xFD for the Shelly 1), in flash that the layout leaves unused.
 uint32_t __real_user_rf_cal_sector_set(void);
 uint32_t __wrap_user_rf_cal_sector_set(void) {
   __real_user_rf_cal_sector_set();
@@ -85,7 +85,9 @@ static uint32_t g_own = SLOT0, g_other = SLOT1, g_stage = STAGE, g_limit = STAGE
 bool slot_can_update() { return g_cur == 0 || STAGE1 != 0; }
 uint32_t stage_addr() { return g_stage; }
 uint32_t slot_addr() { return g_own; }
-bool sdk_flash_ok() { return sdk_flash_size() >= g_limit + 0x4000; }
+// The SDK keeps its parameters in the last 16 kB of the size it assumes (from the header at address 0): they must lie above the
+// staging area and above ESPHome's own sectors (preferences, EEPROM, RF calibration), which means a 2 MB header on a Shelly 1.
+bool sdk_flash_ok() { return sdk_flash_size() >= (g_limit > DATA_END ? g_limit : DATA_END) + 0x4000; }
 
 // rBoot config sector: [0]=0xE1 magic, [1]=version, [3]=current rom, [5]=rom count, [6]=previous rom, [7]=unconfirmed flag,
 // [9]=set to 1 by the stock's updater (found on a real plug; the stock does not write a new package while it is 1; `revert` clears it),

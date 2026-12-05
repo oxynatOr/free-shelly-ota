@@ -75,11 +75,11 @@ for the second MB; that is the older, experimental way and does not cover every 
 | 0x0000 | rBoot (the stock one, never replaced) |
 | 0x1000 | rBoot config (current rom, previous rom, unconfirmed flag, rom addresses) |
 | 0x8000 | slot 0: the ESPHome app, 0xB3000 bytes. Images up to 0x68000 (425,984 bytes) are accepted |
-| 0x70000 | staging area for the incoming image (below 0xFA000) |
-| 0xFA000 | ESPHome preferences (`_SPIFFS_end` in the linker script) |
-| 0xFB000 | EEPROM / PHY data (`_EEPROM_start`) |
-| 0xFC000 | RF calibration (moved here by the component) |
-| 0xFD000-0xFFFFF | SDK system parameters |
+| 0x70000 | staging area for the incoming image (up to 0xFB000: the unused end of slot 0 and `fs_0`) |
+| 0xFB000 | ESPHome preferences (the sector that starts at `_SPIFFS_end` in the linker script), directly behind `fs_0` |
+| 0xFC000 | EEPROM (`_EEPROM_start`) |
+| 0xFD000 | RF calibration (moved here by the component) |
+| 0x1FD000-0x1FFFFF | SDK system parameters of a 2 MB header (the SDK takes them from the end of the flash size in the header at address 0; a 1 MB header would put them at 0xFD000 and is refused) |
 | 0x108000 | slot 1: the stock firmware (never touched), its file system at 0x1BB000 |
 | 0x1FB000 | stock RF calibration (the stock writes it itself) |
 | 0x1FC000 | stock RF init data (ESPHome must not touch it) |
@@ -228,13 +228,19 @@ other slot"; `revert` boots the other slot. Bench (2026-12-06, same board): `sen
 slot 1 holds the new image byte for byte and it starts and confirms; `revert` from slot 1 -> `OK`, boots slot 0; a reset in the middle of the
 copy boots slot 0 (the stock). The staging area of slot 1 overwrites `fs_1`, which holds nothing of the stock while ESPHome runs from slot 1.
 
+**Preferences moved (2026-12-06).** ESPHome writes its preferences into the sector that starts at `_SPIFFS_end`. That was `0xFA000`, the last
+sector of `fs_0`, which is the stock's file system (settings, WiFi) while ESPHome runs from slot 1, so a saved preference could have damaged
+it. Preferences, EEPROM and RF calibration now lie behind `fs_0` (`0xFB000`, `0xFC000`, `0xFD000`), outside both slots and both file systems.
+Bench: an image in slot 1 that counts its boots in a restored global kept the count over three boots (1, 2, 3); of the flash only `0xFB000`
+(preferences), `0xFD000` (RF calibration) and the SDK parameters (`0x1FD000-0x1FFFFF`, 2 MB header) changed, `fs_0` and `0xFA000` stayed identical.
+The first update to an image with the new layout loses the saved preferences once (restored switch states and so on); the stock side is not
+affected. The sectors `0xFB000-0xFD000` were already used before (EEPROM, RF calibration) without a known problem for the stock firmware;
+`0xFD000` is new, it is free in the manifests and the stock's SDK keeps its parameters at the end of a 2 MB flash.
+
 **Not done yet / open:**
-- The ESPHome preferences sit at `0xFA000`, the last sector of `fs_0`. While ESPHome runs from slot 1, `fs_0` is the stock's file system (its
-  settings and WiFi), so a saved preference (for example a restored relay state) can damage the stock's last file system sector. Slot 1 should
-  not be used on a real device before the preferences are moved out of `fs_0`.
 - The SDK takes the flash size from the header at address 0. With "unknown" there (the stock's rBoot on some devices, as on the dev board)
-  it assumes 512 kB and the update is refused (`ERR flashsize`); in slot 1 the SDK parameters must also lie above the staging area
-  (a 2 MB header is enough).
+  it assumes 512 kB and the update is refused (`ERR flashsize`). Since the preferences moved (below) the SDK parameters must also lie above
+  ESPHome's own sectors, so a **2 MB header is required**; a 1 MB header is refused as well.
 - The flip sequence below stays the documented first installation; it was not re-run with the wrap, and the Plug S and the Plug 2 have not
   run slot 1.
 

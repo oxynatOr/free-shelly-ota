@@ -62,6 +62,7 @@ class Layout:
     stage_size: int
     stage1: int = 0  # staging area while ESPHome runs from slot 1; 0 = none (an update from slot 1 is refused)
     stage1_size: int = 0
+    prefs: int = 0  # end of the ESPHome preferences area (_SPIFFS_end); 0 = the end of the staging area
 
     # --- derived -------------------------------------------------------------------------------------------------
     @property
@@ -104,8 +105,14 @@ class Layout:
 
     @property
     def prefs_end(self) -> int:
-        """ESPHome keeps its preferences below this offset (the linker symbol _SPIFFS_end), directly under the EEPROM sector."""
-        return self.stage_end
+        """ESPHome keeps its preferences in the sector that starts here (the linker symbol _SPIFFS_end), directly under the EEPROM sector.
+        Shelly 1 style layouts put it behind fs_0: while ESPHome runs from slot 1, fs_0 is the stock's file system and must stay untouched."""
+        return self.prefs or self.stage_end
+
+    @property
+    def data_end(self) -> int:
+        """End of everything ESPHome keeps outside the slots (preferences, EEPROM, RF calibration); the SDK parameters must lie above."""
+        return (self.rfcal_sector + 1) * SEC
 
     @property
     def eeprom(self) -> int:
@@ -178,13 +185,15 @@ def from_partitions(entries: list[Entry]) -> Layout:
     if missing:
         raise LayoutError("missing rows: " + ", ".join(missing))
     cfg, a0, a1 = by["rboot_cfg"], by["app_0"], by["app_1"]
+    prefs = 0
     if "stage" in by:
         st = by["stage"]
         stage, stage_size = st.offset, st.size
     else:
         fs0 = by.get("fs_0")
         if fs0 is not None and fs0.offset == a0.end:  # Shelly 1 style: the unused end of slot 0's file system
-            stage, stage_end = a0.offset + IMAGE_LIMIT, fs0.end - SEC
+            stage, stage_end = a0.offset + IMAGE_LIMIT, fs0.end
+            prefs = fs0.end  # the preferences sector lies behind fs_0, not in its last sector
         else:  # free flash below slot 0
             low = [e.end for e in entries if e.end <= a0.offset] + [cfg.end]
             stage = (max(low) + SEC - 1) // SEC * SEC
@@ -199,7 +208,7 @@ def from_partitions(entries: list[Entry]) -> Layout:
     elif fs1 is not None and fs1.offset == a1.end:  # same style as slot 0: the unused tail of slot 1 and its file system
         stage1 = a1.offset + IMAGE_LIMIT
         stage1_size = fs1.end - stage1
-    return Layout(cfg.offset, a0.offset, a0.size, a1.offset, a1.size, stage, stage_size, stage1, stage1_size).validate()
+    return Layout(cfg.offset, a0.offset, a0.size, a1.offset, a1.size, stage, stage_size, stage1, stage1_size, prefs).validate()
 
 
 def parse_csv(text: str) -> Layout:
@@ -276,6 +285,7 @@ def defines(lay: Layout) -> dict[str, str]:
     return {"GEN1_CFG": f"0x{lay.cfg:X}u", "GEN1_SLOT0": f"0x{lay.slot0:X}u", "GEN1_SLOT1": f"0x{lay.slot1:X}u",
             "GEN1_STAGE": f"0x{lay.stage:X}u", "GEN1_STAGE_END": f"0x{lay.stage_end:X}u",
             "GEN1_STAGE1": f"0x{lay.stage1:X}u", "GEN1_STAGE1_END": f"0x{lay.stage1_end if lay.stage1_size else 0:X}u",
+            "GEN1_DATA_END": f"0x{lay.data_end:X}u",
             "GEN1_MAX_IMAGE": f"0x{lay.max_image:X}u", "GEN1_RFCAL_SECTOR": f"0x{lay.rfcal_sector:X}u"}
 
 
