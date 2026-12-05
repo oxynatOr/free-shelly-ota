@@ -148,7 +148,9 @@ BADGE = {"✅": "state-confirmed-", "🟡": "state-partly%20checked-", "🔬": "
 class DevicePageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pages = sorted(p for p in (ROOT / "docs" / "devices").glob("*.md") if p.name != "README.md")
+        # Pages of devices that ota.py does not handle (Gen1, no profile) carry the "not in ota.py" route badge and follow their own frame.
+        cls.pages = sorted(p for p in (ROOT / "docs" / "devices").glob("*.md")
+                           if p.name != "README.md" and "route-not%20in%20ota.py" not in p.read_text(encoding="utf-8"))
         cls.states = _table_states(DEVICE_OVERVIEW, state_cell=4)
 
     def _profiles(self, text):
