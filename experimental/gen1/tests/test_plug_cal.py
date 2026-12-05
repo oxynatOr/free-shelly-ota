@@ -102,3 +102,38 @@ def test_set_scales_sets_the_numbers_and_reports_them():
     srv.shutdown()
     assert FakePlug.log == ["number/Cal Scale Voltage/set?value=0.9186", "number/Cal Scale Power/set?value=0.8649"]
     assert "0.9186" in lines[0] and "0.8649" in lines[1]
+
+
+def test_suggest_scales_uses_sums_and_old_scale():
+    rows = [{"plug": {"Voltage": 250.0, "Current": 0.2, "Power": 50.0}, "ref": {"Voltage": 240.0, "Current": 0.2, "Power": 40.0}},
+            {"plug": {"Voltage": 250.0, "Current": 2.0, "Power": 500.0}, "ref": {"Voltage": 240.0, "Current": 1.8, "Power": 400.0}},
+            {"plug": {"Voltage": 250.0, "Current": 0.0, "Power": 0.0}, "ref": {"Voltage": 240.0, "Current": None, "Power": 0.0}}]
+    got = plug_cal.suggest_scales(rows, {"voltage": 1.0, "current": 0.5, "power": 1.0})
+    assert got == {"voltage": 0.96, "current": round(0.5 * 2.0 / 2.2, 4), "power": 0.8}
+
+
+def test_session_reads_asks_and_writes_report(tmp_path):
+    FakePlug.state["number/Cal Scale Power"] = 1.0
+    srv = serve()
+    base = "http://127.0.0.1:%d" % srv.server_address[1]
+    answers = iter(["", "", "240,1", "0.19", "40",        # load 1: ready, default label, ref V/A/W
+                    "s"])                                  # load 2 skipped
+    waits = []
+    report = tmp_path / "r.md"
+    out = []
+    rows, sug = plug_cal.run_session(base, "admin", "secret", [("Lamp", 25), ("Skipped", 10)], "RefPlug", str(report),
+                                     seconds=0.0, ask=lambda prompt: next(answers), sleep=waits.append, out=out.append, step=0.0)
+    srv.shutdown()
+    assert waits == [10, 10, 5]
+    assert len(rows) == 1 and rows[0]["label"] == "Lamp" and rows[0]["ref"]["Voltage"] == 240.1
+    assert sug["power"] == round(40 / 48.5, 4)
+    text = report.read_text(encoding="utf-8")
+    assert "| Lamp | 250.000 | 0.240 | 48.500 | 240.1 | 0.19 | 40.0 |" in text
+    assert "RefPlug" in text and "<details>" in text and "Skipped" not in text
+    assert any("set-scales" in line for line in out)
+
+
+def test_parse_load():
+    assert plug_cal._parse_load("Heater:30") == ("Heater", 30)
+    assert plug_cal._parse_load("Heater") == ("Heater", 60)
+    assert plug_cal._parse_load("A: b:15") == ("A: b", 15)

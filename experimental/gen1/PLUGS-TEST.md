@@ -196,6 +196,18 @@ your `gen1_ota_password`, in `G1OT_PASSWORD`):
 If a `calibrate` leaves the scale unchanged, there was no valid reading yet (put a load on and wait about 30 seconds), or the deviation was above 60 %.
 The log of the plug (UART, plug unplugged) has the line `cal: ...` with the numbers.
 
+### Guided series: `session`
+
+`python tools/plug_cal.py session --host 192.168.4.1` does the steps above for you, load by load (the idea and the load steps come from the script
+[sipe](https://github.com/sipe) wrote for his own series, rewritten in Python so it runs everywhere). For each load it asks you to put the load on, waits for
+the meter to settle (120 s without load, 60 s with), reads 90 s, prints the means and asks for the three reference values (Enter if your reference does
+not show one). Enter on the first question starts a load, `s` skips it. At the end it writes `calibration_report.md`: the table for the issue, the raw
+readings in a fold-out block and suggested scales (old scale times the sum of the reference values over the sum of the plug values, so the big loads
+count most). It does not change anything on the plug; the last line prints the `set-scales` command to try them.
+
+Options: `--ref-model "Your reference"` (named in the report), `--load "Kettle:90"` (repeatable, name and settling time in seconds, replaces the default
+loads), `--seconds` (reading time), `--report FILE`. Keep the plug below about 1800 W.
+
 ### Result of the first series
 
 Result of a measurement series on one real plug (2026-11-23, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-7116160289); the reference was in series with the plug, the plug ran the meter
