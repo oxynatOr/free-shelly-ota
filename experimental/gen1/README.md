@@ -19,10 +19,10 @@ Without it, updates go through this folder's tool (`gen1_ota.py send` or `push`)
 
 - Receives a firmware image on a TCP port (default 8267), authenticated with a password (HMAC-SHA256 challenge/response).
 - Stages the image in free flash, verifies the transfer CRC and the rBoot image structure and checksum.
-- Copies it over slot 0 with a RAM-only routine (the flash that holds the running code is overwritten), then lets the
-  hardware watchdog reset the chip. Before the copy the boot config points at the stock slot, so a power loss in the
-  middle boots the stock firmware.
-- After the copy the boot config is set to "slot 0, unconfirmed, fallback = slot 1". The new app confirms itself after
+- Copies it over the slot it runs from (slot 0, or slot 1 since the `Cache_Read_Enable` wrap, see "Slot 0 and slot 1") with a
+  RAM-only routine (the flash that holds the running code is overwritten), then lets the hardware watchdog reset the chip.
+  Before the copy the boot config points at the other slot (the stock), so a power loss in the middle boots the stock firmware.
+- After the copy the boot config is set to "the same slot, unconfirmed, fallback = the other slot". The new app confirms itself after
   `confirm_after` (default 10 s) of running; a new app that crashes before that falls back to the stock firmware.
 - Keeps the SDK's RF calibration away from the sector where the stock firmware keeps its RF init data (0x1FC000), which
   would otherwise make the stock boot-loop after the first ESPHome start.
@@ -48,8 +48,10 @@ app_1,        app,  ota_1,   0x108000,  0xB3000,     # the other slot (the stock
 fs_1,         data, spiffs,  0x1BB000,  0x40000,
 ```
 
-Used rows: `rboot_cfg`, `app_0`, `app_1` and `fs_0`. The staging area is the unused end of `fs_0` when it follows `app_0` (Shelly 1
-style), else the free flash below `app_0`; a row `stage` sets it by hand. Everything else is derived (`layout.py`): the largest
+Used rows: `rboot_cfg`, `app_0`, `app_1`, `fs_0` and `fs_1`. The staging area is the unused end of `fs_0` when it follows `app_0` (Shelly 1
+style), else the free flash below `app_0`; a row `stage` sets it by hand. While ESPHome runs from slot 1 the staging area is the
+same on the other side: the free end of `app_1` (from `app_1 + 0x68000`) and `fs_1` (`0x170000-0x1FB000` on a Shelly 1); a row `stage_1` sets
+it by hand, and without `fs_1` or `stage_1` an update from slot 1 is refused (`ERR state`). Everything else is derived (`layout.py`): the largest
 accepted image, the linker script (generated, with the slot's origin), where ESPHome keeps its preferences and EEPROM, and the
 sector for the SDK RF calibration. The build passes the numbers to the receiver as defines, so one component serves every layout.
 
@@ -200,7 +202,7 @@ The device has to end up with the **stock firmware in slot 1** (the fallback) an
    `ERR flash`, `ERR image`, `ERR receive`) and installs.
 
 Way back: the same handshake with `"G1RV"` and size and crc 0. The device answers `OK\n` and restarts into the stock firmware, or
-`ERR stock` (no valid image in the other slot), `ERR layout`, `ERR state` (not running from slot 0) or `ERR flash`. No image follows.
+`ERR stock` (no valid image in the other slot), `ERR layout`, `ERR flash`, or on `send` also `ERR state` (running from slot 1 and the layout has no staging area for it). No image follows.
 
 A password protects against strangers on the network. It does not prove who built the image (there is no signature), and the
 traffic is not encrypted.
@@ -218,9 +220,23 @@ rBoot's `rboot-bigflash.c` does). A slot at `0x108000` has the same offset in th
 
 Bench result (2026-12-05, D1 mini, Shelly 1 layout, ESPHome 2026.10.0): the image written to slot 1 with the config set to rom 1 starts
 (`Booting rom 1 (0x108000)`), confirms its boot (a flash write from slot 1) and stays there over several resets; the same build also runs
-from slot 0. One start right after flashing fell back to slot 0 once, the cause is open. **Not done yet:** `gen1_ota` (`send`, `push`,
-`revert`) still assumes it runs from slot 0 and answers `ERR state` from slot 1, so the flip sequence below stays the documented route; the
-whole first installation was not re-run with the wrap; the Plug S and the Plug 2 have not run it.
+from slot 0. One start right after flashing fell back to slot 0 once (not seen live; five repeats of the whole cycle did not show it again), the cause is open.
+
+`gen1_ota` updates from either slot. It reads the running slot from the rBoot config, stages the new image in the free end of that
+slot and its file system (slot 1: `0x170000-0x1FB000`), copies it over its own slot and sets "same slot, unconfirmed, fallback = the
+other slot"; `revert` boots the other slot. Bench (2026-12-06, same board): `send` of a second image to the image running in slot 1 -> `OK`,
+slot 1 holds the new image byte for byte and it starts and confirms; `revert` from slot 1 -> `OK`, boots slot 0; a reset in the middle of the
+copy boots slot 0 (the stock). The staging area of slot 1 overwrites `fs_1`, which holds nothing of the stock while ESPHome runs from slot 1.
+
+**Not done yet / open:**
+- The ESPHome preferences sit at `0xFA000`, the last sector of `fs_0`. While ESPHome runs from slot 1, `fs_0` is the stock's file system (its
+  settings and WiFi), so a saved preference (for example a restored relay state) can damage the stock's last file system sector. Slot 1 should
+  not be used on a real device before the preferences are moved out of `fs_0`.
+- The SDK takes the flash size from the header at address 0. With "unknown" there (the stock's rBoot on some devices, as on the dev board)
+  it assumes 512 kB and the update is refused (`ERR flashsize`); in slot 1 the SDK parameters must also lie above the staging area
+  (a 2 MB header is enough).
+- The flip sequence below stays the documented first installation; it was not re-run with the wrap, and the Plug S and the Plug 2 have not
+  run slot 1.
 
 ## What is tested
 

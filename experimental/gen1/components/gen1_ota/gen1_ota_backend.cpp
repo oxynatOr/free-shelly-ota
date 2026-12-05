@@ -65,12 +65,12 @@ std::unique_ptr<ESP8266OTABackend> make_ota_backend() { return make_unique<ESP82
 
 static void flush_sector(uint8_t *buf, uint32_t at) {
   App.feed_wdt();
-  int er = spi_flash_erase_sector((gen1_ota::STAGE + at) / gen1_ota::SEC);
+  int er = spi_flash_erase_sector((gen1_ota::stage_addr() + at) / gen1_ota::SEC);
   int wr = er == SPI_FLASH_RESULT_OK
-               ? spi_flash_write(gen1_ota::STAGE + at, reinterpret_cast<uint32_t *>(buf), gen1_ota::SEC)
+               ? spi_flash_write(gen1_ota::stage_addr() + at, reinterpret_cast<uint32_t *>(buf), gen1_ota::SEC)
                : -1;
   if (er != SPI_FLASH_RESULT_OK || wr != SPI_FLASH_RESULT_OK) {
-    ESP_LOGE(TAG, "staging write failed at 0x%08x (erase %d, write %d)", (unsigned) (gen1_ota::STAGE + at), er, wr);
+    ESP_LOGE(TAG, "staging write failed at 0x%08x (erase %d, write %d)", (unsigned) (gen1_ota::stage_addr() + at), er, wr);
     conv->err = OTA_RESPONSE_ERROR_WRITING_FLASH;
   }
 }
@@ -110,6 +110,11 @@ OTAResponseTypes ESP8266OTABackend::begin(size_t image_size, OTAType ota_type) {
     this->abort();
     return OTA_RESPONSE_ERROR_WRONG_CURRENT_FLASH_CONFIG;
   }
+  if (!gen1_ota::slot_can_update()) {
+    ESP_LOGE(TAG, "running from slot 1, but the layout has no staging area for it");
+    this->abort();
+    return OTA_RESPONSE_ERROR_WRONG_CURRENT_FLASH_CONFIG;
+  }
   if (!gen1_ota::sdk_flash_ok()) {
     ESP_LOGE(TAG, "the SDK takes the flash for %u bytes (header at address 0), too small for the staging area",
              (unsigned) gen1_ota::sdk_flash_size());
@@ -123,7 +128,7 @@ OTAResponseTypes ESP8266OTABackend::begin(size_t image_size, OTAType ota_type) {
   esp8266::preferences_prevent_write(true);
   this->md5_.init();
   ESP_LOGD(TAG, "OTA begin: %u bytes, staging at 0x%08x, free heap %u, largest block %u", (unsigned) image_size,
-           (unsigned) gen1_ota::STAGE, (unsigned) ESP.getFreeHeap(), (unsigned) ESP.getMaxFreeBlockSize());
+           (unsigned) gen1_ota::stage_addr(), (unsigned) ESP.getFreeHeap(), (unsigned) ESP.getMaxFreeBlockSize());
   return OTA_RESPONSE_OK;
 }
 

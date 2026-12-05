@@ -11,9 +11,10 @@ size, flags), so one kind of file describes every Shelly:
     app_1,       app,  ota_1,   0x108000, 0xB3000,
     fs_1,        data, spiffs,  0x1BB000, 0x40000,
 
-What the component uses: `rboot_cfg` (the rBoot config sector), `app_0` (the slot ESPHome runs from and is installed into),
-`app_1` (the other slot, the stock firmware, never touched) and `fs_0` (the file system of slot 0, whose free end holds the
-staging area). A row `stage` can set the staging area by hand. Everything else is derived (`Layout` below): the largest image,
+What the component uses: `rboot_cfg` (the rBoot config sector), `app_0` and `app_1` (the two slots: ESPHome runs from one of them
+and is installed into it, the stock firmware in the other one is never touched) and `fs_0` / `fs_1` (the file system of each slot,
+whose free end holds the staging area while ESPHome runs from that slot). A row `stage` sets the staging area for slot 0 by hand,
+`stage_1` the one for slot 1 (without it and without `fs_1` an update from slot 1 is refused). Everything else is derived (`Layout` below): the largest image,
 the linker script origin, where ESPHome keeps its preferences / EEPROM / RF calibration.
 
 `partitions_from_manifest` writes such a CSV from the manifest.json of an official Gen1 package, so a new model needs no
@@ -59,6 +60,8 @@ class Layout:
     slot1_size: int
     stage: int
     stage_size: int
+    stage1: int = 0  # staging area while ESPHome runs from slot 1; 0 = none (an update from slot 1 is refused)
+    stage1_size: int = 0
 
     # --- derived -------------------------------------------------------------------------------------------------
     @property
@@ -66,11 +69,23 @@ class Layout:
         return self.stage + self.stage_size
 
     @property
+    def stage1_end(self) -> int:
+        return self.stage1 + self.stage1_size
+
+    @staticmethod
+    def _max_image(slot: int, slot_size: int, stage: int, stage_size: int) -> int:
+        if slot <= stage < slot + slot_size:
+            return stage - slot
+        return min(stage_size, slot_size)
+
+    @property
     def max_image(self) -> int:
-        """Largest image the component accepts: the new image must not run into the staging area when that lies in slot 0."""
-        if self.slot0 <= self.stage < self.slot0 + self.slot0_size:
-            return self.stage - self.slot0
-        return min(self.stage_size, self.slot0_size)
+        """Largest image the component accepts: the new image must not run into the staging area when that lies in its own slot.
+        The same limit holds for both slots (the smaller one when the two staging areas differ)."""
+        m = self._max_image(self.slot0, self.slot0_size, self.stage, self.stage_size)
+        if self.stage1_size:
+            m = min(m, self._max_image(self.slot1, self.slot1_size, self.stage1, self.stage1_size))
+        return m
 
     @property
     def irom_org(self) -> int:
@@ -118,6 +133,12 @@ class Layout:
         for name, a, asz in regions[:1] + regions[2:]:
             if self.stage < a + asz and a < self.stage_end:
                 raise LayoutError(f"stage overlaps {name}")
+        if self.stage1_size:
+            if self.stage1 % SEC or self.stage1_size % SEC:
+                raise LayoutError("stage_1 must be sector aligned")
+            for name, a, asz in regions[:2]:  # the config sector and slot 0 (the stock while ESPHome runs from slot 1)
+                if self.stage1 < a + asz and a < self.stage1_end:
+                    raise LayoutError(f"stage_1 overlaps {name}")
         if self.max_image < 0x10000:
             raise LayoutError(f"max image 0x{self.max_image:X} is too small")
         if self.rfcal_sector * SEC >= WINDOW:
@@ -171,7 +192,14 @@ def from_partitions(entries: list[Entry]) -> Layout:
         stage_size = stage_end - stage
         if stage_size <= 0:
             raise LayoutError("no room for a staging area")
-    return Layout(cfg.offset, a0.offset, a0.size, a1.offset, a1.size, stage, stage_size).validate()
+    stage1 = stage1_size = 0
+    fs1 = by.get("fs_1")
+    if "stage_1" in by:
+        stage1, stage1_size = by["stage_1"].offset, by["stage_1"].size
+    elif fs1 is not None and fs1.offset == a1.end:  # same style as slot 0: the unused tail of slot 1 and its file system
+        stage1 = a1.offset + IMAGE_LIMIT
+        stage1_size = fs1.end - stage1
+    return Layout(cfg.offset, a0.offset, a0.size, a1.offset, a1.size, stage, stage_size, stage1, stage1_size).validate()
 
 
 def parse_csv(text: str) -> Layout:
@@ -247,6 +275,7 @@ def defines(lay: Layout) -> dict[str, str]:
     """C++ defines for gen1_ota.cpp."""
     return {"GEN1_CFG": f"0x{lay.cfg:X}u", "GEN1_SLOT0": f"0x{lay.slot0:X}u", "GEN1_SLOT1": f"0x{lay.slot1:X}u",
             "GEN1_STAGE": f"0x{lay.stage:X}u", "GEN1_STAGE_END": f"0x{lay.stage_end:X}u",
+            "GEN1_STAGE1": f"0x{lay.stage1:X}u", "GEN1_STAGE1_END": f"0x{lay.stage1_end if lay.stage1_size else 0:X}u",
             "GEN1_MAX_IMAGE": f"0x{lay.max_image:X}u", "GEN1_RFCAL_SECTOR": f"0x{lay.rfcal_sector:X}u"}
 
 

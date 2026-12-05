@@ -40,6 +40,25 @@ def test_ld_and_defines():
     assert "_SPIFFS_end = 0x402FA000" in ld and "_EEPROM_start = 0x402FB000" in ld
     d = L.defines(lay)
     assert d["GEN1_SLOT0"] == "0x8000u" and d["GEN1_RFCAL_SECTOR"] == "0xFCu"
+    assert d["GEN1_STAGE1"] == "0x170000u" and d["GEN1_STAGE1_END"] == "0x1FB000u"
+
+
+def test_slot1_staging_area_is_the_tail_of_slot_1_and_its_file_system():
+    lay = preset("SHSW-1")
+    assert (lay.stage1, lay.stage1_end) == (0x170000, 0x1FB000)
+    assert lay.stage1_end - lay.stage1 >= lay.max_image  # the largest image fits, like in slot 0
+    assert lay.stage1 == lay.slot1 + lay.max_image  # the running image of slot 1 ends where the staging area begins
+
+
+def test_no_fs_1_means_no_staging_area_for_slot_1():
+    text = ("rboot_cfg, data, rboot, 0x1000, 0x1000,\napp_0, app, ota_0, 0x8000, 0xB3000,\n"
+            "fs_0, data, spiffs, 0xBB000, 0x40000,\napp_1, app, ota_1, 0x108000, 0xB3000,\n")
+    lay = L.parse_csv(text)
+    assert lay.stage1_size == 0 and L.defines(lay)["GEN1_STAGE1"] == "0x0u" and L.defines(lay)["GEN1_STAGE1_END"] == "0x0u"
+    lay = L.parse_csv(text + "stage_1, data, scratch, 0x170000, 0x80000,\n")
+    assert (lay.stage1, lay.stage1_end) == (0x170000, 0x1F0000)
+    with pytest.raises(L.LayoutError):
+        L.parse_csv(text + "stage_1, data, scratch, 0x70000, 0x10000,\n")  # inside slot 0 (the stock while ESPHome runs from slot 1)
 
 
 def manifest(path):

@@ -77,13 +77,30 @@ uint32_t le32(const uint8_t *p) { return p[0] | (p[1] << 8) | (p[2] << 16) | ((u
 
 uint32_t sdk_flash_size() { return gen1_flashchip != nullptr ? gen1_flashchip[1] : 0; }
 
+// The numbers of the slot the app runs from, set by layout_ok() from the rBoot config (byte 3). Slot 0 is the default.
+// ESPHome runs from one slot, the stock firmware sits in the other; the update goes over the running slot, staged in the free
+// end of that slot and of its file system (STAGE / STAGE1), with the stock slot as the fallback while it is rewritten.
+static uint8_t g_cur = 0;
+static uint32_t g_own = SLOT0, g_other = SLOT1, g_stage = STAGE, g_limit = STAGE_LIMIT;
+bool slot_can_update() { return g_cur == 0 || STAGE1 != 0; }
+uint32_t stage_addr() { return g_stage; }
+uint32_t slot_addr() { return g_own; }
+bool sdk_flash_ok() { return sdk_flash_size() >= g_limit + 0x4000; }
+
 // rBoot config sector: [0]=0xE1 magic, [1]=version, [3]=current rom, [5]=rom count, [6]=previous rom, [7]=unconfirmed flag,
 // [9]=set to 1 by the stock's updater (found on a real plug; the stock does not write a new package while it is 1; `revert` clears it),
 // [8]=boot attempts, rom addresses at 0x0c and 0x10.
 bool layout_ok(uint32_t *buf) {
   const uint8_t *b = reinterpret_cast<const uint8_t *>(buf);
   if (spi_flash_read(CFG, buf, SEC) != SPI_FLASH_RESULT_OK) return false;
-  return b[0] == 0xE1 && b[1] == 0x01 && b[5] == 2 && le32(b + 0x0c) == SLOT0 && le32(b + 0x10) == SLOT1;
+  if (!(b[0] == 0xE1 && b[1] == 0x01 && b[5] == 2 && le32(b + 0x0c) == SLOT0 && le32(b + 0x10) == SLOT1)) return false;
+  if (b[3] > 1) return false;
+  g_cur = b[3];
+  g_own = g_cur == 0 ? SLOT0 : SLOT1;
+  g_other = g_cur == 0 ? SLOT1 : SLOT0;
+  g_stage = g_cur == 0 || STAGE1 == 0 ? STAGE : STAGE1;
+  g_limit = g_cur == 0 || STAGE1 == 0 ? STAGE_LIMIT : STAGE1_LIMIT;
+  return true;
 }
 
 // Returns true when this boot was still unconfirmed, i.e. the first start after an install (or a UART flash with the flag set).
@@ -151,7 +168,7 @@ static const char *walk_image(uint32_t base, uint32_t limit, uint32_t *tmp, uint
 // The staged image must be exactly the size that was announced, and nothing may follow the checksum.
 const char *check_image(uint32_t size, uint32_t *tmp) {
   uint32_t end = 0;
-  const char *bad = walk_image(STAGE, size, tmp, &end);
+  const char *bad = walk_image(g_stage, size, tmp, &end);
   if (!bad && end != size) return "checksum";
   return bad;
 }
@@ -164,14 +181,14 @@ const char *check_image(uint32_t size, uint32_t *tmp) {
 static const char *revert_to_stock(uint32_t *buf) {
   uint8_t *b = reinterpret_cast<uint8_t *>(buf);
   uint32_t end = 0;
-  const char *bad = walk_image(SLOT1, MAX_SLOT, buf, &end);
+  if (!layout_ok(buf)) return "ERR layout (not a Shelly Gen1 rBoot layout)\n";
+  const char *bad = walk_image(g_other, MAX_SLOT, buf, &end);
   if (bad) {
-    ESP_LOGE(TAG, "slot 1 holds no valid image: %s", bad);
+    ESP_LOGE(TAG, "the other slot holds no valid image: %s", bad);
     return "ERR stock (no valid image in the other slot)\n";
   }
-  if (!layout_ok(buf)) return "ERR layout (not a Shelly Gen1 rBoot layout)\n";
-  if (b[3] != 0) return "ERR state (not running from slot 0)\n";
-  b[3] = 1;
+  if (!layout_ok(buf)) return "ERR layout (not a Shelly Gen1 rBoot layout)\n";  // walk_image reused the buffer
+  b[3] = g_cur == 0 ? 1 : 0;
   b[6] = 0;
   b[7] = 0;
   b[8] = 0;
@@ -189,21 +206,22 @@ void __attribute__((section(".iram.text"), noinline, used)) install(uint32_t len
   gen1_rom_spi_unlock();
   // power-loss safety: boot the stock slot while slot 0 is being rewritten
   gen1_rom_spi_read(CFG, buf, SEC);
-  b[3] = 1;
+  const uint8_t own = g_cur, other = g_cur == 0 ? 1 : 0;
+  b[3] = other;
   b[7] = 0;
   b[8] = 0;
   gen1_rom_spi_erase(CFG / SEC);
   gen1_rom_spi_write(CFG, buf, SEC);
   for (uint32_t off = 0; off < len; off += SEC) {
     *reinterpret_cast<volatile uint32_t *>(0x60000914) = 0x73;  // feed the hardware watchdog
-    gen1_rom_spi_read(STAGE + off, buf, SEC);
-    gen1_rom_spi_erase((SLOT0 + off) / SEC);
-    gen1_rom_spi_write(SLOT0 + off, buf, SEC);
+    gen1_rom_spi_read(g_stage + off, buf, SEC);
+    gen1_rom_spi_erase((g_own + off) / SEC);
+    gen1_rom_spi_write(g_own + off, buf, SEC);
   }
-  // new app: slot 0, previous = slot 1, unconfirmed (it has to confirm itself, see confirm_boot)
+  // new app: the same slot, previous = the other one (stock), unconfirmed (it has to confirm itself, see confirm_boot)
   gen1_rom_spi_read(CFG, buf, SEC);
-  b[3] = 0;
-  b[6] = 1;
+  b[3] = own;
+  b[6] = other;
   b[7] = 1;
   b[8] = 0;
   gen1_rom_spi_erase(CFG / SEC);
@@ -227,6 +245,14 @@ void Gen1OTAComponent::on_safe_shutdown() {
 
 void Gen1OTAComponent::setup() {
   if (this->legacy_ && this->password_.empty()) this->mark_failed();
+  {
+    uint32_t *tmp = new (std::nothrow) uint32_t[SEC / 4];
+    if (tmp) {
+      if (layout_ok(tmp)) ESP_LOGI(TAG, "running from slot %u (0x%06x)", (unsigned) g_cur, (unsigned) g_own);
+      delete[] tmp;
+    }
+  }
+  if (!slot_can_update()) ESP_LOGE(TAG, "running from slot 1, but the layout has no staging area for it: updates are refused");
   if (!sdk_flash_ok())
     ESP_LOGE(TAG, "the SDK takes the flash for %u bytes (header at address 0): updates are refused", (unsigned) sdk_flash_size());
   // Diagnosis only, no influence on the boot: why did the chip start? After an install it is always the hardware watchdog (the
@@ -348,6 +374,7 @@ void Gen1OTAComponent::handle_(WiFiClient &c) {
   uint8_t *b = reinterpret_cast<uint8_t *>(buf);
   const char *err = nullptr;
   if (!layout_ok(buf)) err = "ERR layout (not a Shelly Gen1 rBoot layout)\n";
+  if (!err && !slot_can_update()) err = "ERR state (running from slot 1 and the layout has no staging area for it)\n";
   if (!err && !sdk_flash_ok()) err = "ERR flashsize (the SDK takes the flash for too small, see the README)\n";
   if (!err) {  // header, password and layout are fine: the client may send the image now
     c.print("READY\n");
@@ -364,8 +391,8 @@ void Gen1OTAComponent::handle_(WiFiClient &c) {
         break;
       }
       crc = crc32_update(crc, b, n);
-      if (spi_flash_erase_sector((STAGE + off) / SEC) != SPI_FLASH_RESULT_OK ||
-          spi_flash_write(STAGE + off, buf, SEC) != SPI_FLASH_RESULT_OK)
+      if (spi_flash_erase_sector((g_stage + off) / SEC) != SPI_FLASH_RESULT_OK ||
+          spi_flash_write(g_stage + off, buf, SEC) != SPI_FLASH_RESULT_OK)
         err = "ERR flash\n";
     }
     if (!err && crc != want_crc) err = "ERR crc\n";
@@ -374,7 +401,7 @@ void Gen1OTAComponent::handle_(WiFiClient &c) {
     uint32_t back = 0;
     for (uint32_t off = 0; off < size; off += SEC) {
       uint32_t n = size - off < SEC ? size - off : SEC;
-      spi_flash_read(STAGE + off, buf, SEC);
+      spi_flash_read(g_stage + off, buf, SEC);
       back = crc32_update(back, b, n);
     }
     if (back != want_crc) err = "ERR verify\n";
