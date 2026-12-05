@@ -119,6 +119,8 @@ async def to_code(config):
         cg.add_define(name, cg.RawExpression(value))
     # RF calibration to the layout's sector instead of flash size - 0x4000 (see gen1_ota.cpp)
     cg.add_build_flag("-Wl,--wrap=user_rf_cal_sector_set")
+    # cache mapping of the second MB (slot 1), see gen1_ota.cpp
+    cg.add_build_flag("-Wl,--wrap=Cache_Read_Enable")
     # Sketch linked for the rBoot slot 0 of the layout; ESPHome preferences / EEPROM from the partition CSV. Both builders only take a
     # bare script name that is found on the linker search path: the native build searches <build>/.pioenvs/<name>/ld, the
     # PlatformIO build the framework's ld folder (copied there by a pre-build script).

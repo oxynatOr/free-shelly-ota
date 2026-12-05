@@ -32,6 +32,29 @@ uint32_t __wrap_user_rf_cal_sector_set(void) {
   __real_user_rf_cal_sector_set();
   return GEN1_RFCAL_SECTOR;
 }
+
+// Running from the second MB of the flash (slot 1 at 0x108000): rBoot maps only the 1 MB block of the slot it starts, but the
+// SDK (Cache_Read_Enable_New, at start and after every flash write) and the core (mmu_wrap_irom_fn) call the ROM function
+// Cache_Read_Enable with a map taken from a byte that only Espressif's bootloader sets, which maps MB 0 again and runs the
+// code of slot 0. The component adds -Wl,--wrap=Cache_Read_Enable; the wrapper reads the rBoot config once (the cache is
+// off at the first call, so the ROM SPIRead is safe), takes the MB of the current slot and passes it on. As in rBoot's
+// rboot-bigflash.c. Idea, analysis and code by andrewagner86 (issue #47), tested on a Shelly 2.5 with Arduino firmware.
+void __real_Cache_Read_Enable(uint8_t map, uint8_t p, uint8_t v);
+static uint8_t gen1_slot_mb = 0xFF;  // .data, not .bss: the SDK clears only .bss
+void IRAM_ATTR __wrap_Cache_Read_Enable(uint8_t map, uint8_t p, uint8_t v) {
+  (void) map;
+  (void) p;
+  if (gen1_slot_mb == 0xFF) {
+    uint32_t w[5];  // config bytes 0x00..0x13
+    uint8_t mb = 0;
+    if (gen1_rom_spi_read(GEN1_CFG, w, sizeof(w)) == 0 && (w[0] & 0xFFFF) == 0x01E1) {
+      uint32_t cur = (w[0] >> 24) & 0xFF;  // byte 3: current rom
+      if (cur < 2) mb = w[3 + cur] >> 20;  // rom addresses at 0x0c and 0x10
+    }
+    gen1_slot_mb = mb;
+  }
+  __real_Cache_Read_Enable(gen1_slot_mb & 1, gen1_slot_mb >> 1, v);
+}
 }
 
 namespace esphome {
