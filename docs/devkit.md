@@ -79,6 +79,7 @@ The chip family must match and the flash must hold the whole partition table of 
 | `S2LG4` | 2L Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `I4G4` | i4 Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `DimmerG4` | Dimmer Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
+| `DimmerG4US` | Dimmer Gen4 US | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `Dimmer0110VPMG4` | Dimmer 0/1-10V PM Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `EMG4` | EM Gen4 | ESP32-C6 | 16 MiB | ESP32-C6 board with 16 MB |
 | `Mini1G4` | 1 Mini Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |

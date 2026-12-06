@@ -53,6 +53,7 @@ body:
         - Dimmer0110VPMG4 (Dimmer 0/1-10V PM Gen4)
         - DimmerG3 (Dimmer Gen3)
         - DimmerG4 (Dimmer Gen4)
+        - DimmerG4US (Dimmer Gen4 US)
         - EMG3 (EM Gen3)
         - EMG4 (EM Gen4)
         - I4G3 (i4 Gen3)
