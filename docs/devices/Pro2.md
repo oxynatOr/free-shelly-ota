@@ -9,18 +9,17 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen2 / classic ESP32: dIN rail module, two relays. Partition table at the ESP-IDF default `0x8000`, bootloader at `0x1000`, 80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
+DIN rail module, two relays. 80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
 
-> **Shelly's stable 2.2.0 has another layout** (app slots of `0x300000` instead of `0x200000`). The `Pro2` profile knows both layouts; see [2.2.0 layout](#220-layout). `build` picks the layout that matches your partition table.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `Pro2` (both flash layouts, see [2.2.0 layout](#220-layout)) |
-| Flash | 8 MB (bootloader header and partition table) |
-| Official package | 2.0.3; for the [second layout](#220-layout): 2.2.0 |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x200000` before Shelly 2.2.0, `0x300000` from 2.2.0 |
+| **State** | ⚪ never flashed |
+| **Profile** | `Pro2` (both flash layouts, see [2.2.0 layout](#220-layout)) |
+| **Package** | 2.0.3; for the [second layout](#220-layout): 2.2.0 |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x200000` before Shelly 2.2.0, `0x300000` from 2.2.0 |
+| **Bootloader address** | `0x1000` |
 
 ## Before you start
 
@@ -31,6 +30,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch Pro2 --insecure
+python ota.py build Pro2 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send Pro2 out/Pro2-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -121,27 +130,46 @@ Please report the file written by `--log-file`, especially the lines `Update tar
 
 ## 2.2.0 layout
 
-Shelly's stable `2.2.0` for this device has a **different flash layout**. The `Pro2` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| before 2.2.0 | `0x10000` / `0x200000` | `0x290000` / `0x200000` | `0x210000` / `0x490000`, `0x80000` each |
-| 2.2.0 and later | `0x10000` / `0x300000` | `0x3f0000` / `0x300000` | `0x310000` / `0x6f0000`, `0xe0000` each |
+> [!CAUTION]
+> **Match the package to the firmware.** `send` refuses a package of the 2.2.0 layout on firmware before 2.2.0 (`layouts:`,
+> `--force` overrides; on a dev board such a forced package installed nothing). A package of the first layout on 2.2.0 only gets a
+> warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
 > **Untested:** read from the official 2.2.0 package; nobody has flashed a package for this layout yet.
 
-> [!CAUTION]
-> `send` refuses a package of this layout on firmware before 2.2.0 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
-> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
+Shelly's stable `2.2.0` for this device has a **different flash layout**. The `Pro2` profile lists it under `layouts:`; `build` uses
+it when your partition table matches it. Each cell reads **start / size**.
 
-- Fetch the package: `python ota.py fetch Pro2 --insecure`. A device on older firmware: `python ota.py restore Pro2` first, then `send Pro2`.
-- Build against its table: copy `partitions/Pro2-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x8000"`.
-- Then `python ota.py build Pro2 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send Pro2`.
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| before 2.2.0 | `0x10000` / `0x200000` | `0x290000` / `0x200000` | `0x210000` / `0x490000`, `0x80000` each |
+| 2.2.0 and later | `0x10000` / `0x300000` | `0x3f0000` / `0x300000` | `0x310000` / `0x6f0000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x200000` to `0x300000`, the file systems from `0x80000` to `0xe0000`
+  - slot 1 and the file systems move with them
+  - `aux` is gone, `scratch` (`0x7d0000`) is new
+- **Stays:**
+  - the partition table at `0x8000`
+  - `otadata` and `nvs`
+  - `shelly` (`0x7fc000`)
+
+To use the 2.2.0 layout:
+
+1. **Fetch** the package: `python ota.py fetch Pro2 --insecure`
+   - a device on older firmware: `python ota.py restore Pro2` first, then `send Pro2`
+2. **Build against its table:** copy `partitions/Pro2-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep
+   `CONFIG_PARTITION_TABLE_OFFSET: "0x8000"`
+3. **Then** `python ota.py build Pro2 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send Pro2`.
 
 ## Way back
 
-`python ota.py restore Pro2` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore Pro2` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

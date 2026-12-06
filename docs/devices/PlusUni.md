@@ -8,24 +8,33 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-A classic ESP32 like the [Plus Plug S](PlusPlugS.md): partition table at the ESP-IDF default `0x8000`, bootloader at `0x1000`, and the ESPHome build needs the 80 MHz flash frequency. Thanks to [yasdfgr](https://github.com/yasdfgr) for the device report (October 2026, [#46](https://github.com/oxynatOr/free-shelly-ota/issues/46)).
+80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlusUni` |
-| Model | SNSN-0043X (device id `shellyplusuni-...`) |
-| SoC | ESP32-U4WDH (Shelly's knowledge base) |
-| Flash | 4 MB (bootloader header and partition table; the knowledge base says 4 MB too) |
-| Official package | 2.0.1 |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x190000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
-| Power supply | 8-24 VAC, 9-28 VDC (terminals `VAC1`, `VAC2`) or 5 VDC (terminals `+5 VDC`, `GND`); low voltage, no mains |
-| Shelly documentation | [Shelly Plus Uni](https://kb.shelly.cloud/knowledge-base/shelly-plus-uni) (Knowledge Base) |
+| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PlusUni` |
+| **Model** | SNSN-0043X (device id `shellyplusuni-...`) |
+| **SoC** | ESP32-U4WDH (Shelly's knowledge base) |
+| **Package** | 2.0.1 |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x190000` |
+| **Bootloader address** | `0x1000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
+| **Power supply** | 8-24 VAC, 9-28 VDC (terminals `VAC1`, `VAC2`) or 5 VDC (terminals `+5 VDC`, `GND`); low voltage, no mains |
+| **Shelly documentation** | [Shelly Plus Uni](https://kb.shelly.cloud/knowledge-base/shelly-plus-uni) (Knowledge Base) |
 
-> [!NOTE]
-> **Partly checked:** flashed over OTA on a real Plus Uni (stock 2.0.1, `send` with `--esphome-factory`, October 2026). The tester reports that ESPHome runs and that one later ESPHome OTA took effect; further ones did not (the unit keeps starting the old image). His package had `min_version` 1.0.3 instead of this profile's 1.0.9, so the installer skipped ESPHome's bootloader (`update? 0`, see the notes): that step is not checked on this model. One UART flash of ESPHome's factory image fixed it (a Raspberry Pi as adapter); since then OTAs work and an ESPHome "Update bootloader" over OTA worked too. The inputs and outputs are mapped (see [Pins](#pins)), the 1-Wire pin is not.
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| OTA from stock 2.0.1 with `--esphome-factory`, October 2026; the package had `min_version` 1.0.3, not this profile's 1.0.9 | 🟡 ESPHome runs and one later ESPHome OTA took effect, further ones did not ([yasdfgr](https://github.com/yasdfgr), [#46](https://github.com/oxynatOr/free-shelly-ota/issues/46)) |
+| One UART flash of ESPHome's factory image (a Raspberry Pi as adapter) | ✅ OTAs work since, also "Update bootloader" ([#46](https://github.com/oxynatOr/free-shelly-ota/issues/46)) |
+| Analog, counter and digital inputs, both outputs, LED ([Pins](#pins)) | ✅ measured and tested ([#46](https://github.com/oxynatOr/free-shelly-ota/issues/46)) |
+
+Not checked yet: a run with this profile, so the installer writing ESPHome's bootloader on this model; 1-Wire `DATA` and the reset
+button.
 
 ## Before you start
 
@@ -39,6 +48,16 @@ Check first:
 Also:
 
 - [ ] A UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md); the UART header is under [Pins](#pins)).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlusUni --insecure
+python ota.py build PlusUni app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send PlusUni out/PlusUni-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -166,6 +185,14 @@ Update target slot: 0 (the slot ESPHome's bootloader starts).
 
 ## Notes for this device
 
+- **Keep `allow_partition_access: true`** in the first config you send: a bootloader problem can then be fixed over OTA.
+- **OTAs written but never started?** That happened after the installer skipped ESPHome's bootloader (`update? 0`); one UART
+  flash of ESPHome's factory image fixed it.
+- **ESPHome warnings.** Leave `minimum_chip_revision` and `sram1_as_iram` out of the config you build the package from.
+
+<details>
+<summary>Bootloader, UART fix, eFuse, slot and warnings of the reported unit</summary>
+
 **Bootloader `min_version`.** The official package carries Shelly OS loader 1.0.2, but the unit in the report ran **1.0.3** on stock 2.0.1
 (`Boot: cur 010003ff`), the first loader seen on a Plus Uni. The profile sets `boot_min_version: 1.0.9`, so the installer writes
 ESPHome's bootloader on such a unit. The tester's package had `min 010003ff` (the default, one patch above the official 1.0.2;
@@ -175,7 +202,7 @@ never started: the unit kept running the old image (the tester's follow-up; no U
 loader works: it switches slots once, during its countdown, and then stays on the slot it committed
 ([why](../bootloader-and-slots.md#without-esphomes-bootloader-plain-package)). A run with this profile (`update? 1`) is still open.
 
-**Fixing it over UART, and the bootloader over OTA.** The tester wired a Raspberry Pi to the UART header, flashed ESPHome's factory image once, and the unit then took OTAs normally. He also ran ESPHome Builder's **Update bootloader** over OTA afterwards, which worked. That needs `allow_partition_access: true` in the config that is running, so keep it in the first config you send: then a bootloader problem can be fixed over OTA, without UART ([steps](../bootloader-and-slots.md)). The tester did not report whether the header order of the table under Pins matched his board.
+**Fixing it over UART, and the bootloader over OTA.** The tester wired a Raspberry Pi to the UART header, flashed ESPHome's factory image once, and the unit then took OTAs normally. The tester also ran ESPHome Builder's **Update bootloader** over OTA afterwards, which worked. That needs `allow_partition_access: true` in the config that is running, so keep it in the first config you send: then a bootloader problem can be fixed over OTA, without UART ([steps](../bootloader-and-slots.md)). The tester did not report whether the header order of the table under Pins matched the board.
 
 **eFuse.** After `FW signatures: want 07 got 00` the log shows `BURN BLOCK3 - OK` twice, not the `EFUSE write error` of the H&T and PM Mini.
 Whether the eFuse changed on this unit was not checked ([eFuse note](../background.md#efuse)).
@@ -189,11 +216,17 @@ the target slot for you ([why](../bootloader-and-slots.md#the-app-must-land-in-s
 Once ESPHome runs they can be added with an ESPHome OTA, which replaces only the app. Read the chip revision of the unit from its boot
 log first: an app built for a higher minimum revision than the chip has does not start.
 
+</details>
+
 Still open: a check of the two ⚠️ pins (1-Wire `DATA`, reset button) on a board, and a run with this profile. Please report the file written by `--log-file`, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
 
 ## Way back
 
-`python ota.py restore PlusUni` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PlusUni` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

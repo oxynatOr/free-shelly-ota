@@ -8,22 +8,29 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-A classic ESP32 like the [Plus Uni](PlusUni.md): partition table at the ESP-IDF default `0x8000`, bootloader at `0x1000`, and the ESPHome build needs the 80 MHz flash frequency (the bootloader header says so). Thanks to [niki11euro](https://github.com/niki11euro) for the request and the first run on the DC version (October 2026, [#106](https://github.com/oxynatOr/free-shelly-ota/issues/106)); the profile is made from Shelly's package for the app name `PlusI4`, which is the name that device reports.
+80 MHz flash frequency (the bootloader header says so), like the [Plus Uni](PlusUni.md). The profile is made from Shelly's package
+for the app name `PlusI4`, which is the name the DC version reports.
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlusI4` |
-| Model | SNSN-0D24X (Plus i4 DC, PCB `Shelly i4DC_v0.1.4`) |
-| SoC | ESP32-U4WDH (as reported) |
-| Flash | 4 MB (partition table: the last partition ends at `0x400000`) |
-| Official package | 1.7.6 (Shelly's update API lists no 2.x for this model, checked 2026-10-29) |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x190000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile; the package carries loader 1.0.2) |
+| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PlusI4` |
+| **Model** | SNSN-0D24X (Plus i4 DC, PCB `Shelly i4DC_v0.1.4`) |
+| **SoC** | ESP32-U4WDH (as reported) |
+| **Package** | 1.7.6 (Shelly's update API lists no 2.x for this model, checked 2026-10-29) |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x190000` |
+| **Bootloader address** | `0x1000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile; the package carries loader 1.0.2) |
 
-> [!NOTE]
-> **Partly checked:** flashed over OTA on a real Plus i4 DC (stock 1.7.6, `send` with `--esphome-factory`, October 2026): the installer replaced the bootloader (`Boot: cur 010002ff, min 010009ff`), reported the update as done, and the device came up as an ESPHome device in Home Assistant. The inputs and the LED are not mapped or tested yet, and a later ESPHome OTA was not reported. It is not known whether the AC version of the Plus i4 uses the same app name.
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `send` with `--esphome-factory` from stock 1.7.6 on a Plus i4 DC, October 2026 | ✅ bootloader replaced (`Boot: cur 010002ff, min 010009ff`), update done, device came up in Home Assistant ([niki11euro](https://github.com/niki11euro), [#106](https://github.com/oxynatOr/free-shelly-ota/issues/106)) |
+
+Not checked yet: the inputs and the LED, a later ESPHome OTA, and whether the AC version of the Plus i4 uses the same app name.
 
 ## Before you start
 
@@ -34,6 +41,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlusI4 --insecure
+python ota.py build PlusI4 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send PlusI4 out/PlusI4-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -112,6 +129,13 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
+- **Slot 1 at first.** The dry run named slot 1; after one `restore` it was slot 0. Run `restore` first if `send` does not say
+  `Update target slot: 0`.
+- **ESPHome warnings.** Leave `minimum_chip_revision` and `sram1_as_iram` out of the config you build the package from.
+
+<details>
+<summary>Bootloader, slot, eFuse and size of the reported run</summary>
+
 **Bootloader `min_version`.** The unit ran Shelly OS loader **1.0.2** (`Boot: cur 010002ff`), the one in the official package. The profile sets `boot_min_version: 1.0.9`, so the installer replaced it (`min 010009ff`, update, `Installing the bootloader (25888 bytes)`). A device that Shelly updated can report 1.0.3 (as on the Plus Uni); the 1.0.9 covers that too ([why](../bootloader-and-slots.md#is-the-new-bootloader-really-written-min_version)).
 
 **The slot.** The first dry run said the update would go to slot 1. The tester ran `python ota.py restore PlusI4` once; the second dry run then said slot 0, and the OTA went to slot 0. This is the same case as on the Plus Plug S: if `send` does not say `Update target slot: 0`, run `restore` first ([why](../bootloader-and-slots.md#the-app-must-land-in-slot-0)).
@@ -122,11 +146,17 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 Reported size: the ESPHome app was 1,041,216 bytes, 64 % of the app slot.
 
+</details>
+
 Still open: the pins of the four inputs and the LED, and a later ESPHome OTA. Please report the file written by `--log-file`, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
 
 ## Way back
 
-`python ota.py restore PlusI4` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PlusI4` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
