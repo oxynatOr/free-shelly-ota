@@ -244,22 +244,34 @@ class DevicePageTests(unittest.TestCase):
         """Three commands at the top invite skipping the checks: the quick path sits behind the checklist, inside 'Before you start'."""
         for page in self.pages:
             text = page.read_text(encoding="utf-8")
-            if "### Quick path" not in text:
-                continue
             section = text.split("## Before you start\n\n", 1)[1].split("\n## ", 1)[0]
             self.assertIn("### Quick path", section, page.name)
             self.assertLess(section.rindex("- [ ] "), section.index("### Quick path"), page.name)
 
+    def test_every_page_starts_with_the_card(self):
+        """The facts a reader decides on stand in one table, in front of the checklist."""
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            self.assertIn("## At a glance\n\n| Fact | Value |\n", text, page.name)
+            card = text.split("## At a glance\n", 1)[1].split("\n## ", 1)[0]
+            for row in ("State", "Profile", "Package", "Partition table"):
+                self.assertIn(f"\n| **{row}** | ", card, f"{page.name}: {row} row")
+            self.assertLess(text.index("## At a glance"), text.index("## Before you start"), page.name)
+
+    def test_the_way_back_says_that_restore_is_not_one(self):
+        for page in self.pages:
+            section = page.read_text(encoding="utf-8").split("## Way back\n", 1)[1].split("\n---\n", 1)[0]
+            self.assertRegex(section, r"`restore` (is a reset, not a way back|alone is not a way back)", page.name)
+
     def test_the_card_and_the_what_ran_table_agree_with_the_state(self):
-        """'At a glance' names the state of the overview; 'What ran on real hardware' only stands on pages that have a record."""
+        """'At a glance' names the state of the overview; 'What ran on real hardware' stands exactly on the pages that have a record."""
         for page in self.pages:
             text = page.read_text(encoding="utf-8")
             state = self.states[self._profiles(text)[0]]
             row = re.search(r"(?m)^\| \*\*State\*\* \| (\S+) ", text)
-            if row:
-                self.assertEqual(row.group(1), state, page.name)
-            if "## What ran on real hardware" in text:
-                self.assertIn(state, ("✅", "🟡"), f"{page.name}: a what-ran table needs a record")
+            self.assertIsNotNone(row, f"{page.name}: no State row")
+            self.assertEqual(row.group(1), state, page.name)
+            self.assertEqual("## What ran on real hardware" in text, state in ("✅", "🟡"), f"{page.name}: what ran, state {state}")
 
     def test_flash_commands_use_the_profile_of_the_page(self):
         for page in self.pages:

@@ -273,7 +273,7 @@ Start with `--log-file`, it is the answer to most questions. Quick map:
 Rules for a failure:
 
 - **Do not send again and again.** Read the log first. A second send on a half-written device can make it worse.
-- **Do not push the official app through ESPHome OTA** as a way back; it does not boot ([why](recovery-uart.md#not-a-way-back-pushing-the-official-app-over-esphome-ota)).
+- **Do not count on pushing the official app through ESPHome OTA** as a way back; on a real Plug M Gen3 it did not boot ([why](recovery-uart.md#no-sure-way-back-pushing-the-official-app-over-esphome-ota)).
 - If the device was dead after an update, a **UART log** says what runs. Read it before you write anything.
 
 ## 11. The way back to Shelly OS

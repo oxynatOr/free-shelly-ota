@@ -137,9 +137,9 @@ Goal: a profile, its partition table, a device page, a place in the lists, and a
    equals `app_slot_size`.
 6. **Run `python ota.py profiles --update-lock`** and commit `devices/profiles.lock` with the profile.
 7. **Build a test package** with a minimal ESPHome config (copy the structure of a similar device page) and run `inspect --device`. It must verify.
-8. **Write the device page** `docs/devices/<Profile>.md`. Copy a similar page (for example `PlugMG3.md`) and keep its sections: facts table, state badges, *Before you start*,
-   *ESPHome config*, *Pins*, *Flash it*, *What to expect*, *Way back*, the warning block. Mark the state ⚪ and every unmeasured pin "not confirmed". Do not copy log lines from
-   another device.
+8. **Write the device page** `docs/devices/<Profile>.md`. Copy a similar page of the same state and keep its sections: state badges, the card *At a glance*, *Before you start* with
+   the *Quick path* behind the checklist, *ESPHome config*, *Pins*, *Flash it*, *What to expect*, *Notes for this device*, *Way back*, the warning block. *What ran on real
+   hardware* only on a page with a record (✅ or 🟡). Mark the state ⚪ and every unmeasured pin "not confirmed". Do not copy log lines from another device.
 9. **Add the device to the lists:**
    - the overview table in `docs/devices/README.md` (profile, chip, table offset, slot size, state, note),
    - `devices/README.md` (profile table),
