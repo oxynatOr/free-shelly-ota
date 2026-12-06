@@ -99,7 +99,18 @@ In the `--watch` log look for these lines, in this order:
 
 ## Notes for this device
 
-No device-specific findings yet. Please report the `--watch` log, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+> [!WARNING]
+> **Flashing gets ESPHome onto the ESP32-C3; dimming is not confirmed on this device.** The profile covers the update path, not the
+> light output. The dimming runs on a separate STM32 co-processor behind a UART. In the package its firmware is byte-identical to
+> the one of the [Dimmer Gen4](DimmerG4.md) (all cached versions), and on the [Dimmer Gen4 US](DimmerG4US.md) the pins and the protocol
+> were measured on a real unit; on this Gen3 dimmer nobody has checked them, so do not assume they are the same.
+>
+> **Do not use ESPHome's `shelly_dimmer` light on it.** It is written for the Gen1 Dimmer 2 and its own STM32 firmware, and with
+> `firmware: update: true` it writes a different firmware into the STM32; ESPHome's page says there is no way back to the stock STM32
+> firmware at the time of writing. Without a working link the lamp may not be controllable from ESPHome at all. Flash only as an
+> experiment, with a [UART adapter](../recovery-uart.md) ready.
+
+No device-specific findings yet. Please report the `--watch` log and whether the light can be switched or dimmed, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
 
 The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly's loader 1.0.3, which would otherwise skip ESPHome's bootloader (`update? 0`).
 
