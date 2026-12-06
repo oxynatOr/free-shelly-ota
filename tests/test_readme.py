@@ -17,7 +17,7 @@ from shelly_ota import profile  # noqa: E402
 ROOT = profile.MODULE_DIR
 README = ROOT / "README.md"
 DEVICE_OVERVIEW = ROOT / "docs" / "devices" / "README.md"
-STATES = ("✅", "🟡", "🔬", "🧪")
+STATES = ("✅", "🟡", "🔬", "⚪")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"}
 
 
@@ -92,7 +92,7 @@ class ReadmeTests(unittest.TestCase):
                 if m:
                     cur = target.setdefault(m.group(1), {"chip": m.group(2), "rows": [], "counts": None}) if m.group(1) != "Gen1" else None
                     if path == README and cur is not None:
-                        counts = re.search(r"(\d+) profiles: ✅ (\d+) · 🟡 (\d+) · 🔬 (\d+) · 🧪 (\d+)", line)
+                        counts = re.search(r"(\d+) profiles: ✅ (\d+) · 🟡 (\d+) · 🔬 (\d+) · ⚪ (\d+)", line)
                         cur["counts"] = [int(g) for g in counts.groups()]
                     continue
                 if path == DEVICE_OVERVIEW and line.startswith("#"):
@@ -120,10 +120,10 @@ class ReadmeTests(unittest.TestCase):
             self.assertIn(symbol, STATES, name)
 
     def test_summary_line_matches_the_table(self):
-        m = re.search(r"\*\*(\d+) profiles:\*\* ✅ (\d+) confirmed · 🟡 (\d+) partly checked · 🔬 (\d+) DevKit-tested · 🧪 (\d+) untested", self.text)
+        m = re.search(r"\*\*(\d+) profiles:\*\* ✅ (\d+) confirmed · 🟡 (\d+) partly checked · 🔬 (\d+) DevKit-tested · ⚪ (\d+) never flashed", self.text)
         self.assertIsNotNone(m, "summary line above the device table is missing or changed its form")
         symbols = list(self.overview.values())
-        expected = (len(symbols), symbols.count("✅"), symbols.count("🟡"), symbols.count("🔬"), symbols.count("🧪"))
+        expected = (len(symbols), symbols.count("✅"), symbols.count("🟡"), symbols.count("🔬"), symbols.count("⚪"))
         self.assertEqual(tuple(int(g) for g in m.groups()), expected)
 
     def test_relative_links_and_images_exist(self):
@@ -142,7 +142,7 @@ class ReadmeTests(unittest.TestCase):
 
 
 SECTIONS = ("Before you start", "ESPHome config", "Pins", "Flash it", "What to expect", "Notes for this device", "Way back")
-BADGE = {"✅": "state-confirmed-", "🟡": "state-partly%20checked-", "🔬": "state-devkit%20tested-", "🧪": "state-untested-"}
+BADGE = {"✅": "state-confirmed-", "🟡": "state-partly%20checked-", "🔬": "state-devkit%20tested-", "⚪": "state-never%20flashed-"}
 
 
 class DevicePageTests(unittest.TestCase):

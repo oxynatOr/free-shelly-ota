@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
+![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
 ![State of the 2.2.0 layout: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
@@ -21,8 +21,8 @@
 | ESPHome device page | [Shelly Plug S Gen3](https://devices.esphome.io/devices/shelly-plug-s-gen3/) |
 
 > [!NOTE]
-> **Confirmed:** the whole chain ran on a real device. The package route was confirmed with a minimal config (Wi-Fi, API and OTA
-> only): `send` with `--esphome-factory` ran and ESPHome runs. The owner also runs the full ESPHome device-database config (relay,
+> **Partly checked:** `send` with `--esphome-factory` ran on a real device and ESPHome runs; the package route was confirmed with a
+> minimal config (Wi-Fi, API and OTA only). A later ESPHome OTA is not on record yet, so the chain is not complete. The owner also runs the full ESPHome device-database config (relay,
 > metering, LED) on these plugs.
 
 ## Before you start

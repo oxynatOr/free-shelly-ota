@@ -2,8 +2,8 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: untested](https://img.shields.io/badge/state-untested-lightgrey.svg?style=flat-square)
-![State of the 2.2.0 layout: untested](https://img.shields.io/badge/state-untested-lightgrey.svg?style=flat-square)
+![State: never flashed](https://img.shields.io/badge/state-never%20flashed-lightgrey.svg?style=flat-square)
+![State of the 2.2.0 layout: never flashed](https://img.shields.io/badge/state-never%20flashed-lightgrey.svg?style=flat-square)
 ![Generation: 2](https://img.shields.io/badge/gen-2-lightgrey.svg?style=flat-square)
 ![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
 
@@ -106,7 +106,7 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
-**Not tried on a device.** The profile is made from Shelly's package for the app name `Pro2`; nobody has flashed it yet. The stock partition tables are in `partitions/Pro2-stock.csv` (before 2.2.0) and `partitions/Pro2-stock-2.2.0.csv`. The DevKit image `python ota.py devkit Pro2` takes the layout of the newest cached package, but it has not been run on a dev board either (so the state stays 🧪, see [DevKit](../devkit.md)).
+**Not tried on a device.** The profile is made from Shelly's package for the app name `Pro2`; nobody has flashed it yet. The stock partition tables are in `partitions/Pro2-stock.csv` (before 2.2.0) and `partitions/Pro2-stock-2.2.0.csv`. The DevKit image `python ota.py devkit Pro2` takes the layout of the newest cached package, but it has not been run on a dev board either (so the state stays ⚪, see [DevKit](../devkit.md)).
 
 **Pins.** Not mapped here. No stock dump of this device has been analysed here; pins read from firmware or templates are "not confirmed" until someone has measured them.
 

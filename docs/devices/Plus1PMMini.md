@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: untested](https://img.shields.io/badge/state-untested-lightgrey.svg?style=flat-square)
+![State: never flashed](https://img.shields.io/badge/state-never%20flashed-lightgrey.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -101,7 +101,7 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
-**Not tried on a device.** The profile is made from Shelly's package for the app name `Plus1PMMini`; nobody has flashed it yet. The stock partition table is in `partitions/Plus1PMMini-stock.csv`. The DevKit image `python ota.py devkit Plus1PMMini` is built for it, but it has not been run on a dev board either (so the state stays 🧪, see [DevKit](../devkit.md)).
+**Not tried on a device.** The profile is made from Shelly's package for the app name `Plus1PMMini`; nobody has flashed it yet. The stock partition table is in `partitions/Plus1PMMini-stock.csv`. The DevKit image `python ota.py devkit Plus1PMMini` is built for it, but it has not been run on a dev board either (so the state stays ⚪, see [DevKit](../devkit.md)).
 
 **Pins.** Not mapped here. No stock dump of this device has been analysed here; pins read from firmware or templates are "not confirmed" until someone has measured them.
 

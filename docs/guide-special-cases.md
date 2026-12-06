@@ -8,7 +8,7 @@ Situations the [Step-by-step guide](guide.md) does not cover in its main path.
 
 A profile is made from the official package and takes minutes. [Request it](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=new-device.yml) (offer to test it),
 or make it yourself with `python ota.py add-device <official.zip>` and follow [Device profiles](../devices/README.md#adding-a-profile) and the [Developer guide](guide-developers.md#6-add-a-new-device).
-Nobody can say it works until someone flashed one; treat it as 🧪.
+Nobody can say it works until someone flashed one; treat it as ⚪.
 
 ## A device with no Wi-Fi (Zigbee firmware)
 
