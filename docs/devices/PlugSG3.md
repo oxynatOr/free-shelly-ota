@@ -69,13 +69,13 @@ ota:
 
 <!-- pinout:start, generated from pinouts/PlugSG3.yaml, edit there -->
 
-| Function | Pin |
-| --- | --- |
-| Relay | GPIO4 |
-| Button (pull-up, inverted) | GPIO18 |
-| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 |
-| Internal temperature (NTC) | GPIO3 |
-| LED: addressable (WS2812, 4 pixels) | GPIO5 |
+| Function | Pin | Status |
+| --- | --- | --- |
+| Relay | GPIO4 | ![confirmed](../badges/pin-confirmed.svg) |
+| Button (pull-up, inverted) | GPIO18 | ![confirmed](../badges/pin-confirmed.svg) |
+| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 | ![confirmed](../badges/pin-confirmed.svg) |
+| Internal temperature (NTC) | GPIO3 | ![confirmed](../badges/pin-confirmed.svg) |
+| LED: addressable (WS2812, 4 pixels) | GPIO5 | ![confirmed](../badges/pin-confirmed.svg) |
 
 <!-- pinout:end -->
 

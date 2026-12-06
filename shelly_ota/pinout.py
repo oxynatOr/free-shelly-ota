@@ -4,7 +4,7 @@ Kept apart from devices/<Profile>.yaml on purpose: a corrected pin changes nothi
 profile revision.
 
     python -m shelly_ota.pinout            # check: files valid, device pages up to date
-    python -m shelly_ota.pinout --write    # rewrite the tables between the markers
+    python -m shelly_ota.pinout --write    # rewrite the tables between the markers and the badge files in docs/badges/
 
 The ESPHome skeleton made from the same files is `python ota.py config <Profile>`.
 """
@@ -19,6 +19,7 @@ from shelly_ota.skeleton import skeleton
 
 PINOUT_DIR = profile.MODULE_DIR / "pinouts"
 PAGE_DIR = profile.MODULE_DIR / "docs" / "devices"
+BADGE_DIR = profile.MODULE_DIR / "docs" / "badges"
 START = "<!-- pinout:start, generated from pinouts/{name}.yaml, edit there -->"
 END = "<!-- pinout:end -->"
 STATUSES = ("confirmed", "not_confirmed")   # confirmed = tried on the real device
@@ -37,6 +38,9 @@ PARTS = {
     "bl0942_cf": ("BL0942 CF/ZX pin", ("gpio",), ()),
 }
 COMMON = ("type", "status", "note", "name")
+
+# status -> (badge text, colour). One small SVG per status in docs/badges/, linked from every pin row (no external service).
+BADGES = {"confirmed": ("confirmed", "#2ea44f"), "not_confirmed": ("not confirmed", "#bf8700")}
 
 
 class PinoutError(ValueError):
@@ -108,16 +112,34 @@ def _row(part: dict) -> tuple:
         pins = ", ".join(f"{c} GPIO{part[c]}" for c in ("red", "green", "blue"))
     else:
         pins = f"GPIO{part['gpio']}"
-    if part["status"] != "confirmed":
-        pins += " (not confirmed)"
     if part.get("note"):
         pins += f". {part['note']}"
     return label, pins
 
 
+def badge_file(status: str) -> str:
+    return "pin-" + status.replace("_", "-") + ".svg"
+
+
+def badge_svg(status: str) -> str:
+    text, colour = BADGES[status]
+    width = int(len(text) * 6.6 + 14)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="20" role="img" aria-label="{text}">'
+        f"<title>{text}</title>"
+        f'<rect width="{width}" height="20" rx="3" fill="{colour}"/>'
+        f'<text x="{width / 2:g}" y="14" fill="#fff" text-anchor="middle" '
+        f'font-family="Verdana,Geneva,DejaVu Sans,sans-serif" font-size="11">{text}</text></svg>\n'
+    )
+
+
 def table(data: dict) -> str:
-    rows = [_row(part) for part in data["parts"]]
-    return "\n".join(["| Function | Pin |", "| --- | --- |"] + [f"| {label} | {pins} |" for label, pins in rows])
+    lines = ["| Function | Pin | Status |", "| --- | --- | --- |"]
+    for part in data["parts"]:
+        label, pins = _row(part)
+        status = part["status"]
+        lines.append(f"| {label} | {pins} | ![{BADGES[status][0]}](../badges/{badge_file(status)}) |")
+    return "\n".join(lines)
 
 
 def render_page(text: str, name: str, data: dict) -> str:
@@ -132,6 +154,16 @@ def render_page(text: str, name: str, data: dict) -> str:
 def run(write: bool = False) -> list:
     """Returns the problems found (stale pages are fixed instead when `write` is set)."""
     problems = []
+    for status in BADGES:
+        path = BADGE_DIR / badge_file(status)
+        want = badge_svg(status)
+        if path.is_file() and path.read_bytes().decode("utf-8") == want:
+            continue
+        if write:
+            BADGE_DIR.mkdir(exist_ok=True)
+            path.write_bytes(want.encode("utf-8"))
+        else:
+            problems.append(f"{path.name}: badge is missing or stale, run python -m shelly_ota.pinout --write")
     for path in sorted(PINOUT_DIR.glob("*.yaml")):
         name = path.stem
         try:

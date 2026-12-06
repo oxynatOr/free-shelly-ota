@@ -72,14 +72,14 @@ Pins read from the stock firmware and tested on a real plug:
 
 <!-- pinout:start, generated from pinouts/PlugMG3.yaml, edit there -->
 
-| Function | Pin |
-| --- | --- |
-| Relay | GPIO0 |
-| Button | GPIO7 |
-| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO5**, ESP **TX GPIO4**. 8N1 |
-| BL0942 CF/ZX pin | GPIO3. Multiplexed: CF by default, zero-cross after a register write the stock firmware does |
-| RGB LED (active low: `inverted: true` on every output) | red GPIO18, green GPIO10, blue GPIO19. Common anode |
-| NTC (beta 3950, 10000 ohm at 25 C) | GPIO1. ADC1_CH1; 37.3 °C in ESPHome against 36.9 °C in Shelly's firmware a few minutes earlier ([#122](https://github.com/oxynatOr/free-shelly-ota/issues/122)) |
+| Function | Pin | Status |
+| --- | --- | --- |
+| Relay | GPIO0 | ![confirmed](../badges/pin-confirmed.svg) |
+| Button | GPIO7 | ![confirmed](../badges/pin-confirmed.svg) |
+| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO5**, ESP **TX GPIO4**. 8N1 | ![confirmed](../badges/pin-confirmed.svg) |
+| BL0942 CF/ZX pin | GPIO3. Multiplexed: CF by default, zero-cross after a register write the stock firmware does | ![confirmed](../badges/pin-confirmed.svg) |
+| RGB LED (active low: `inverted: true` on every output) | red GPIO18, green GPIO10, blue GPIO19. Common anode | ![confirmed](../badges/pin-confirmed.svg) |
+| NTC (beta 3950, 10000 ohm at 25 C) | GPIO1. ADC1_CH1; 37.3 °C in ESPHome against 36.9 °C in Shelly's firmware a few minutes earlier ([#122](https://github.com/oxynatOr/free-shelly-ota/issues/122)) | ![confirmed](../badges/pin-confirmed.svg) |
 
 <!-- pinout:end -->
 

@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -28,7 +29,26 @@ class PinoutTests(unittest.TestCase):
 
     def test_a_pin_that_is_not_confirmed_says_so(self):
         table = pinout.table(self._load("- {type: relay, gpio: 4, status: not_confirmed}\n"))
-        self.assertIn("| Relay | GPIO4 (not confirmed) |", table)
+        self.assertIn("| Relay | GPIO4 | ![not confirmed](../badges/pin-not-confirmed.svg) |", table)
+
+    def test_every_status_has_a_badge_file_that_is_up_to_date(self):
+        self.assertEqual(set(pinout.BADGES), set(pinout.STATUSES))
+        for status in pinout.STATUSES:
+            with self.subTest(status):
+                path = pinout.BADGE_DIR / pinout.badge_file(status)
+                self.assertEqual(path.read_bytes().decode("utf-8"), pinout.badge_svg(status))
+                self.assertIn(f"<title>{pinout.BADGES[status][0]}</title>", pinout.badge_svg(status))
+
+    def test_a_missing_or_stale_badge_is_reported_and_fixed_by_write(self):
+        def badge_problems():
+            return [f for f in pinout.run() if "badge" in f]
+
+        with tempfile.TemporaryDirectory() as tmp, mock.patch.object(pinout, "BADGE_DIR", Path(tmp)):
+            self.assertEqual(len(badge_problems()), len(pinout.BADGES))
+            pinout.run(write=True)
+            self.assertEqual(badge_problems(), [])
+            (Path(tmp) / pinout.badge_file("confirmed")).write_text("old", encoding="utf-8")
+            self.assertEqual(len(badge_problems()), 1)
 
     def test_uart_pins_are_named_from_the_esp_side(self):
         table = pinout.table(self._load("- {type: bl0942, rx: 6, tx: 7, status: confirmed}\n"))
