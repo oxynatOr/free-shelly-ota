@@ -142,7 +142,7 @@ The chip family must match and the flash must hold the whole partition table of 
 - **eFuse.** The updater logs `BURN BLOCK3` when it installs a package without Shelly's signature. That cannot be undone on that chip. Read `espefuse summary` first: on the classic ESP32, BLOCK3 may carry calibration data or a custom MAC.
 - **No device data.** The partitions `shelly` and `aux` (identity and calibration) stay blank, NVS is empty. The Shelly app may start without them or may not.
 - **No hardware.** There is no relay, meter or button; the app may log errors for them. Relay, LED and sensor behavior cannot be tested this way.
-- **Chip and flash.** A C6 device needs a C6 board, the Pro 3EM a classic ESP32 with 16 MB. Without such a board that profile stays untested.
+- **Chip and flash.** A C6 device needs a C6 board, the Pro 3EM a classic ESP32 with 16 MB. Without such a board that profile stays ⚪.
 - **Shelly's firmware.** The image contains it. It is made locally from your cache, lies in `out/` (git-ignored) and must not be shared or uploaded; an image made with `--zip` from your own build can also hold your Wi-Fi data.
 
 ## Seen on a board

@@ -8,7 +8,7 @@ commands, the log lines to look for and the way back to Shelly OS. Pick your dev
 (✅ and 🟡); this page lists every profile.
 
 ✅ = the whole chain ran on a real device, 🟡 = flashed on a real device, but part of the chain or of the function is not
-checked yet, 🔬 = the OTA ran through on a dev board with the [DevKit image](../devkit.md), but not on the real device (the runs: [Dev board runs](../devkit-runs.md)), 🧪 = the package builds and verifies, but nobody has flashed it yet.
+checked yet, 🔬 = the OTA ran through on a dev board with the [DevKit image](../devkit.md), but not on the real device (the runs: [Dev board runs](../devkit-runs.md)), ⚪ = the package builds and verifies, but nobody has flashed it yet.
 
 ## Devices
 
@@ -16,7 +16,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 ### Gen2 (ESP32)
 
-18 profiles: ✅ 3 · 🟡 2 · 🔬 4 · 🧪 9
+18 profiles: ✅ 3 · 🟡 2 · 🔬 4 · ⚪ 9
 
 | Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -29,25 +29,25 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [Plus Plug US (Gen2)](PlugUS.md) | `PlugUS` | **`0x8000`** | `0x190000` | 🔬 |  |
 | [Plus Plug UK (Gen2)](PlusPlugUK.md) | `PlusPlugUK` | **`0x8000`** | `0x190000` | 🔬 |  |
 | [Plus RGBW PM (Gen2)](PlusRGBWPM.md) | `PlusRGBWPM` | **`0x8000`** | `0x190000` | ✅ | Three PWM outputs, voltage and NTC checked; inputs, button, LED not |
-| [Pro 3EM (Gen2)](Pro3EM.md) | `Pro3EM` | **`0x8000`** | `0x200000` | 🧪 |  |
-| [Plus 2PM (Gen2)](Plus2PM.md) | `Plus2PM` | **`0x8000`** | `0x190000` | 🧪 | Not run on the dev board: the stock app restarts in a loop without factory data |
-| [Pro 1 (Gen2)](Pro1.md) | `Pro1` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
-| [Pro 1PM (Gen2)](Pro1PM.md) | `Pro1PM` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
-| [Pro 2 (Gen2)](Pro2.md) | `Pro2` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
-| [Pro 2PM (Gen2)](Pro2PM.md) | `Pro2PM` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
-| [Pro 3 (Gen2)](Pro3.md) | `Pro3` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
-| [Pro 4PM (Gen2)](Pro4PM.md) | `Pro4PM` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
-| [Pro RGBWW PM (Gen2)](ProRGBWWPM.md) | `ProRGBWWPM` | **`0x8000`** | `0x200000` | 🧪 | 2.2.0 layout (`0x300000`): untested |
+| [Pro 3EM (Gen2)](Pro3EM.md) | `Pro3EM` | **`0x8000`** | `0x200000` | ⚪ |  |
+| [Plus 2PM (Gen2)](Plus2PM.md) | `Plus2PM` | **`0x8000`** | `0x190000` | ⚪ | Not run on the dev board: the stock app restarts in a loop without factory data |
+| [Pro 1 (Gen2)](Pro1.md) | `Pro1` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
+| [Pro 1PM (Gen2)](Pro1PM.md) | `Pro1PM` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
+| [Pro 2 (Gen2)](Pro2.md) | `Pro2` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
+| [Pro 2PM (Gen2)](Pro2PM.md) | `Pro2PM` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
+| [Pro 3 (Gen2)](Pro3.md) | `Pro3` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
+| [Pro 4PM (Gen2)](Pro4PM.md) | `Pro4PM` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
+| [Pro RGBWW PM (Gen2)](ProRGBWWPM.md) | `ProRGBWWPM` | **`0x8000`** | `0x200000` | ⚪ | 2.2.0 layout (`0x300000`): never flashed |
 
 ### Gen3 (ESP32-C3)
 
-26 profiles: ✅ 9 · 🟡 5 · 🔬 7 · 🧪 5
+26 profiles: ✅ 9 · 🟡 5 · 🔬 7 · ⚪ 5
 
 | Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
 | [Plug M Gen3](PlugMG3.md) | `PlugMG3` | `0x10000` | `0x2a0000` | ✅ | 2.2.0 layout (`0x300000`): confirmed on a real plug |
-| [AZ Plug](PlugAZ.md) | `PlugAZ` | **`0xf000`** | `0x280000` | 🟡 | Later OTA and relay confirmed; power cycle needed; calibration not checked; 2.2.0 layout (`0x300000`): DevKit-tested |
-| [Plug S Gen3](PlugSG3.md) | `PlugSG3` | `0x10000` | `0x2a0000` | ✅ | 2.2.0 layout (`0x300000`): partly checked |
+| [AZ Plug](PlugAZ.md) | `PlugAZ` | **`0xf000`** | `0x280000` | ✅ | Later OTA and relay confirmed; power cycle needed; calibration not checked; 2.2.0 layout (`0x300000`): DevKit-tested |
+| [Plug S Gen3](PlugSG3.md) | `PlugSG3` | `0x10000` | `0x2a0000` | 🟡 | No later ESPHome OTA on record; 2.2.0 layout (`0x300000`): partly checked |
 | [H&T Gen3](HTG3.md) | `HTG3` | **`0xf000`** | `0x280000` | ✅ |  |
 | [PM Mini Gen3 (no relay)](MiniPMG3.md) | `MiniPMG3` | **`0xf000`** | `0x280000` | ✅ | Measures only, no relay; 2.2.0 layout (`0x300000`): DevKit-tested |
 | [Multicolor Bulb E27 Gen3](RGBCCTBulbG3.md) | `RGBCCTBulbG3` | `0x10000` | `0x280000` | ✅ | 2.2.1 layout (`0x300000`): partly checked |
@@ -65,16 +65,16 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [i4 Gen3](I4G3.md) | `I4G3` | **`0xf000`** | `0x280000` | 🔬 | 2.2.0 layout (`0x300000`): DevKit-tested |
 | [Dimmer Gen3](DimmerG3.md) | `DimmerG3` | `0x10000` | `0x300000` | 🔬 |  |
 | [Dimmer 0/1-10V PM Gen3](Dimmer0110VPMG3.md) | `Dimmer0110VPMG3` | **`0xf000`** | `0x280000` | 🔬 | 2.2.0 layout (`0x300000`): DevKit-tested |
-| [EM Gen3](EMG3.md) | `EMG3` | `0x10000` | `0x280000` | 🧪 |  |
-| [3EM-63 Gen3](S3EMG3.md) | `S3EMG3` | `0x10000` | `0x280000` | 🧪 |  |
+| [EM Gen3](EMG3.md) | `EMG3` | `0x10000` | `0x280000` | ⚪ |  |
+| [3EM-63 Gen3](S3EMG3.md) | `S3EMG3` | `0x10000` | `0x280000` | ⚪ |  |
 | [Outdoor Plug S Gen3](OutdoorPlugSG3.md) | `OutdoorPlugSG3` | `0x10000` | `0x2a0000` | 🔬 | 2.2.0 layout (`0x300000`): DevKit-tested |
-| [Plus 1 Mini](Plus1Mini.md) | `Plus1Mini` | **`0x8000`** | `0x190000` | 🧪 | ESP32-C3 hardware, sold as Plus Mini |
-| [Plus 1PM Mini](Plus1PMMini.md) | `Plus1PMMini` | **`0x8000`** | `0x190000` | 🧪 | ESP32-C3 hardware, sold as Plus Mini |
-| [Plus PM Mini (no relay)](PlusPMMini.md) | `PlusPMMini` | **`0x8000`** | `0x190000` | 🧪 | ESP32-C3 hardware, sold as Plus Mini |
+| [Plus 1 Mini](Plus1Mini.md) | `Plus1Mini` | **`0x8000`** | `0x190000` | ⚪ | ESP32-C3 hardware, sold as Plus Mini |
+| [Plus 1PM Mini](Plus1PMMini.md) | `Plus1PMMini` | **`0x8000`** | `0x190000` | ⚪ | ESP32-C3 hardware, sold as Plus Mini |
+| [Plus PM Mini (no relay)](PlusPMMini.md) | `PlusPMMini` | **`0x8000`** | `0x190000` | ⚪ | ESP32-C3 hardware, sold as Plus Mini |
 
 ### Gen4 (ESP32-C6)
 
-18 profiles: ✅ 2 · 🟡 1 · 🔬 14 · 🧪 1
+18 profiles: ✅ 2 · 🟡 1 · 🔬 14 · ⚪ 1
 
 | Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -93,7 +93,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [2PM Gen4](S2PMG4.md) | `S2PMG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [1L Gen4](S1LG4.md) | `S1LG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [2L Gen4](S2LG4.md) | `S2LG4` | `0x10000` | `0x300000` | 🔬 |  |
-| [EM Gen4](EMG4.md) | `EMG4` | `0x10000` | `0x300000` | 🧪 | 16 MB flash layout: its DevKit image needs a 16 MB board |
+| [EM Gen4](EMG4.md) | `EMG4` | `0x10000` | `0x300000` | ⚪ | 16 MB flash layout: its DevKit image needs a 16 MB board |
 | [Plug US Gen4](PlugUSG4.md) | `PlugUSG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [Presence Gen4](PresenceG4.md) | `PresenceG4` | `0x10000` | `0x300000` | 🔬 |  |
 
@@ -104,7 +104,7 @@ does not match the profile. Details per device are on its page.
 
 Gen1 has no profile, so `ota.py` cannot update these devices. Shelly's Gen1 update works differently (ESP8266, rBoot, no ESP-IDF partition table), and the way back to Shelly's firmware is different too. What is known and what is still open is in [Research: Shelly Gen1](../research/gen1.md).
 
-🔬 here means: an ESP8266 dev board (a D1 mini) with the model's stock image took ESPHome through Shelly's own updater (`/ota?url=`), in the sequence described in the research page. One real Plug S has been flashed with the test image (🟡 in its row); one real H&T has run ESPHome with its own component (🟡, [page](SHHT-1.md)); no other Gen1 model has. 🟡 means the test image ran on a real unit and part of it was checked. 🧪 means the model was not run or does not run on the bare board.
+🔬 here means: an ESP8266 dev board (a D1 mini) with the model's stock image took ESPHome through Shelly's own updater (`/ota?url=`), in the sequence described in the research page. One real Plug S has been flashed with the test image (🟡 in its row); one real H&T has run ESPHome with its own component (🟡, [page](SHHT-1.md)); no other Gen1 model has. 🟡 means the test image ran on a real unit and part of it was checked. ⚪ means the model was not run or does not run on the bare board.
 
 | Device | SoC | Flash | State | Tracking |
 | --- | --- | --- | --- | --- |
@@ -121,12 +121,12 @@ Gen1 has no profile, so `ota.py` cannot update these devices. Shelly's Gen1 upda
 | Shelly Vintage | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🔬 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): ESPHome with the OTA prototype went through the stock updater on an ESP8266 dev board with this model's stock image (2026-10-29/30), not on a real Shelly; boot confirmation read back |
 | Shelly Dimmer | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🔬 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): ESPHome with the OTA prototype went through the stock updater on an ESP8266 dev board with this model's stock image (2026-10-29/30), not on a real Shelly; boot confirmation read back |
 | Shelly Dimmer 2 | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🔬 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): ESPHome with the OTA prototype went through the stock updater on an ESP8266 dev board with this model's stock image (2026-10-29/30), not on a real Shelly; boot confirmation read back |
-| Shelly 1L | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): the stock image does not boot on the bare dev board (boot loop), so the chain could not be run |
-| Shelly 2 | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
-| Shelly EM | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
-| Shelly 3EM | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
+| Shelly 1L | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | ⚪ | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): the stock image does not boot on the bare dev board (boot loop), so the chain could not be run |
+| Shelly 2 | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | ⚪ | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
+| Shelly EM | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | ⚪ | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
+| Shelly 3EM | ESP8266 | 2 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | ⚪ | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): as the 1L: the stock image does not boot on the bare dev board |
 | [Shelly H&T](SHHT-1.md) | ESP8266 | 2 MB | 🟡 | One real unit: installed over the network from the factory dump, hourly wake on a battery for a week, Home Assistant, updates from the ESPHome Builder, pins measured; own component repository [esphome-shelly_ht_gen1](https://github.com/oxynatOr/esphome-shelly_ht_gen1). The stock image stays silent on the bare dev board (it sleeps without its STM co-processor) |
-| Shelly Plug (SHPLG2-1) | ESP8266 | 4 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | 🧪 | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): other layout (slot 0 at `0x100000`): ESPHome crashes right after rBoot starts it, the cache mapping of the second megabyte is not solved |
+| Shelly Plug (SHPLG2-1) | ESP8266 | 4 MB ![unconfirmed](https://img.shields.io/badge/-unconfirmed-yellow.svg?style=flat-square) | ⚪ | [#47](https://github.com/oxynatOr/free-shelly-ota/issues/47): other layout (slot 0 at `0x100000`): ESPHome crashes right after rBoot starts it, the cache mapping of the second megabyte is not solved |
 
 ## Where devices differ
 
@@ -146,7 +146,7 @@ Gen1 has no profile, so `ota.py` cannot update these devices. Shelly's Gen1 upda
 The pages follow the same layout, so you can jump to the part you need:
 
 1. **Header:** badges for the state and the chip, quick links, and a table with profile, flash size, official package version, partition table, app slot size and,
-   where one exists, the ESPHome device page; below it a NOTE on what was confirmed or checked (not on untested devices).
+   where one exists, the ESPHome device page; below it a NOTE on what was confirmed or checked (not on ⚪ devices).
 2. **Before you start:** one line with the checks (stock firmware, IP address, reachability, config, UART adapter); what only applies to the model is listed under "Also".
 3. **ESPHome config:** the `esp32:` and `ota:` block to copy, with the partition CSV from `partitions/`.
 4. **Pins:** what was read from the stock firmware or taken from a working config (not on every page).

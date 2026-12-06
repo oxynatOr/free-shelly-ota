@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![State of the 2.2.0 layout: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
@@ -19,7 +19,7 @@
 | App slot size | `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 |
 | ESPHome device page | [Plug S Gen3 reference, not AZ confirmation](https://devices.esphome.io/devices/shelly-plug-s-gen3/) |
 
-**Partly checked:** [Tilen (tilenkranjc)](https://github.com/tilenkranjc) reported a successful OTA conversion on one AZ Plug
+**Confirmed:** [Tilen (tilenkranjc)](https://github.com/tilenkranjc) reported a successful OTA conversion on one AZ Plug
 on 2026-11-08, from stock 2.0.3 to minimal ESPHome 2026.6.5 (Wi-Fi, encrypted
 API, OTA, captive portal). Later ESPHome OTA updates were confirmed through
 the native API: the same unit subsequently ran ESPHome 2026.10.2 with the

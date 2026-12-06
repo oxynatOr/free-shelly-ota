@@ -66,7 +66,7 @@ Where the project stands and where it goes next.
 
 | What | Who can help | Where |
 | --- | --- | --- |
-| Flash a 🧪 device and report the `--log-file` file | Owners of the 🧪 devices in the [list](docs/devices/README.md#devices), 23 so far | [Device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml) |
+| Flash a ⚪ device and report the `--log-file` file | Owners of the ⚪ devices in the [list](docs/devices/README.md#devices), 15 so far | [Device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml) |
 | Pro 3EM: a first hardware report and its pins. Plus Uni: its pins on the hardware (so far only read from the stock firmware) | Owners | Issues [#36](https://github.com/oxynatOr/free-shelly-ota/issues/36) and [#46](https://github.com/oxynatOr/free-shelly-ota/issues/46) |
 | A Zigbee unit (Mini 1PM Gen4 Zigbee, Power Strip 4 Gen4 Zigbee): give it a Wi-Fi with `ota.py ble wifi`, then flash it, and tell us how it went | Owners | [`ble`](docs/commands.md#ble), [Device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml) |
 | A board for the rest of the test bench: ESP32-C3 with 8 MB, ESP32-C6 and classic ESP32 with 16 MB | Anyone with such a board | [Which board](docs/devkit.md#which-board) |
