@@ -74,12 +74,12 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 ### Gen4 (ESP32-C6)
 
-18 profiles: ✅ 2 · 🟡 1 · 🔬 14 · ⚪ 1
+18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1
 
 | Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
 | [Mini 1PM Gen4](Mini1PMG4.md) | `Mini1PMG4` | `0x10000` | `0x300000` | ✅ | Switch input, LED and power under load not reported |
-| [Power Strip 4 Gen4](PowerStrip.md) | `PowerStrip` | `0x10000` | `0x300000` | 🟡 | Boots, outlets not checked |
+| [Power Strip 4 Gen4](PowerStrip.md) | `PowerStrip` | `0x10000` | `0x300000` | ✅ | Outlets need one full power loss after the first flash; the meter reads about 15 % high with `multiply: 4.0` (not verified) |
 | [Mini 1PM Gen4 (Zigbee)](Mini1PMG4.md#zigbee-variant) | `Mini1PMG4ZB` | `0x10000` | `0x300000` | 🔬 |  |
 | [i4 Gen4](I4G4.md) | `I4G4` | `0x10000` | `0x300000` | 🔬 | Only the beta 2.2.0-beta1 is in the update API |
 | [Dimmer Gen4](DimmerG4.md) | `DimmerG4` | `0x10000` | `0x300000` | 🔬 |  |

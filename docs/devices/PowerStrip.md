@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 4](https://img.shields.io/badge/gen-4-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 
@@ -21,8 +21,9 @@ Gen4 / ESP32-C6. The pins and an example config are on the ESPHome device page (
 | ESPHome device page | [Shelly Power Strip 4 Gen4](https://devices.esphome.io/devices/shelly-power-strip-4-gen4/) |
 
 > [!NOTE]
-> **Partly checked:** ESPHome boots and joins Wi-Fi/Home Assistant (UART log). Outlets and metering were not checked by this project. The metering was tested on two strips under load by miguelangel-nubla
-> ([devices.esphome.io PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811)); see the notes below.
+> **Confirmed:** ESPHome runs on a real strip, a later ESPHome OTA took effect, and the outlets, buttons, LED ring and both meter chips work
+> ([report #180](https://github.com/oxynatOr/free-shelly-ota/issues/180), thanks to [Laboe3000](https://github.com/Laboe3000)). The metering was also tested on two strips under load by miguelangel-nubla
+> ([devices.esphome.io PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811)); see the notes below. The outlets need one full power loss after the first flash ([pad hold](#notes-for-this-device)).
 
 ## Before you start
 
@@ -82,9 +83,11 @@ esphome:
 | SPI MISO / MOSI / SCLK | GPIO12 / GPIO11 / GPIO13 | stock boot log (`SPI2 init ok`) |
 | ADE7953 chip select (chip 0 = outlets 4+3 / chip 1 = outlets 2+1) | GPIO15 / GPIO10 | stock boot log (`CS0/1/2: 15/10/-1`); the outlet mapping from the stock firmware and PR #1811 |
 | ADE7953 IRQ (chip 0 / chip 1) | GPIO5 / GPIO6 | measured by resetting each chip and watching the line (PR #1811); an earlier version of this page said GPIO6 / GPIO7 |
-| Relays 1 to 4 | GPIO4 / GPIO2 / GPIO3 / GPIO1 | in use on the owner's device |
-| Buttons 1 to 4 (pull-up, inverted) | GPIO20 / GPIO22 / GPIO23 / GPIO21 | in use on the owner's device |
-| LED ring (WS2812, 12 LEDs, 3 per outlet) | GPIO18 | in use on the owner's device |
+| Relays 1 to 4 | GPIO4 / GPIO2 / GPIO3 / GPIO1 | confirmed on a real strip ([#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)) |
+| Buttons 1 to 4 (pull-up, inverted) | GPIO20 / GPIO22 / GPIO23 / GPIO21 | confirmed on a real strip (#180) |
+| LED ring (WS2812, 12 LEDs, 3 per outlet) | GPIO18 | confirmed on a real strip (#180) |
+
+The ADE7953 chip select and IRQ pins above were confirmed on the same strip: both chips answer, voltage and frequency read correctly (#180).
 
 ## Flash it
 
@@ -145,6 +148,27 @@ package, reads the update target slot. Command reference: [Commands](../commands
 - **Metering** (from [PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811), tested on two strips; the stock side read from the 1.7.99 firmware, not tested here):
   - Outlets 4 and 3 are measured by chip 0 (channel A and B), outlets 2 and 1 by chip 1. Channel B of both chips is wired with reversed polarity, so the active power of outlets 3 and 1 needs a factor of -1 (the stock firmware uses a negative scale there too).
   - ESPHome reads the current and power about four times too low with its fixed constants. The stock firmware sets the PGA to 8x on both current channels; ESPHome's constants fit 4x. The ESPHome device page uses a `multiply: 4.0` filter instead of the PGA setting, because chip 1 comes back in its power-on state after every ESP32 reboot and loses what ESPHome wrote in setup.
+
+**Confirmed (reported 2026-12-06, thanks to [Laboe3000](https://github.com/Laboe3000),
+[#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)):** `PowerStrip` from stock 2.2.0 (updated once in Shelly's web
+interface) with a plain package (no `--esphome-factory`). The installer replaced the bootloader (current `1.0.3`, minimum `1.0.9`,
+21760 bytes), the progress ran to 100 % and `send` ended with `Done: update installed, the device confirmed it`; the eFuse note appeared
+(FW signatures: want 07, got 00) and the update succeeded anyway. The device joined Wi-Fi and Home Assistant (API with encryption).
+
+- **Pad hold: the outlets stay dead until a full power loss.** After the flash the buttons were seen at once, but the relays did not
+  switch and all LED rings stayed red; a lamp stayed dark on all four outlets. After unplugging the strip for more than 30 s the relays
+  worked. This matches the pad hold of the Gen4 ([1 Gen4 page](S1G4.md)): Shelly's firmware leaves the hold on the relay and LED pins, and a soft
+  reset keeps it. The reporter also released the hold for GPIO1 to GPIO4 and GPIO18 with `gpio_hold_dis()` at `on_boot` priority 900;
+  they did not test whether that alone is enough without the power cycle. **After the first flash, unplug the strip once.**
+- **Metering:** with `multiply: 4.0` (channel B: `-4.0`, see above) a 57 W halogen lamp read 65 to 67 W on all four outlets, about 15 %
+  too high and the same on every outlet. It was not checked against a reference meter, so the factor is **not verified**; a
+  calibration against a known load is still open.
+- **Thread:** the reporter switched the strip from Wi-Fi to OpenThread (FTD) with a normal ESPHome OTA. ESPHome refuses OpenThread
+  together with Wi-Fi unless `border_router` is configured, so the `wifi:` block had to go. The strip joined their Thread network and a
+  later OTA over Thread worked. Home Assistant's ESPHome integration kept the old IP; they entered `shelly-powerstrip.local` as the host
+  by hand (the hostname of their config).
+- Not reported: the `Update target slot` and `Will write to slot` lines of `send`, his ESPHome config (the field of the report was empty),
+  and whether he has UART access.
 
 ## Way back
 

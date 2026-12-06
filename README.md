@@ -68,7 +68,7 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 
 ## Supported devices
 
-**62 profiles:** ✅ 14 confirmed · 🟡 8 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
+**62 profiles:** ✅ 15 confirmed · 🟡 7 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
 
 Click a device for its page. Open a generation to see its devices: up to five that ran on real hardware, confirmed (✅) ones first, then partly checked (🟡). The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
@@ -107,15 +107,15 @@ All 26 Gen3 profiles: [device overview](docs/devices/README.md#gen3-esp32-c3)
 </details>
 
 <details>
-<summary><b>Gen4 (ESP32-C6)</b>: 18 profiles: ✅ 2 · 🟡 1 · 🔬 14 · ⚪ 1</summary>
+<summary><b>Gen4 (ESP32-C6)</b>: 18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1</summary>
 
 ![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 
 | Device | State |
 | --- | --- |
 | [Mini 1PM Gen4](docs/devices/Mini1PMG4.md) | ✅ |
+| [Power Strip 4 Gen4](docs/devices/PowerStrip.md) | ✅ |
 | [1 Gen4](docs/devices/S1G4.md) | ✅ |
-| [Power Strip 4 Gen4](docs/devices/PowerStrip.md) | 🟡 |
 
 All 18 Gen4 profiles: [device overview](docs/devices/README.md#gen4-esp32-c6)
 
