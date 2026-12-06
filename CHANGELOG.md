@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 - Pinouts as data (`pinouts/<Profile>.yaml`): the pin tables of those three device pages are generated from them (`python -m shelly_ota.pinout --write`), with the same pins, partly reworded. Each row now has a status badge ("confirmed" or "not confirmed") in a third column; the two badges are small SVG files in `docs/assets/badges/` that the same command writes, and a test fails when they or a table are stale. Not breaking: documentation only (the badges need no external service).
 
 ### Fixed
+- The documentation site: when two pull requests were merged shortly after each other, the second deployment failed ("due to in progress deployment") and the site stayed behind. The deploy job now waits for the running one. Not breaking: CI only.
 - `send` could count the ZIP as downloaded while much of it was still waiting in the PC's own send buffer (seen on Linux over loopback; not measured with a real device). The buffer of its file server is now limited to 64 kB, so the progress, the time estimate and the wait for a slow download follow what the receiver has taken. This also fixes 5 tests that failed on Linux with a firmware cache. Not breaking: no option or output changed.
 - `profiles --check-api --download` failed with `No https 'url' in update API reply` for a release the update API lists only when asked with a device version (seen with `PlusRGBWPM` 2.0.3): the download now asks the same way as the check. Not breaking.
 
