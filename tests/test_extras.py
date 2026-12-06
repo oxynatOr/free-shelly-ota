@@ -1,6 +1,8 @@
 """Run from ShellyOTA/: python -m unittest discover tests"""
 
+import argparse
 import hashlib
+import http.client
 import http.server
 import json
 import re
@@ -13,11 +15,14 @@ import time
 import unittest
 import urllib.parse
 import urllib.request
+import zipfile
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from needs_fw import needs_fw  # noqa: E402
+import ota  # noqa: E402
+from needs_fw import base_zip, needs_fw  # noqa: E402
 from shelly_ota import builder, devicegen, firmware, lint, logwatch, profile, rpc, sender  # noqa: E402
 
 
@@ -155,16 +160,26 @@ class FakeRpcShelly:
 
     def download(self, url):
         """Fetch the ZIP; with `slow` in small steps and pauses."""
-        with urllib.request.urlopen(url) as resp:
-            if not self.slow:
+        if not self.slow:
+            with urllib.request.urlopen(url) as resp:
                 resp.read()
-                return
-            step, pause = self.slow
-            try:
+            return
+        step, pause = self.slow
+        u = urllib.parse.urlsplit(url)
+        conn = http.client.HTTPConnection(u.hostname, u.port)
+        conn.sock = sock = socket.socket()
+        # a small receive window like a device: else the PC's kernel takes much of the ZIP ahead of what was read (Linux)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 32 * 1024)
+        try:
+            sock.connect((u.hostname, u.port))
+            conn.request("GET", u.path)
+            with conn.getresponse() as resp:
                 while resp.read(step):
                     time.sleep(pause)
-            except OSError:
-                pass   # the PC stopped serving
+        except OSError:
+            pass   # the PC stopped serving
+        finally:
+            conn.close()
 
     def finish_update(self, url):
         """Like the real device: the download takes a moment, progress is reported, then success (or an error)."""
@@ -201,7 +216,7 @@ class SlotAndChipTests(unittest.TestCase):
         tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
         z = tmp / "t.zip"
-        shutil.copy(firmware.cached_zip("DuoBulbG3"), z)
+        shutil.copy(base_zip("DuoBulbG3"), z)
         for slot in (0, 1):
             s = FakeRpcShelly(slot=slot)
             self.addCleanup(s.close)
@@ -333,7 +348,7 @@ class NetworkTests(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
         self.zip = self.tmp / "t.zip"
-        shutil.copy(firmware.cached_zip("DuoBulbG3"), self.zip)
+        shutil.copy(base_zip("DuoBulbG3"), self.zip)
         self.profile = profile.load_profile("DuoBulbG3")
 
     def _shelly(self, **kw):
@@ -409,7 +424,7 @@ class OfflineTests(unittest.TestCase):
     @needs_fw
     def test_add_device_reads_slot_size_from_partition_table(self):
         for name in ("PlugMG3", "DuoBulbG3"):
-            path, info = devicegen.create_profile(firmware.cached_zip(name), devices_dir=self.tmp)
+            path, info = devicegen.create_profile(base_zip(name), devices_dir=self.tmp)
             written = profile.load_profile(name, self.tmp)
             self.assertEqual(written.app_slot_size, profile.load_profile(name).app_slot_size)
             self.assertEqual(info["ptn"], "app_0")
@@ -432,11 +447,13 @@ class OfflineTests(unittest.TestCase):
             return re.sub(r"official \S+ package", "official <version> package", text)
 
         for name in profile.list_devices():
-            committed = profile.MODULE_DIR / "partitions" / f"{name}-stock.csv"
-            zip_path = firmware.cached_zip(name)
-            if not zip_path:
-                continue
-            self.assertEqual(table(devicegen.partition_csv(zip_path)), table(committed.read_text(encoding="utf-8")), name)
+            prof = profile.load_profile(name)
+            for variant in prof.variants():
+                committed = profile.MODULE_DIR / "partitions" / variant.csv_name
+                zip_path = firmware.zip_for_layout(variant) if prof.channel != "beta" else firmware.cached_zip(name)
+                if not zip_path or not committed.is_file():
+                    continue
+                self.assertEqual(table(devicegen.partition_csv(zip_path)), table(committed.read_text(encoding="utf-8")), variant.csv_name)
 
     @needs_fw
     def test_partition_csv_rows_pass_the_lint_slot_check(self):
@@ -448,9 +465,31 @@ class OfflineTests(unittest.TestCase):
 
     @needs_fw
     def test_add_device_refuses_overwrite(self):
-        devicegen.create_profile(firmware.cached_zip("PlugMG3"), devices_dir=self.tmp)
+        devicegen.create_profile(base_zip("PlugMG3"), devices_dir=self.tmp)
         with self.assertRaises(builder.OtaError):
-            devicegen.create_profile(firmware.cached_zip("PlugMG3"), devices_dir=self.tmp)
+            devicegen.create_profile(base_zip("PlugMG3"), devices_dir=self.tmp)
+
+    def test_add_device_with_another_name_than_the_package(self):
+        # issue #154: the profile was written, then storing the ZIP failed with "Package is for ..."
+        source = self.tmp / "official.zip"
+        with zipfile.ZipFile(source, "w") as zf:
+            table = devicegen.ENTRY.pack(devicegen.MAGIC, 0, 0x10, 0x20000, 0x300000, b"app_0", 0)
+            parts = {}
+            for key, src, data in (("pt", "pt.bin", table), ("app", "app.bin", b"app")):
+                zf.writestr(src, data)
+                parts[key] = {"src": src, "size": len(data), "cs_sha256": hashlib.sha256(data).hexdigest()}
+            parts["app"]["ptn"] = "app_0"
+            zf.writestr("manifest.json", json.dumps({"name": "Base", "version": "1.0.0", "parts": parts}))
+        fw_dir = self.tmp / "fw"
+        create, store = devicegen.create_profile, firmware.store_zip
+        args = argparse.Namespace(zip=source, name="Base-variant", parent=None, force=False)
+        with mock.patch.object(devicegen, "create_profile", lambda *a, **kw: create(*a, devices_dir=self.tmp, **kw)),              mock.patch.object(firmware, "store_zip", lambda *a, **kw: store(*a, fw_dir=fw_dir, **kw)),              mock.patch.object(ota.ui, "say"):
+            ota.cmd_add_device(args)
+        self.assertEqual(profile.load_profile("Base-variant", self.tmp).package_name, "Base")
+        self.assertTrue((fw_dir / "Base" / "1.0.0" / "Base.zip").is_file())
+        # same name as the package: no `package:` line
+        path, _ = create(source, devices_dir=self.tmp)
+        self.assertNotIn("package:", path.read_text(encoding="utf-8"))
 
     def _yaml(self, text, csv=None):
         y = self.tmp / "app.yaml"
@@ -480,7 +519,7 @@ class OfflineTests(unittest.TestCase):
     def test_add_device_writes_pt_offset_only_when_not_default(self):
         path, _ = devicegen.create_profile(firmware.cached_zip("HTG3"), devices_dir=self.tmp)
         self.assertEqual(profile.load_profile("HTG3", self.tmp).pt_offset, 0xf000)
-        path, _ = devicegen.create_profile(firmware.cached_zip("PlugMG3"), devices_dir=self.tmp)
+        path, _ = devicegen.create_profile(base_zip("PlugMG3"), devices_dir=self.tmp)
         self.assertNotIn("pt_offset", path.read_text(encoding="utf-8"))
 
     def test_lint_flags_missing_offset_and_wrong_slot(self):
