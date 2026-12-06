@@ -8,22 +8,43 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen4 / ESP32-C6. The pins and an example config are on the ESPHome device page (see the table).
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PowerStrip` |
-| Flash | 8 MB |
-| Official package | 2.1.0 (stable since 2026-10-14; Bootloader, partition table and filesystem are the same as in 2.0.1; the hardware runs were made with 2.0.1) |
-| Partition table | `0x10000` |
-| App slot size | `0x300000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
-| ESPHome device page | [Shelly Power Strip 4 Gen4](https://devices.esphome.io/devices/shelly-power-strip-4-gen4/) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PowerStrip` |
+| **Package** | 2.1.0 (stable) |
+| **Partition table** | `0x10000`, app slot `0x300000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
+| **ESPHome device page** | [Shelly Power Strip 4 Gen4](https://devices.esphome.io/devices/shelly-power-strip-4-gen4/) |
+
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| From stock 2.2.0 with a plain package, then a later ESPHome OTA | ✅ runs ([Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180), reported 2026-12-06) |
+| Outlets, buttons, LED ring and both meter chips | ✅ work ([Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)); the outlets need one full power loss after the first flash ([pad hold](#notes-for-this-device)) |
+| Thread (OpenThread), with a later OTA over Thread | ✅ works ([Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)) |
+| Metering on two strips under load | ✅ tested by miguelangel-nubla ([devices.esphome.io PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811)) |
 
 > [!NOTE]
-> **Confirmed:** ESPHome runs on a real strip, a later ESPHome OTA took effect, and the outlets, buttons, LED ring and both meter chips work
-> ([report #180](https://github.com/oxynatOr/free-shelly-ota/issues/180), thanks to [Laboe3000](https://github.com/Laboe3000)). The metering was also tested on two strips under load by miguelangel-nubla
-> ([devices.esphome.io PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811)); see the notes below. The outlets need one full power loss after the first flash ([pad hold](#notes-for-this-device)).
+> **Package 2.1.0**
+>
+> - **Stable since 2026-10-14.**
+> - **Same as 2.0.1** in bootloader, partition table and filesystem.
+> - **Earlier hardware runs** were made with 2.0.1.
+
+<details>
+<summary>Report behind the rows of #180</summary>
+
+**Confirmed (reported 2026-12-06, thanks to [Laboe3000](https://github.com/Laboe3000),
+[#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)):** `PowerStrip` from stock 2.2.0 (updated once in Shelly's web
+interface) with a plain package (no `--esphome-factory`). The installer replaced the bootloader (current `1.0.3`, minimum `1.0.9`,
+21760 bytes), the progress ran to 100 % and `send` ended with `Done: update installed, the device confirmed it`; the eFuse note appeared
+(FW signatures: want 07, got 00) and the update succeeded anyway. The device joined Wi-Fi and Home Assistant (API with encryption).
+
+</details>
 
 ## Before you start
 
@@ -39,6 +60,16 @@ Also:
 
 - [ ] The strip runs Shelly firmware 2.0.1: from stock 1.7.99 a direct `send` did not work, so update once with Shelly first or run `python ota.py restore PowerStrip` (see Notes).
 
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PowerStrip --insecure
+python ota.py build PowerStrip app.ota.bin --esphome-factory app.factory.bin --esphome-yaml shelly-power-strip-gen4.yaml
+python ota.py send PowerStrip out/PowerStrip-app-<date>.zip --ip <device IP>
+```
+
 ## ESPHome config
 
 > [!IMPORTANT]
@@ -46,6 +77,12 @@ Also:
 > YAML and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 
 ```yaml
+esphome:
+  platformio_options:                # the C6 needs the 80 MHz flash header, otherwise `build` refuses
+    board_build.flash_mode: dio
+    board_build.f_flash: 80000000L
+    board_build.flash_size: 8MB
+
 esp32:
   variant: ESP32C6
   board: esp32-c6-devkitc-1
@@ -61,16 +98,6 @@ esp32:
 ota:
   - platform: esphome
     allow_partition_access: true
-```
-
-Add this under `esphome:` (the C6 needs the 80 MHz flash header, otherwise `build` refuses):
-
-```yaml
-esphome:
-  platformio_options:
-    board_build.flash_mode: dio
-    board_build.f_flash: 80000000L
-    board_build.flash_size: 8MB
 ```
 
 > [!TIP]
@@ -136,43 +163,111 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
-- **Stock 1.7.99:** a direct `send` did not work: the installer wrote to slot 1 and the old app in `app_0` started again,
+- **Stock 1.7.99: update first.** A direct `send` did not work.
+
+  <details>
+  <summary>Details</summary>
+
+  **Stock 1.7.99:** a direct `send` did not work: the installer wrote to slot 1 and the old app in `app_0` started again,
   although the update reported success. `send` now reads the target slot first and refuses; after one official update to
   2.0.1 (or `ota.py restore PowerStrip`) a new `send` targeted slot 0 and ESPHome started
   ([slot rule](../bootloader-and-slots.md#the-app-must-land-in-slot-0)). The 1.7.99 installer also left the old partition
   table (no `scratch`); after 2.0.1 it was the new one.
-- **`min_version`:** with `1.0.9` the installer wrote ESPHome's bootloader (hardware-confirmed).
-- **After a good install** the UART log shows `ESP-IDF ... 2nd stage bootloader`, `ota data partition invalid and no factory,
+
+  </details>
+
+- **`min_version`.** With `1.0.9` the installer wrote ESPHome's bootloader.
+
+  <details>
+  <summary>Details</summary>
+
+  **`min_version`:** with `1.0.9` the installer wrote ESPHome's bootloader (hardware-confirmed).
+
+  </details>
+
+- **UART log after a good install.** The expected lines are listed below.
+
+  <details>
+  <summary>Details</summary>
+
+  **After a good install** the UART log shows `ESP-IDF ... 2nd stage bootloader`, `ota data partition invalid and no factory,
   will try all partitions` (expected) and `Loaded app from partition at offset 0x20000`.
-- **OTA encryption:** the owner's build requires it (`Encryption: required`); the example config has no `encryption:` entry.
-- **Metering** (from [PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811), tested on two strips; the stock side read from the 1.7.99 firmware, not tested here):
+
+  </details>
+
+- **OTA encryption.** The owner's build requires it, the example config has none.
+
+  <details>
+  <summary>Details</summary>
+
+  **OTA encryption:** the owner's build requires it (`Encryption: required`); the example config has no `encryption:` entry.
+
+  </details>
+
+- **Metering needs a factor.** ESPHome reads current and power too low, two outlets with reversed sign.
+
+  <details>
+  <summary>Details</summary>
+
+  **Metering** (from [PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811), tested on two strips; the stock side read from the 1.7.99 firmware, not tested here):
   - Outlets 4 and 3 are measured by chip 0 (channel A and B), outlets 2 and 1 by chip 1. Channel B of both chips is wired with reversed polarity, so the active power of outlets 3 and 1 needs a factor of -1 (the stock firmware uses a negative scale there too).
   - ESPHome reads the current and power about four times too low with its fixed constants. The stock firmware sets the PGA to 8x on both current channels; ESPHome's constants fit 4x. The ESPHome device page uses a `multiply: 4.0` filter instead of the PGA setting, because chip 1 comes back in its power-on state after every ESP32 reboot and loses what ESPHome wrote in setup.
 
-**Confirmed (reported 2026-12-06, thanks to [Laboe3000](https://github.com/Laboe3000),
-[#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)):** `PowerStrip` from stock 2.2.0 (updated once in Shelly's web
-interface) with a plain package (no `--esphome-factory`). The installer replaced the bootloader (current `1.0.3`, minimum `1.0.9`,
-21760 bytes), the progress ran to 100 % and `send` ended with `Done: update installed, the device confirmed it`; the eFuse note appeared
-(FW signatures: want 07, got 00) and the update succeeded anyway. The device joined Wi-Fi and Home Assistant (API with encryption).
+  </details>
 
-- **Pad hold: the outlets stay dead until a full power loss.** After the flash the buttons were seen at once, but the relays did not
+- **Pad hold: after the first flash, unplug the strip once.** Until then the outlets stay dead.
+
+  <details>
+  <summary>Details</summary>
+
+  **Pad hold: the outlets stay dead until a full power loss.** After the flash the buttons were seen at once, but the relays did not
   switch and all LED rings stayed red; a lamp stayed dark on all four outlets. After unplugging the strip for more than 30 s the relays
   worked. This matches the pad hold of the Gen4 ([1 Gen4 page](S1G4.md)): Shelly's firmware leaves the hold on the relay and LED pins, and a soft
   reset keeps it. The reporter also released the hold for GPIO1 to GPIO4 and GPIO18 with `gpio_hold_dis()` at `on_boot` priority 900;
   they did not test whether that alone is enough without the power cycle. **After the first flash, unplug the strip once.**
-- **Metering:** with `multiply: 4.0` (channel B: `-4.0`, see above) a 57 W halogen lamp read 65 to 67 W on all four outlets, about 15 %
+
+  </details>
+
+- **Metering is not verified.** With `multiply: 4.0` one lamp read about 15 % too high.
+
+  <details>
+  <summary>Details</summary>
+
+  **Metering:** with `multiply: 4.0` (channel B: `-4.0`, see above) a 57 W halogen lamp read 65 to 67 W on all four outlets, about 15 %
   too high and the same on every outlet. It was not checked against a reference meter, so the factor is **not verified**; a
   calibration against a known load is still open.
-- **Thread:** the reporter switched the strip from Wi-Fi to OpenThread (FTD) with a normal ESPHome OTA. ESPHome refuses OpenThread
+
+  </details>
+
+- **Thread.** Switching from Wi-Fi to OpenThread worked.
+
+  <details>
+  <summary>Details</summary>
+
+  **Thread:** the reporter switched the strip from Wi-Fi to OpenThread (FTD) with a normal ESPHome OTA. ESPHome refuses OpenThread
   together with Wi-Fi unless `border_router` is configured, so the `wifi:` block had to go. The strip joined their Thread network and a
   later OTA over Thread worked. Home Assistant's ESPHome integration kept the old IP; they entered `shelly-powerstrip.local` as the host
   by hand (the hostname of their config).
-- Not reported: the `Update target slot` and `Will write to slot` lines of `send`, his ESPHome config (the field of the report was empty),
+
+  </details>
+
+- **Not reported** in #180: some `send` lines, the config, UART access.
+
+  <details>
+  <summary>Details</summary>
+
+  Not reported: the `Update target slot` and `Will write to slot` lines of `send`, his ESPHome config (the field of the report was empty),
   and whether he has UART access.
+
+  </details>
 
 ## Way back
 
-`python ota.py restore PowerStrip` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PowerStrip` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
