@@ -1,0 +1,18 @@
+name: Question
+description: Ask how to use the tool or what a device profile does.
+title: "[Question] "
+labels: ["type: question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please read the device page and Troubleshooting first. For a flash that went wrong, use **Device report**.
+
+        Remove Wi-Fi names and passwords, API keys, the device cloud key (`key=...`) and MAC addresses from everything you paste.
+  - type: textarea
+    id: question
+    attributes:
+      label: Your question
+      description: What you want to do, what you tried, and the tool version (`python ota.py --version`).
+    validations:
+      required: true
