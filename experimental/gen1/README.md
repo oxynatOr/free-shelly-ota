@@ -164,7 +164,7 @@ python tools/gen1_ota.py revert --host <ip>
 `revert` asks the running ESPHome to boot the stock firmware from the other slot. The receiver first walks the image in slot 1
 (structure and checksum, so an empty or damaged slot is never booted), then points the rBoot config at slot 1 and restarts. The
 stock firmware starts from its own file system (the one it kept when ESPHome was installed) and answers with its access point and
-`/shelly` again. ESPHome stays in slot 0: a package for Shelly's updater (`make_stock_pkg.py ... --image`) installs it there again.
+`/shelly` again. ESPHome stays in its slot: a package for Shelly's updater (`make_stock_pkg.py ... --image`) installs it again, into the slot the stock does not run from.
 
 The unconfirmed flag is left at 0 on purpose: the stock reads a set flag as "I was just updated" and reverts to ESPHome. So there
 is no automatic fallback after a `revert`; the slot check is the protection. A device whose ESPHome image was built before
@@ -177,13 +177,16 @@ set to 0 once over UART, see PLUGS-TEST.md.
 
 ### First installation
 
-The device has to end up with the **stock firmware in slot 1** (the fallback) and ESPHome in slot 0. Two ways:
+The device has to end up with the **stock firmware in the other slot** (the fallback) and ESPHome in one of the two. Two ways:
 
-1. **Over the stock updater, no serial adapter.** A factory device runs the stock from slot 0, so an ESPHome package would
-   land in slot 1, where an image without the wrap does not run (see "Slot 0 and slot 1"; with the wrap it should, but `gen1_ota`
-   cannot update from slot 1 yet). The sequence that works (verified on the bench):
-   1. `make_stock_pkg.py <stock-dir> --image <image> --out esphome.zip`, serve it over HTTP, call
-      `http://<shelly>/ota?url=http://<pc>:8000/esphome.zip`. It lands in slot 1, crashes, rBoot falls back to the stock in slot 0.
+1. **Over the stock updater, no serial adapter.** A factory device runs the stock from slot 0, so an ESPHome package lands in slot 1.
+   An image built with the `Cache_Read_Enable` wrap (this version, see "Slot 0 and slot 1") runs from there, so **one package is enough**:
+   `make_stock_pkg.py <stock-dir> --image <image> --out esphome.zip`, serve it over HTTP, call
+   `http://<shelly>/ota?url=http://<pc>:8000/esphome.zip`. It lands in slot 1, starts and confirms itself (verified on the dev board with
+   the Shelly 1 stock, 2026-12-06).
+   An image **without** the wrap does not run from slot 1 (it crashes, rBoot falls back to the stock), and then the old three-step sequence
+   is needed (verified on the bench):
+   1. The package as above: it lands in slot 1, crashes, rBoot falls back to the stock in slot 0.
    2. `make_stock_pkg.py <stock-dir> --flip --out flip.zip` and update with it: the stock accepts a package with a changed
       build id and writes it to slot 1, the device now runs the stock from slot 1.
    3. Update with `esphome.zip` again: it lands in slot 0, boots, confirms itself.
@@ -237,7 +240,10 @@ rBoot's `rboot-bigflash.c` does). A slot at `0x108000` has the same offset in th
 
 Bench result (2026-12-05, D1 mini, Shelly 1 layout, ESPHome 2026.10.0): the image written to slot 1 with the config set to rom 1 starts
 (`Booting rom 1 (0x108000)`), confirms its boot (a flash write from slot 1) and stays there over several resets; the same build also runs
-from slot 0. One start right after flashing fell back to slot 0 once (not seen live; five repeats of the whole cycle did not show it again), the cause is open.
+from slot 0. The one start right after flashing that fell back to slot 0 is explained: rBoot gives an unconfirmed image exactly one start, and
+the bench reset the board a second time before the 10 s confirmation (`First boot, attempt 1`, then `Booting rom 0`); reproduced on purpose.
+Six runs without a second reset stayed in slot 1. Without the wrap the same build crashes from slot 1 at once (`Fatal exception (0)`, in a loop), so the wrap is
+what fixes it.
 
 `gen1_ota` updates from either slot. It reads the running slot from the rBoot config, stages the new image in the free end of that
 slot and its file system (slot 1: `0x170000-0x1FB000`), copies it over its own slot and sets "same slot, unconfirmed, fallback = the
@@ -258,8 +264,14 @@ affected. The sectors `0xFB000-0xFD000` were already used before (EEPROM, RF cal
 - The SDK takes the flash size from the header at address 0. With "unknown" there (the stock's rBoot on some devices, as on the dev board)
   it assumes 512 kB and the update is refused (`ERR flashsize`). Since the preferences moved (below) the SDK parameters must also lie above
   ESPHome's own sectors, so a **2 MB header is required**; a 1 MB header is refused as well.
-- The flip sequence below stays the documented first installation; it was not re-run with the wrap, and the Plug S and the Plug 2 have not
-  run slot 1.
+- The Plug 2 (slot at `0x100000`) has not run slot 1.
+
+**Bench 2026-12-06 (D1 mini, ESPHome 2026.10.0).** With the wrap: (1) Shelly 1 stock in slot 0, one ESPHome package through the stock updater ->
+ESPHome in slot 1 runs and confirms (config: current 1, previous 0, flag 0, byte 9 = 1 set by the stock); `send` to the image in slot 1 -> `OK`; `revert`
+(byte 9 cleared) -> the stock answers `/shelly` from slot 0; the same package through the stock updater again -> ESPHome in slot 1 again. (2) Control
+build without the wrap: crash from slot 1. (3) `esphome upload` (the `esphome_ota` backend) to the image running in slot 1 -> `OK`, slot 1 holds the new
+image byte for byte, it runs. (4) Plug S layout (config sector at `0x7000`, the real Plug S stock in slot 0): image in slot 1 runs, `send` to it -> new
+image runs, `revert` -> the Plug S stock boots with its file system. The board was restored byte for byte after every series.
 
 ## What is tested
 
