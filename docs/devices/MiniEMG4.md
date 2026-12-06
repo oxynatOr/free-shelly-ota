@@ -8,15 +8,14 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen4 / ESP32-C6.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `MiniEMG4` |
-| Flash | 8 MB |
-| Official package | 2.1.0 |
-| Partition table | `0x10000` |
-| App slot size | `0x2f0000` |
+| **State** | 🔬 DevKit-tested |
+| **Profile** | `MiniEMG4` |
+| **Package** | 2.1.0 |
+| **Partition table** | `0x10000`, app slot `0x2f0000` |
 
 ## Before you start
 
@@ -28,6 +27,16 @@ Check first:
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
 
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch MiniEMG4 --insecure
+python ota.py build MiniEMG4 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send MiniEMG4 out/MiniEMG4-app-<date>.zip --ip <device IP>
+```
+
 ## ESPHome config
 
 > [!IMPORTANT]
@@ -35,6 +44,12 @@ Check first:
 > YAML and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 
 ```yaml
+esphome:
+  platformio_options:                # the C6 needs the 80 MHz flash header; without it `build` may refuse to replace the bootloader
+    board_build.flash_mode: dio
+    board_build.f_flash: 80000000L
+    board_build.flash_size: 8MB
+
 esp32:
   variant: ESP32C6
   board: esp32-c6-devkitc-1
@@ -50,16 +65,6 @@ esp32:
 ota:
   - platform: esphome
     allow_partition_access: true
-```
-
-The C6 needs the 80 MHz flash header, otherwise `build` refuses to replace the bootloader. If it complains, add under `esphome:`:
-
-```yaml
-esphome:
-  platformio_options:
-    board_build.flash_mode: dio
-    board_build.f_flash: 80000000L
-    board_build.flash_size: 8MB
 ```
 
 ## Flash it
@@ -115,7 +120,11 @@ The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly'
 
 ## Way back
 
-`python ota.py restore MiniEMG4` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore MiniEMG4` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

@@ -11,16 +11,31 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen4 / ESP32-C6.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `Mini1PMG4`, `Mini1PMG4ZB` |
-| Flash | 8 MB |
-| Official package | 2.1.0 (stable since 2026-10-14, also for the Zigbee variant; Bootloader, partition table and filesystem are the same as in 2.0.1) |
-| Partition table | `0x10000` |
-| App slot size | `0x300000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `Mini1PMG4`, `Mini1PMG4ZB` |
+| **Package** | 2.1.0 (stable) |
+| **Partition table** | `0x10000`, app slot `0x300000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
+
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `Mini1PMG4` from stock `1.5.99-g4prod1` over OTA with `--esphome-factory` and the config below, then a later ESPHome OTA | ✅ runs ([jonnevw](https://github.com/jonnevw), [#159](https://github.com/oxynatOr/free-shelly-ota/issues/159), reported 2026-11-29) |
+| Relay, button, temperature, the meter's voltage reading ([Pins](#pins)) and Thread | ✅ work ([jonnevw](https://github.com/jonnevw), [#159](https://github.com/oxynatOr/free-shelly-ota/issues/159)) |
+| `Mini1PMG4ZB` (Zigbee variant) | 🔬 dev board only ([Zigbee variant](#zigbee-variant)) |
+
+Not checked yet: switch input, status LED, power and current under load, the official package version used, and a `send` log.
+
+> [!NOTE]
+> **Package 2.1.0**
+>
+> - **Stable since 2026-10-14,** also for the Zigbee variant.
+> - **Same as 2.0.1** in bootloader, partition table and filesystem.
 
 ## Before you start
 
@@ -32,6 +47,16 @@ Check first:
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
 
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch Mini1PMG4 --insecure
+python ota.py build Mini1PMG4 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send Mini1PMG4 out/Mini1PMG4-app-<date>.zip --ip <device IP>
+```
+
 ## ESPHome config
 
 > [!IMPORTANT]
@@ -39,6 +64,12 @@ Check first:
 > YAML and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 
 ```yaml
+esphome:
+  platformio_options:                # the C6 needs the 80 MHz flash header; without it `build` may refuse to replace the bootloader
+    board_build.flash_mode: dio
+    board_build.f_flash: 80000000L
+    board_build.flash_size: 8MB
+
 esp32:
   variant: ESP32C6
   board: esp32-c6-devkitc-1
@@ -54,16 +85,6 @@ esp32:
 ota:
   - platform: esphome
     allow_partition_access: true
-```
-
-The C6 needs the 80 MHz flash header, otherwise `build` refuses to replace the bootloader. If it complains, add under `esphome:`:
-
-```yaml
-esphome:
-  platformio_options:
-    board_build.flash_mode: dio
-    board_build.f_flash: 80000000L
-    board_build.flash_size: 8MB
 ```
 
 ## Pins
@@ -134,21 +155,13 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
-**Confirmed (reported 2026-11-29, thanks to [jonnevw](https://github.com/jonnevw),
-[#159](https://github.com/oxynatOr/free-shelly-ota/issues/159)):** `Mini1PMG4` from stock `1.5.99-g4prod1` over OTA with
-`--esphome-factory` and the config above. ESPHome runs and a later ESPHome OTA took effect. Relay, button, temperature and the
-meter's voltage reading work ([Pins](#pins)), and so does Thread.
-
-- `send` could not read the update target slot at first. The reporter flashed the stock firmware first
+- **Slot not readable at first.** `send` could not read the update target slot. The reporter flashed the stock firmware first
   (`python ota.py restore Mini1PMG4`) to settle the slot, then flashed.
-- The known eFuse warning appeared; everything works all the same.
-
-Not reported: switch input, status LED, power and current under load, the official package version used, and a `send` log. If you
-flash one, please report these, especially the log lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
-If the relay does not react after the update, disconnect the device from mains once
-([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
-
-Played through on a dev board with the DevKit image before, on 2026-10-23 (see [Dev board runs](../devkit-runs.md)).
+- **eFuse warning.** The known warning appeared; everything works all the same.
+- **Relay dead after the update?** Disconnect the device from mains once ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
+- **Report what is missing.** If you flash one, please report the items under [What ran](#what-ran-on-real-hardware), especially the log
+  lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+- **Dev board.** Played through with the DevKit image before, on 2026-10-23 (see [Dev board runs](../devkit-runs.md)).
 
 ## Zigbee variant
 
@@ -156,7 +169,11 @@ Played through on a dev board with the DevKit image before, on 2026-10-23 (see [
 
 ## Way back
 
-`python ota.py restore Mini1PMG4` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore Mini1PMG4` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
