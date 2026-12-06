@@ -4,7 +4,7 @@ An ESPHome external component for **Shelly Gen1 devices (ESP8266, rBoot layout)*
 because the ESP8266 OTA relies on the `eboot` bootloader and a Shelly Gen1 has rBoot instead. This component receives a new
 firmware over the network, installs it into the app slot and arms rBoot's fallback to the stock firmware.
 
-Status: **tested on a Wemos D1 mini that carries the Shelly 1 or Plug S flash layout; on a real device only the first start of the Plug S test image was seen** (2026-11-11: access point up, button switched the relay). See "What is tested".
+Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on one real Shelly Plug S (install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** Running from slot 1 (the `Cache_Read_Enable` wrap), updating from slot 1 and the moved preferences are bench results only, not seen on a real device yet. See "What is tested".
 A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (draft).
 
 ## What does not work yet
