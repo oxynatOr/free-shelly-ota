@@ -4,7 +4,7 @@ Kept apart from devices/<Profile>.yaml on purpose: a corrected pin changes nothi
 profile revision.
 
     python -m shelly_ota.pinout            # check: files valid, device pages up to date
-    python -m shelly_ota.pinout --write    # rewrite the tables between the markers and the badge files in docs/badges/
+    python -m shelly_ota.pinout --write    # rewrite the tables between the markers and the badge files in docs/assets/badges/
 
 The ESPHome skeleton made from the same files is `python ota.py config <Profile>`.
 """
@@ -19,7 +19,7 @@ from shelly_ota.skeleton import skeleton
 
 PINOUT_DIR = profile.MODULE_DIR / "pinouts"
 PAGE_DIR = profile.MODULE_DIR / "docs" / "devices"
-BADGE_DIR = profile.MODULE_DIR / "docs" / "badges"
+BADGE_DIR = profile.MODULE_DIR / "docs" / "assets" / "badges"
 START = "<!-- pinout:start, generated from pinouts/{name}.yaml, edit there -->"
 END = "<!-- pinout:end -->"
 STATUSES = ("confirmed", "not_confirmed")   # confirmed = tried on the real device
@@ -39,7 +39,7 @@ PARTS = {
 }
 COMMON = ("type", "status", "note", "name")
 
-# status -> (badge text, colour). One small SVG per status in docs/badges/, linked from every pin row (no external service).
+# status -> (badge text, colour). One small SVG per status in docs/assets/badges/, linked from every pin row (no external service).
 BADGES = {"confirmed": ("confirmed", "#2ea44f"), "not_confirmed": ("not confirmed", "#bf8700")}
 
 
@@ -138,7 +138,7 @@ def table(data: dict) -> str:
     for part in data["parts"]:
         label, pins = _row(part)
         status = part["status"]
-        lines.append(f"| {label} | {pins} | ![{BADGES[status][0]}](../badges/{badge_file(status)}) |")
+        lines.append(f"| {label} | {pins} | ![{BADGES[status][0]}](../assets/badges/{badge_file(status)}) |")
     return "\n".join(lines)
 
 

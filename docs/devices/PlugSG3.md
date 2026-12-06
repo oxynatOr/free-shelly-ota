@@ -71,11 +71,11 @@ ota:
 
 | Function | Pin | Status |
 | --- | --- | --- |
-| Relay | GPIO4 | ![confirmed](../badges/pin-confirmed.svg) |
-| Button (pull-up, inverted) | GPIO18 | ![confirmed](../badges/pin-confirmed.svg) |
-| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 | ![confirmed](../badges/pin-confirmed.svg) |
-| Internal temperature (NTC) | GPIO3 | ![confirmed](../badges/pin-confirmed.svg) |
-| LED: addressable (WS2812, 4 pixels) | GPIO5 | ![confirmed](../badges/pin-confirmed.svg) |
+| Relay | GPIO4 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Button (pull-up, inverted) | GPIO18 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Internal temperature (NTC) | GPIO3 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| LED: addressable (WS2812, 4 pixels) | GPIO5 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 
 <!-- pinout:end -->
 

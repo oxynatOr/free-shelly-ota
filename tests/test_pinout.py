@@ -29,7 +29,7 @@ class PinoutTests(unittest.TestCase):
 
     def test_a_pin_that_is_not_confirmed_says_so(self):
         table = pinout.table(self._load("- {type: relay, gpio: 4, status: not_confirmed}\n"))
-        self.assertIn("| Relay | GPIO4 | ![not confirmed](../badges/pin-not-confirmed.svg) |", table)
+        self.assertIn("| Relay | GPIO4 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |", table)
 
     def test_every_status_has_a_badge_file_that_is_up_to_date(self):
         self.assertEqual(set(pinout.BADGES), set(pinout.STATUSES))
