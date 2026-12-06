@@ -1,6 +1,6 @@
 name: Device report
 description: You flashed (or tried to flash) a Shelly with this tool. Tell us how it went, also when it worked.
-title: "[Device report] <device>: <short result>"
+title: "[Device report] "
 labels: ["type: device-report"]
 body:
   - type: markdown
