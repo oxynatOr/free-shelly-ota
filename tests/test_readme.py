@@ -154,7 +154,7 @@ class DevicePageTests(unittest.TestCase):
         cls.states = _table_states(DEVICE_OVERVIEW, state_cell=4)
 
     def _profiles(self, text):
-        m = re.search(r"(?m)^\| Profile \| (.+) \|$", text)
+        m = re.search(r"(?m)^\| (?:\*\*)?Profile(?:\*\*)? \| (.+) \|$", text)
         self.assertIsNotNone(m, "no Profile row")
         return re.findall(r"`([\w-]+)`", m.group(1))
 
@@ -236,9 +236,30 @@ class DevicePageTests(unittest.TestCase):
             linked = set(re.findall(r"https://devices\.esphome\.io/devices/([^/)\s]+)/", text))
             if not linked:
                 continue
-            rows = re.findall(r"(?m)^\| ESPHome device page \| \[[^\]]+\]\(https://devices\.esphome\.io/devices/([a-z0-9-]+)/\)", text)
+            rows = re.findall(r"(?m)^\| (?:\*\*)?ESPHome device page(?:\*\*)? \| \[[^\]]+\]\(https://devices\.esphome\.io/devices/([a-z0-9-]+)/\)", text)
             self.assertEqual(len(rows), 1, f"{page.name}: one ESPHome device page row")
             self.assertEqual(linked, {rows[0]}, f"{page.name}: all links go to the page of the row")
+
+    def test_the_quick_path_comes_after_the_checklist(self):
+        """Three commands at the top invite skipping the checks: the quick path sits behind the checklist, inside 'Before you start'."""
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            if "### Quick path" not in text:
+                continue
+            section = text.split("## Before you start\n\n", 1)[1].split("\n## ", 1)[0]
+            self.assertIn("### Quick path", section, page.name)
+            self.assertLess(section.rindex("- [ ] "), section.index("### Quick path"), page.name)
+
+    def test_the_card_and_the_what_ran_table_agree_with_the_state(self):
+        """'At a glance' names the state of the overview; 'What ran on real hardware' only stands on pages that have a record."""
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            state = self.states[self._profiles(text)[0]]
+            row = re.search(r"(?m)^\| \*\*State\*\* \| (\S+) ", text)
+            if row:
+                self.assertEqual(row.group(1), state, page.name)
+            if "## What ran on real hardware" in text:
+                self.assertIn(state, ("✅", "🟡"), f"{page.name}: a what-ran table needs a record")
 
     def test_flash_commands_use_the_profile_of_the_page(self):
         for page in self.pages:

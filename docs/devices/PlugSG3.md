@@ -9,21 +9,57 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-> **Shelly's stable 2.2.0 has another layout** (app slots of `0x300000` instead of `0x2a0000`). The `PlugSG3` profile knows both layouts; see [2.2.0 layout](#220-layout). `build` picks the layout that matches your partition table.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlugSG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
-| Flash | 8 MB |
-| Official package | 2.2.0 (stable, seen 2026-11-11), with the 2.2.0 layout. The first layout needs a package before 2.2.0: 2.1.1 is the step the update API offered from 1.7.3 on 2026-11-11 (`fetch PlugSG3 --from-version 1.7.3`); 2.1.0 (stable from 2026-10-14) has the same bootloader, partition table and filesystem as 2.0.1, and the hardware runs were made with 2.0.1 |
-| Partition table | `0x10000` |
-| App slot size | `0x2a0000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
-| ESPHome device page | [Shelly Plug S Gen3](https://devices.esphome.io/devices/shelly-plug-s-gen3/) |
+| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PlugSG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
+| **Package** | 2.2.0 (stable, seen 2026-11-11) |
+| **Partition table** | `0x10000`, app slot `0x300000` from 2.2.0 (and in 2.2.0-beta2), `0x2a0000` before |
+| **ESPHome device page** | [Shelly Plug S Gen3](https://devices.esphome.io/devices/shelly-plug-s-gen3/) |
 
 > [!NOTE]
-> **Partly checked:** `send` with `--esphome-factory` ran on a real device and ESPHome runs; the package route was confirmed with a
-> minimal config (Wi-Fi, API and OTA only). A later ESPHome OTA is not on record yet, so the chain is not complete. The owner also runs the full ESPHome device-database config (relay,
-> metering, LED) on these plugs.
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| Minimal ESPHome config via `send --esphome-factory` | ✅ runs ([oxynatOr](https://github.com/oxynatOr)) |
+| Full config of the ESPHome device page (relay, metering, LED) | ✅ runs on real plugs ([oxynatOr](https://github.com/oxynatOr)) |
+| 2.2.0 layout, plain package | 🟡 installed, slot 0 confirmed ([andrewagner86](https://github.com/andrewagner86), 2026-11-11) |
+
+Not checked yet: a later ESPHome OTA (the chain is not complete); on the 2.2.0 layout also ESPHome itself, the bootloader swap,
+`inspect --device` and the table in flash (no dump).
+
+> [!NOTE]
+> **Packages for the first layout**
+>
+> - **2.1.0 equals 2.0.1** in bootloader, partition table and filesystem (2.1.0 is stable from 2026-10-14). The hardware runs were made
+>   with 2.0.1.
+> - **2.1.1 is the step** the update API offered from 1.7.3 (`fetch PlugSG3 --from-version 1.7.3`, seen 2026-11-11).
+
+<details>
+<summary>Report behind the 2.2.0 row (2026-11-11, one plug, thanks to <a href="https://github.com/andrewagner86">andrewagner86</a>)</summary>
+
+The plug is an `S3PL-00112EU` with the Matter firmware, without UART. The reports name `PlugSG3-v2`: that was the separate profile for the
+2.2.0 layout before it became part of `PlugSG3`.
+
+- The plug came with Shelly 1.7.3.
+  - Shelly's own update (`Shelly.Update`, stable channel) took it to 2.1.1 in one run.
+  - Right after that update it listed 2.2.0 as the next stable step.
+- Later the same day it ran 2.1.1 again, restored from the official 2.1.1 ZIP after a test of the same custom app with the `PlugSG3` profile.
+  - On that run it listed no update at all (`Shelly.CheckForUpdate` answered `{}`, twice).
+  - 2.2.0 went on with `python ota.py restore PlugSG3-v2` from 2.1.1: one run, the installer wrote to slot 1 (`Installing new PT1 (a00c9381)`, `Boot: cur 010003ff, new 010003ff, ... update? 0`), and the plug reported 2.2.0 with Matter still on.
+- `send PlugSG3-v2` with a plain package (no `--esphome-factory`, so `--force`), whose app was a custom ESP-IDF app and not ESPHome: the installer wrote to slot 0 and the device confirmed the update.
+  - That app then took the plug back to Shelly 2.2.0 from the official ZIP, which ran again from slot 0.
+- **Not checked:**
+  - ESPHome with this profile
+  - a package built with `--esphome-factory` (the bootloader swap)
+  - `inspect --device`
+  - a later ESPHome OTA
+  - the table in flash (no dump)
+
+</details>
 
 ## Before you start
 
@@ -34,6 +70,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlugSG3 --insecure
+python ota.py build PlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send PlugSG3 out/PlugSG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -79,12 +125,12 @@ ota:
 
 <!-- pinout:end -->
 
-Source: the owner's config on the ESPHome device page, which the owner runs on real plugs. The firmware agrees: it sets up UART1 with
-RX 6 / TX 7, a button on GPIO18 and an RMT LED on GPIO5 with 4 pixels.
-
 > [!NOTE]
 > The device database labels GPIO6 "BL0942 TX" and GPIO7 "BL0942 RX". That is the BL0942's point of view: in ESPHome, `rx_pin` is
 > GPIO6 and `tx_pin` is GPIO7.
+
+> **Source:** the owner's config on the ESPHome device page, which the owner runs on real plugs. The firmware agrees: it sets up UART1 with
+> RX 6 / TX 7, a button on GPIO18 and an RMT LED on GPIO5 with 4 pixels.
 
 ## Flash it
 
@@ -133,44 +179,79 @@ the update target slot. Command reference: [Commands](../commands.md).
 
 ## Notes for this device
 
-- The profile sets `boot_min_version: 1.0.9`. The official 2.0.1 package carries the same bootloader as the Plug M Gen3 package (the files are
-  byte-identical), which reports Shelly OS loader 1.0.3 once installed. A plug that already runs it (restored from the package, or shipped with it)
-  would skip the default 1.0.3, and later ESPHome OTAs would not take effect. The run on a real Plug S Gen3 used the default and the plug had loader 1.0.2;
-  the change is not run on a Plug S Gen3 yet. Check the `--watch` log for `Boot: cur ... update? 1`.
+- **Bootloader `min_version`.** The profile sets `boot_min_version: 1.0.9`, so that a plug that already runs loader 1.0.3 still takes later
+  ESPHome OTAs.
+- **Loader seen.** The run on a real Plug S Gen3 used the default and the plug had loader 1.0.2. The new value is not run on a Plug S Gen3 yet.
+- **Check it.** Look for `Boot: cur ... update? 1` in the `--watch` log.
+
+<details>
+<summary>Why 1.0.9</summary>
+
+The official 2.0.1 package carries the same bootloader as the Plug M Gen3 package (the files are byte-identical), which reports Shelly OS
+loader 1.0.3 once installed. A plug that already runs it (restored from the package, or shipped with it) would skip the default 1.0.3, and
+later ESPHome OTAs would not take effect.
+
+</details>
 
 ## 2.2.0 layout
-
-The reports below name `PlugSG3-v2`: that was the separate profile for this layout before it became part of `PlugSG3`.
-
-Shelly's stable `2.2.0` for this plug has a **different flash layout**, the same one as the 2.2.0 betas of the other Gen3 devices ([Beta firmware with another flash layout](../bootloader-and-slots.md#beta-firmware-with-another-flash-layout)) and the stable 2.2.0 of the [2PM Gen3](S2PMG3.md#220-layout): the app slots are `0x300000` instead of `0x2a0000`, and the filesystems and the second slot move up with them. The `PlugSG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| 2.0.1 to 2.1.x (`PlugSG3`) | `0x20000` / `0x2a0000` | `0x3a0000` / `0x2a0000` | `0x2c0000` / `0x640000`, `0xe0000` each |
-| 2.2.0 (`PlugSG3`) | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
-
-`otadata`, `nvs`, `scratch` (`0x7e0000`) and `shelly` (`0x7f0000`) stay where they are.
-
-> [!NOTE]
-> **Partly checked (2026-11-11, one plug, `S3PL-00112EU` with the Matter firmware, no UART, thanks to [andrewagner86](https://github.com/andrewagner86)):**
->
-> - The plug came with Shelly 1.7.3. Shelly's own update (`Shelly.Update`, stable channel) took it to 2.1.1 (table of the `PlugSG3` profile) in one run. Right after that update, the plug listed 2.2.0 as the next stable step.
-> - Later the same day the plug ran 2.1.1 again, this time restored from the official 2.1.1 ZIP after a test of the same custom app with the `PlugSG3` profile. On that run it listed no update at all (`Shelly.CheckForUpdate` answered `{}`, twice). So 2.2.0 went on with `python ota.py restore PlugSG3-v2` from 2.1.1: one run, the installer wrote to slot 1 (`Installing new PT1 (a00c9381)`, `Boot: cur 010003ff, new 010003ff, ... update? 0`), and the plug reported 2.2.0 with Matter still on.
-> - `send PlugSG3-v2` with a plain package (no `--esphome-factory`, so `--force`), whose app was a custom ESP-IDF app and not ESPHome: the installer wrote to slot 0 and the device confirmed the update. That app then took the plug back to Shelly 2.2.0 from the official ZIP, which ran again from slot 0.
->
-> **Not checked:** ESPHome with this profile, a package built with `--esphome-factory` (the bootloader swap), `inspect --device`, a later ESPHome OTA, and the table in flash (no dump).
 
 > [!CAUTION]
 > **Match the package to the firmware.** `send` refuses a package of the 2.2.0 layout on firmware before 2.2.0-beta2 (`layouts:`,
 > `--force` overrides). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
-- Fetch the package: `python ota.py fetch PlugSG3 --insecure` (or `--cafile`, see [ca](../commands.md#ca)); 2.2.0 is the stable release and both layouts use the package called `PlugSG3`. The 2.1.1 step: `--from-version 1.7.3`.
-- Build against its table: copy `partitions/PlugSG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
-- Then `python ota.py build PlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugSG3`.
+Shelly's stable 2.2.0 for this plug has a different flash layout, the same one as the 2.2.0 betas of the other Gen3 devices
+([Beta firmware with another flash layout](../bootloader-and-slots.md#beta-firmware-with-another-flash-layout)) and the stable 2.2.0 of the
+[2PM Gen3](S2PMG3.md#220-layout). The `PlugSG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
+Each cell reads **start / size**.
+
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| 2.0.1 to 2.1.x | `0x20000` / `0x2a0000` | `0x3a0000` / `0x2a0000` | `0x2c0000` / `0x640000`, `0xe0000` each |
+| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x2a0000` to `0x300000`
+  - slot 1 and the file systems move with them
+- **Stays:**
+  - the partition table at `0x10000`
+  - `otadata` and `nvs`
+  - `scratch` (`0x7e0000`)
+  - `shelly` (`0x7f0000`)
+
+To use the 2.2.0 layout:
+
+1. **Fetch** the package: `python ota.py fetch PlugSG3 --insecure`
+   - or with `--cafile`, see [ca](../commands.md#ca)
+   - both layouts use the package called `PlugSG3`; for the 2.1.1 step: `--from-version 1.7.3`
+2. **Build against its table:** copy `partitions/PlugSG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep
+   `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`
+3. **Then** `python ota.py build PlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugSG3`.
 
 ## Way back
 
-`python ota.py restore PlugSG3` sends the official firmware back while Shelly firmware still runs. For a plug on the 2.2.0 layout the same command applies; it also takes a plug on 2.1.1 to 2.2.0 (see [2.2.0 layout](#220-layout)).
+From ESPHome back to Shelly's firmware, two routes:
+
+| Route | You need | Seen on |
+| --- | --- | --- |
+| **Over the network** | Shelly's app image, the normal ESPHome OTA, 90 seconds of patience | 🔬 C3 dev board (`PlugSG3`, 2026-11-26), not on a real plug yet |
+| **[UART](../recovery-uart.md)** | a UART adapter and a flash backup | ⚪ not on record |
+
+### Over the network
+
+1. **Push** Shelly's own app image (the `app` part of the official package) to the running ESPHome with its normal OTA.
+2. **Wait** 90 seconds and leave the board alone; Shelly's firmware commits its boot state then.
+3. **Restore** while the board is on its own access point:
+
+   ```
+   python ota.py restore PlugSG3 --ip 192.168.33.1
+   ```
+
+Steps and traps: [the way back over the network](../slot-swap.md#the-way-back-over-the-network-seen-on-two-boards).
+
+> [!NOTE]
+> `restore` alone is not a way back from ESPHome: once ESPHome's bootloader runs, it gets no answer. While Shelly's firmware still runs it
+> is only a reset: it sends the official package again, for example to put the app into slot 0 before `send`, or to take a plug on 2.1.1
+> to 2.2.0 (see [2.2.0 layout](#220-layout)).
 
 ---
 
