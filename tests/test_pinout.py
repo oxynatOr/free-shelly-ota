@@ -36,7 +36,7 @@ class PinoutTests(unittest.TestCase):
         for status in pinout.STATUSES:
             with self.subTest(status):
                 path = pinout.BADGE_DIR / pinout.badge_file(status)
-                self.assertEqual(path.read_bytes().decode("utf-8"), pinout.badge_svg(status))
+                self.assertEqual(path.read_bytes().decode("utf-8").replace("\r\n", "\n"), pinout.badge_svg(status))
                 self.assertIn(f"<title>{pinout.BADGES[status][0]}</title>", pinout.badge_svg(status))
 
     def test_a_missing_or_stale_badge_is_reported_and_fixed_by_write(self):

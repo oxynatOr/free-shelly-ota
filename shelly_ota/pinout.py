@@ -157,7 +157,7 @@ def run(write: bool = False) -> list:
     for status in BADGES:
         path = BADGE_DIR / badge_file(status)
         want = badge_svg(status)
-        if path.is_file() and path.read_bytes().decode("utf-8") == want:
+        if path.is_file() and path.read_bytes().decode("utf-8").replace("\r\n", "\n") == want:
             continue
         if write:
             BADGE_DIR.mkdir(exist_ok=True)
