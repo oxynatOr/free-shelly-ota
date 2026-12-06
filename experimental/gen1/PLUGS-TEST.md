@@ -79,7 +79,11 @@ restarts and may be unreachable for a short time. `<pc-ip>` is the address of yo
 
 - **If the plug runs from slot 1** (config byte 3 is `01`): one update is enough.
   `http://<plug-ip>/ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 0, starts, and a WiFi network `plugs-test` appears. Done.
-- **If the plug runs from slot 0** (config byte 3 is `00`): three updates, in this order.
+- **If the plug runs from slot 0** (config byte 3 is `00`) and the image was built from the branch since the `Cache_Read_Enable` wrap
+  (December 2026): one update is enough. `http://<plug-ip>/ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 1, starts from
+  there, and `plugs-test` appears. Afterwards byte 3 of the config is `01`. (Tested on the dev board with the Shelly 1 and the Plug S layout, not on a
+  real plug yet; if it does not start, the plug falls back to the stock firmware and you can use the three updates below.)
+- **If the plug runs from slot 0** and the image is older (built without the wrap): three updates, in this order.
   1. `.../ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 1, does not start, the plug falls back to the stock firmware. Expected.
   2. `.../ota?url=http://<pc-ip>:8000/flip.zip` -> the stock firmware moves to slot 1.
   3. `.../ota?url=http://<pc-ip>:8000/esphome.zip` again -> lands in slot 0, starts, `plugs-test` appears.
@@ -92,7 +96,7 @@ post the serial log (115200 baud).
 - The serial log (remove WiFi names and MAC addresses).
 - Whether `plugs-test` appeared and whether the plug kept running for a few minutes.
 - Whether the relay clicks when you press the button, and whether the button needs another pin.
-- The rBoot config again (`esptool read-flash 0x7000 0x1000 cfg.bin`, first 16 bytes): afterwards byte 3 is `00` (ESPHome in slot 0), byte 6 `01`, bytes 7 and 8 `00`.
+- The rBoot config again (`esptool read-flash 0x7000 0x1000 cfg.bin`, first 16 bytes): afterwards byte 3 is `00` (ESPHome in slot 0, byte 6 `01`) or `01` (ESPHome in slot 1, byte 6 `00`), bytes 7 and 8 `00`.
 
 ## If something goes wrong
 
@@ -124,10 +128,11 @@ Steps:
 2. Way back to the stock firmware: `python tools/gen1_ota.py revert --host 192.168.4.1`. The answer has to be `OK`. The plug restarts as a
    Shelly again, with the settings it had before ESPHome, in your normal WiFi (if it was not set up, in its own network `shellyplug-s-...`).
    Check `http://<plug-ip>/shelly`.
-3. Put ESPHome back (optional): the update URL of "Update through the stock updater" with `esphome.zip`; the stock runs from slot 1 now, so
+3. Put ESPHome back (optional): the update URL of "Update through the stock updater" with `esphome.zip`; the stock runs from the other slot now, so
    one update is enough.
 
-Good to know: `revert` refuses (`ERR stock`) if the other slot holds no valid image, and `ERR state` if the plug does not run from slot 0.
+Good to know: `revert` refuses (`ERR stock`) if the other slot holds no valid image. It works from either slot; `send` answers `ERR state` only when the
+plug runs from slot 1 and the layout has no staging area for it (the Plug S layout has one).
 After a `revert` there is no automatic fallback to ESPHome (the stock treats a set flag as a fresh update and drops it, see the README), so
 if the stock does not come up, the way back is UART and your backup.
 
