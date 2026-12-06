@@ -134,7 +134,7 @@ The keep-awake time is about 88 % of what was asked (300 s gave about 265 s), so
 - The battery life (one week on a LiFePO4 CR123A cell shows 6.5 mV a day on a flat plateau, which does not give a lifetime; the percent mapping of the stock stays at 100 % for that cell).
 - A real power cut in the middle of a flash write of the copy (the tests above stop the copy by software or cut after it).
 - The meaning of status flag `0x02`, and the sign of the temperature field below 0 °C.
-- The way back from Shelly's firmware to ESPHome over the network (the stock updater): written down for the D1 mini, not run on this unit after a fallback. The install from the factory state was done more than once, the first time on 2026-11-20.
+- The way back to Shelly's firmware: the automatic fallback to the stock in the other slot was seen on this unit (a crashing image, a reset in the middle of the copy, 2026-11-20), and the unit was put back to the original dump over UART. A way back over the network (`gen1_ota.py revert`, or the stock updater with Shelly's package) is not logged for this unit.
 - After a UART flash the unit starts only after a button press (the STM has to wake it).
 
 ## Way back
