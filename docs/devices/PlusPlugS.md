@@ -10,21 +10,27 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-The only Gen2 device so far. Classic ESP32 differs from the Gen3/Gen4 models in three ways: the partition table is at the ESP-IDF default `0x8000`, the bootloader sits at `0x1000`, and the ESPHome build needs the 80 MHz flash frequency.
+Classic ESP32 differs from the Gen3/Gen4 models in three ways: the partition table is at the ESP-IDF default `0x8000`, the
+bootloader sits at `0x1000`, and the ESPHome build needs the 80 MHz flash frequency.
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlusPlugS` |
-| Flash | 4 MB |
-| Official package | 1.7.5 |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x190000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
-| ESPHome device page | [Shelly Plus Plug S](https://devices.esphome.io/devices/shelly-plus-plug-s/) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PlusPlugS` |
+| **Package** | 1.7.5 |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x190000` |
+| **Bootloader address** | `0x1000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
+| **ESPHome device page** | [Shelly Plus Plug S](https://devices.esphome.io/devices/shelly-plus-plug-s/) |
 
-> [!NOTE]
-> **Confirmed:** the whole chain ran on a real device, without UART: `restore`, then `send` with `--esphome-factory`; an ESPHome OTA took effect (0.2.0 to 0.2.11).
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `restore`, then `send` with `--esphome-factory`, without UART | ✅ ESPHome booted (project version 0.2.0) |
+| A later ESPHome OTA | ✅ took effect (0.2.0 to 0.2.11, owner report; the boot log of that step was not reviewed here) |
 
 ## Before you start
 
@@ -35,6 +41,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlusPlugS --insecure
+python ota.py build PlusPlugS app.ota.bin --esphome-factory app.factory.bin --esphome-yaml plusplugS.yaml
+python ota.py send PlusPlugS out/PlusPlugS-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -117,6 +133,13 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
+- **The first `send` can land in slot 1.** `send` checks the slot and tells you to run `restore` first. Stuck with ESPHome in
+  `app_1`: [hand-made otadata over UART](../troubleshooting.md#select-slot-1-with-a-hand-made-otadata) (here at `0xd000`).
+- **A bricked unit** was brought back to Shelly OS over UART from the official package.
+
+<details>
+<summary>The route that worked, and the bricked unit</summary>
+
 **The route that worked (no UART)**
 
 1. First `send` of the ESPHome package: the installer wrote to **slot 1** (`Will write to slot 1`), so ESPHome's image sat in
@@ -134,9 +157,16 @@ package ([Recovery over UART](../recovery-uart.md) uses this device as its examp
 byte `0x07` set; the installer logs `FW signatures: want 07 got 00` and failed eFuse writes ("Bits are not empty"). Nothing was
 burned; the meaning of the bits is unknown ([eFuse note](../background.md#efuse)).
 
+</details>
+
 ## Way back
 
-While Shelly firmware runs: `python ota.py restore PlusPlugS`. Otherwise [Recovery over UART](../recovery-uart.md).
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PlusPlugS` sends the official
+> firmware again. Once ESPHome runs, it gets no answer.
+> It did work in the case under [Notes](#notes-for-this-device), where ESPHome's bootloader still started the old Shelly app.
 
 ---
 

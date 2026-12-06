@@ -9,16 +9,24 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-A classic ESP32 like the [Plus Plug S](PlusPlugS.md): partition table at the ESP-IDF default `0x8000`, bootloader at `0x1000`, 80 MHz flash frequency. Unlike the other profiles it has **16 MB** flash and a large `emdata` partition.
+80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md). Unlike the other profiles it has **16 MB** flash and a large
+`emdata` partition.
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `Pro3EM` |
-| Flash | 16 MB (bootloader header and partition table) |
-| Official package | 2.1.0 (stable channel since 2026-10-14; Bootloader, partition table and filesystem are the same as in 2.0.1) |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x200000` |
+| **State** | ⚪ never flashed |
+| **Profile** | `Pro3EM` |
+| **Package** | 2.1.0 (stable) |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x200000` |
+| **Bootloader address** | `0x1000` |
+
+> [!NOTE]
+> **Package 2.1.0**
+>
+> - **Stable since 2026-10-14.**
+> - **Same as 2.0.1** in bootloader, partition table and filesystem.
 
 ## Before you start
 
@@ -33,6 +41,16 @@ Check first:
 Also:
 
 - [ ] You have a **full flash backup** (the Pro 3EM may keep meter calibration data in flash, see Notes).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch Pro3EM --insecure
+python ota.py build Pro3EM app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send Pro3EM out/Pro3EM-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -128,7 +146,11 @@ Please report the file written by `--log-file`, especially the lines `Update tar
 
 ## Way back
 
-`python ota.py restore Pro3EM` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore Pro3EM` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
