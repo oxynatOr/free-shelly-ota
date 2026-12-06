@@ -177,5 +177,19 @@ class CommandLineTests(unittest.TestCase):
         self.assertIn("PlugMG3", done.stdout)
 
 
+class VersionKeyTests(unittest.TestCase):
+    def test_trailing_zero_components_are_the_same_release(self):
+        key = firmware._version_key
+        self.assertEqual(key("1.7"), key("1.7.0"))
+        self.assertEqual(key("2.2"), key("2.2.0"))
+        self.assertLess(key("1.7"), key("1.7.1"))
+        self.assertLess(key("1.7.9"), key("1.7.10"))
+
+    def test_a_pre_release_still_comes_before_its_release(self):
+        key = firmware._version_key
+        self.assertLess(key("2.2.0-beta2"), key("2.2"))
+        self.assertLess(key("2.2.0-beta2"), key("2.2.0"))
+
+
 if __name__ == "__main__":
     unittest.main()
