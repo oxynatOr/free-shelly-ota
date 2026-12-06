@@ -51,7 +51,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [H&T Gen3](HTG3.md) | `HTG3` | **`0xf000`** | `0x280000` | ✅ |  |
 | [PM Mini Gen3 (no relay)](MiniPMG3.md) | `MiniPMG3` | **`0xf000`** | `0x280000` | ✅ | Measures only, no relay; 2.2.0 layout (`0x300000`): DevKit-tested |
 | [Multicolor Bulb E27 Gen3](RGBCCTBulbG3.md) | `RGBCCTBulbG3` | `0x10000` | `0x280000` | ✅ | 2.2.1 layout (`0x300000`): partly checked |
-| [Mini 1 Gen3](Mini1G3.md) | `Mini1G3` | **`0xf000`** | `0x2a0000` | ✅ | 2.2.0 layout (`0x300000`): DevKit-tested |
+| [Mini 1 Gen3](Mini1G3.md) | `Mini1G3` | **`0xf000`** | `0x2a0000` | ✅ | 2.2.0 layout (`0x300000`): partly checked |
 | [1 Gen3](S1G3.md) | `S1G3` | **`0xf000`** | `0x2b0000` | ✅ | 2.2.0 layout (`0x300000`): DevKit-tested |
 | [2PM Gen3](S2PMG3.md) | `S2PMG3` | `0x10000` | `0x2c0000` | ✅ | Relays and meter not reported; 2.2.0 layout (`0x300000`): partly checked |
 | [Plug M Gen3, beta layout](PlugMG3.md#beta-layout) | `PlugMG3-beta` | `0x10000` | `0x300000` | ✅ | Shelly 2.2.0-beta2 only |
@@ -74,7 +74,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 ### Gen4 (ESP32-C6)
 
-17 profiles: ✅ 2 · 🟡 1 · 🔬 13 · 🧪 1
+18 profiles: ✅ 2 · 🟡 1 · 🔬 14 · 🧪 1
 
 | Device | Profile | Partition table | App slot size | State | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -83,6 +83,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [Mini 1PM Gen4 (Zigbee)](Mini1PMG4.md#zigbee-variant) | `Mini1PMG4ZB` | `0x10000` | `0x300000` | 🔬 |  |
 | [i4 Gen4](I4G4.md) | `I4G4` | `0x10000` | `0x300000` | 🔬 | Only the beta 2.2.0-beta1 is in the update API |
 | [Dimmer Gen4](DimmerG4.md) | `DimmerG4` | `0x10000` | `0x300000` | 🔬 |  |
+| [Dimmer Gen4 US](DimmerG4US.md) | `DimmerG4US` | `0x10000` | `0x300000` | 🔬 | Dimming runs on an STM32 behind a UART; pins and protocol measured on one unit, ESPHome over UART works; `send` not run on a real unit |
 | [Dimmer 0/1-10V PM Gen4](Dimmer0110VPMG4.md) | `Dimmer0110VPMG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [1 Mini Gen4](Mini1G4.md) | `Mini1G4` | `0x10000` | `0x300000` | 🔬 |  |
 | [EM Mini Gen4](MiniEMG4.md) | `MiniEMG4` | `0x10000` | `0x2f0000` | 🔬 |  |

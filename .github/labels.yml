@@ -1,6 +1,6 @@
 # The issue labels of this repository. Apply them to GitHub with `python .github/sync_labels.py` (dry run) and `--apply`.
 #
-# One issue gets: exactly one `type:`; a `status:` while it is open; optionally `device:`, `area:` and `risk:`;
+# One issue gets: exactly one `type:`; a `status:` while it is open; optionally `gen:`, `area:` and `risk:`;
 # every `type: device-request` also gets one `tester:` (the answer to "Can you test it?" in the form).
 # The issue forms set the `type:` label; everything else is set while reading the issue.
 #
@@ -11,8 +11,7 @@
 # delete       labels GitHub creates by default and this project does not use; the script prints the
 #              command but never deletes
 #
-# `device:` labels are created when a device gets its first issue, not for every profile. The name is the
-# profile name from `python ota.py list`.
+# There are no per-device labels: the profiles are too many. The `gen:` label and the device name in the title tell them apart.
 
 labels:
   # What kind of issue it is. The forms set one of the first three.
@@ -84,34 +83,34 @@ labels:
   - name: "area: profiles"
     color: "5319e7"
     description: "Profiles and add-device: partitions, boot_min_version, profile data"
+  - name: "area: tasmota"
+    color: "5319e7"
+    description: "The Tasmota route: its package, profiles and the tester call"
+  - name: "area: devkit"
+    color: "5319e7"
+    description: "devkit: the flash image for a dev board and the runs on it"
 
-  # Which device. Created on demand.
-  - name: "device: PlugMG3"
-    color: "006b75"
-    description: "Plug M Gen3 (ESP32-C3)"
-  - name: "device: PlugMG3-beta"
-    color: "006b75"
-    description: "Plug M Gen3, beta layout (ESP32-C3)"
-  - name: "device: PlusUni"
-    color: "006b75"
-    description: "Plus Uni, Gen2 (ESP32)"
-  - name: "device: Pro3EM"
-    color: "006b75"
-    description: "Pro 3EM, Gen2 (ESP32)"
-  - name: "device: MiniPMG3"
-    color: "006b75"
-    description: "PM Mini Gen3 (ESP32-C3)"
-  - name: "device: HTG3"
-    color: "006b75"
-    description: "H&T Gen3 (ESP32-C3)"
-  - name: "device: other"
-    color: "006b75"
-    description: "A device without a profile, or none of the listed ones"
+  # Which Shelly generation. There is no label per device.
+  - name: "gen: 1"
+    color: "c2e0c6"
+    description: "Gen1 (ESP8266), see the Gen1 notes in the roadmap"
+  - name: "gen: 2"
+    color: "c2e0c6"
+    description: "Gen2 / Plus / Pro (ESP32)"
+  - name: "gen: 3"
+    color: "c2e0c6"
+    description: "Gen3 (ESP32-C3 / ESP32-S3)"
+  - name: "gen: 4"
+    color: "c2e0c6"
+    description: "Gen4 (ESP32-C6)"
 
   # Handled first.
   - name: "risk: needs UART"
     color: "b60205"
     description: "The device does not start or can only be brought back over UART"
+  - name: "risk: experimental"
+    color: "e99695"
+    description: "An opt-in feature that is not proven on a real device yet, such as --slot-swap"
 
   # Names GitHub knows: they feed the repository's Contribute page, so they keep their names.
   - name: "help wanted"

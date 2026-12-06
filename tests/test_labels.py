@@ -18,7 +18,7 @@ from shelly_ota import profile  # noqa: E402
 ROOT = profile.MODULE_DIR
 GITHUB = ROOT / ".github"
 FORMS = sorted((GITHUB / "ISSUE_TEMPLATE").glob("*.yml"))
-GROUPS = ("type", "tester", "status", "area", "device", "risk")
+GROUPS = ("type", "tester", "status", "area", "gen", "risk")
 UNGROUPED = {"help wanted", "good first issue", "duplicate", "wontfix", "out of scope"}
 
 _spec = importlib.util.spec_from_file_location("sync_labels", GITHUB / "sync_labels.py")
@@ -63,11 +63,6 @@ class LabelFileTests(unittest.TestCase):
         self.assertEqual(len(aliases), len(set(aliases)))
         self.assertFalse(folded & set(aliases))
         self.assertFalse(folded & {d.casefold() for d in self.delete})
-
-    def test_device_labels_are_profiles_or_other(self):
-        for name in self.names:
-            if name.startswith("device: "):
-                self.assertTrue(name[len("device: "):] in profile.list_devices() or name == "device: other", name)
 
     def test_the_device_report_form_lists_every_profile(self):
         import yaml

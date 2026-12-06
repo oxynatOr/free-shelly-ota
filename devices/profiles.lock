@@ -15,6 +15,10 @@
     "revision": 2,
     "hash": "db878ba2737a"
   },
+  "DimmerG4US": {
+    "revision": 1,
+    "hash": "67fc826559d4"
+  },
   "DuoBulbG3": {
     "revision": 5,
     "hash": "3067923fb7af"
