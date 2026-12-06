@@ -11,18 +11,24 @@
 
 A battery device. The partition table is at `0xf000`, so a default ESPHome build does not match and `build` refuses it.
 
+## At a glance
+
 | Fact | Value |
 | --- | --- |
-| Profile | `HTG3` |
-| Flash | 8 MB |
-| Official package | 2.0.1 (the hardware runs); Shelly lists only the beta 2.2.0-beta1 now, see the notes |
-| Partition table | **`0xf000`** (not `0x10000`) |
-| App slot size | `0x280000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
-| ESPHome device page | [Shelly H&T Gen3](https://devices.esphome.io/devices/shelly-ht-gen3/) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `HTG3` |
+| **Package** | 2.0.1, what the hardware ran ([how to fetch it](#notes-for-this-device)) |
+| **Partition table** | **`0xf000`** (not `0x10000`), app slot `0x280000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
+| **ESPHome device page** | [Shelly H&T Gen3](https://devices.esphome.io/devices/shelly-ht-gen3/) |
 
-> [!NOTE]
-> **Confirmed:** the whole chain ran on a real device: `send` from stock 2.0.1 (slot 0) with `--esphome-factory`; ESPHome boots and ESPHome OTAs take effect.
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `send` from stock 2.0.1 (slot 0) with `--esphome-factory` | ✅ ESPHome boots |
+| Later ESPHome OTAs | ✅ take effect |
+| H&T Gen3 with display | ✅ runs ESPHome (reported, no details) |
 
 ## Before you start
 
@@ -37,6 +43,16 @@ Check first:
 Also:
 
 - [ ] The batteries are charged (the stock updater refuses below 30 %) and the device is awake ([Troubleshooting](../troubleshooting.md#battery-devices-ht-gen3)).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch HTG3 --insecure --channel beta
+python ota.py build HTG3 app.ota.bin --version 2.2.0-beta1 --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send HTG3 out/HTG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -134,7 +150,11 @@ In the `--watch` log look for these lines, in this order:
 
 ## Way back
 
-`python ota.py restore HTG3` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore HTG3` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

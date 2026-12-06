@@ -7,29 +7,30 @@
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
-> **Shelly's stable 2.2.0 has another layout** (app slots of `0x300000` instead of `0x280000`). The `PlugAZ` profile knows both layouts; see [2.2.0 layout](#220-layout). `build` picks the layout that matches your partition table.
+[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlugAZ` (both flash layouts, see [2.2.0 layout](#220-layout)) |
-| Model | `S3PL-10112EU` |
-| Flash | 8 MB |
-| Official package | 2.0.3, build `20261026-122214/2.0.3-g4601943`; for the [second layout](#220-layout): 2.2.0 |
-| Partition table | `0xf000` |
-| App slot size | `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 |
-| ESPHome device page | [Plug S Gen3 reference, not AZ confirmation](https://devices.esphome.io/devices/shelly-plug-s-gen3/) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PlugAZ` (both flash layouts, see [2.2.0 layout](#220-layout)) |
+| **Model** | `S3PL-10112EU` |
+| **Package** | 2.0.3, build `20261026-122214/2.0.3-g4601943`; for the [second layout](#220-layout): 2.2.0 |
+| **Partition table** | `0xf000`, app slot `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 |
+| **ESPHome device page** | [Plug S Gen3 reference, not AZ confirmation](https://devices.esphome.io/devices/shelly-plug-s-gen3/) |
 
-**Confirmed:** [Tilen (tilenkranjc)](https://github.com/tilenkranjc) reported a successful OTA conversion on one AZ Plug
-on 2026-11-08, from stock 2.0.3 to minimal ESPHome 2026.6.5 (Wi-Fi, encrypted
-API, OTA, captive portal). Later ESPHome OTA updates were confirmed through
-the native API: the same unit subsequently ran ESPHome 2026.10.2 with the
-full GPIO config and then its Bluetooth-proxy revision. Tilen confirmed
-on 2026-11-09 that the relay works after a complete power cycle. GPIO4 is
-active high. Voltage, frequency and internal temperature readings were
-received, and a toaster load worked after adjusting the ESPHome power
-limit. Metering accuracy against a reference and NTC calibration are not
-checked. The button and LED behavior are not individually confirmed.
-No UART was used for this installation. See [device report #141](https://github.com/oxynatOr/free-shelly-ota/issues/141).
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| OTA from stock 2.0.3 to a minimal ESPHome 2026.6.5, no UART, 2026-11-08 | ✅ converted ([Tilen (tilenkranjc)](https://github.com/tilenkranjc), [#141](https://github.com/oxynatOr/free-shelly-ota/issues/141)) |
+| Later ESPHome OTAs over the native API, up to ESPHome 2026.10.2 with the full GPIO config and a Bluetooth proxy | ✅ took effect |
+| Relay (GPIO4, active high), 2026-11-09 | ✅ works after a complete power cycle |
+| Voltage, frequency and internal temperature; a toaster as load after adjusting the ESPHome power limit | ✅ readings received, the load worked |
+| The 2.2.0 layout | 🔬 dev board only ([2.2.0 layout](#220-layout)) |
+
+Not checked yet: metering accuracy against a reference, NTC calibration, button and LED.
 
 ## Before you start
 
@@ -40,6 +41,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is available for recovery ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlugAZ --cafile /path/to/shelly-ca.pem
+python ota.py build PlugAZ firmware.ota.bin --esphome-factory firmware.factory.bin --esphome-yaml plugaz.yaml
+python ota.py send PlugAZ out/<package>.zip --ip <device-IP>
+```
 
 ## ESPHome config
 
@@ -129,8 +140,7 @@ unknown, stop and diagnose it rather than using `--ignore-slot`.
 The stock restoration log reported installed loader 1.0.2; its normal
 `min_version: 1.0.2` did not replace it (`update? 0`). The ESPHome package
 requested 1.0.9. A final loader-write log is not available, but subsequent
-ESPHome OTA updates and the resulting versions were confirmed. The state
-stays 🟡 because calibration and individual button/LED checks are outstanding.
+ESPHome OTA updates and the resulting versions were confirmed.
 
 **Relay does not click although the switch stays ON:** after the initial
 conversion Tilen saw exactly this behavior. Temperature was around
@@ -153,6 +163,11 @@ accuracy or protection calibration.
 
 ## Notes for this device
 
+- **Its own device.** It identifies as `PlugAZ`, not `AZPlug` or `PlugSG3`: do not use the Plug S Gen3 profile or firmware.
+
+<details>
+<summary>Identity, partition sizes and where the evidence comes from</summary>
+
 - AZ identifies as **`PlugAZ`**, not `AZPlug` or `PlugSG3`. The official AZ
   package matches the device identity; renaming another model's manifest
   does not establish compatibility.
@@ -167,33 +182,49 @@ accuracy or protection calibration.
   verification disabled because the local CA chain failed; its internal
   hashes were checked. Those checks establish consistency, not authenticity.
 
+</details>
+
 ## 2.2.0 layout
 
-Shelly's stable `2.2.0` for this device has a **different flash layout**. The `PlugAZ` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| before 2.2.0 | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
-| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+> [!CAUTION]
+> **Match the package to the firmware.** `send` refuses a package of this layout on firmware before 2.2.0 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
+> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
 > **DevKit-tested (2026-11-27), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout ran on an
 > ESP32-C3 dev board ([dev board runs](../devkit-runs.md)). No inputs, relays or meters were checked.
 
-> [!CAUTION]
-> `send` refuses a package of this layout on firmware before 2.2.0 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
-> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
+Shelly's stable `2.2.0` for this device has a **different flash layout**. The `PlugAZ` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
-- Fetch the package: `python ota.py fetch PlugAZ --insecure`. A device on older firmware: `python ota.py restore PlugAZ` first, then `send PlugAZ`.
-- Build against its table: copy `partitions/PlugAZ-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
-- Then `python ota.py build PlugAZ app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugAZ`.
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| before 2.2.0 | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
+| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x280000` to `0x300000`, the file systems shrink from `0x100000` to `0xe0000`
+  - slot 1 and the file systems move with them
+- **Stays:**
+  - the partition table at `0xf000`
+  - `otadata` and `nvs`
+  - `scratch` (`0x7e0000`)
+  - `shelly` (`0x7f0000`)
+
+To use the 2.2.0 layout:
+
+1. **Fetch** the package: `python ota.py fetch PlugAZ --insecure`
+   - a device on older firmware: `python ota.py restore PlugAZ` first, then `send PlugAZ`
+2. **Build against its table:** copy `partitions/PlugAZ-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
+3. **Then** `python ota.py build PlugAZ app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugAZ`.
 
 ## Way back
 
-`python ota.py restore PlugAZ` reinstalls the official package **while stock
-firmware still runs**. Once ESPHome is installed, use normal ESPHome OTA
-for future app updates, retaining the AZ partition CSV and table offset.
-Restoring Shelly afterwards requires UART recovery.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back. For app updates use normal ESPHome OTA and keep
+the AZ partition CSV and table offset.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PlugAZ` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

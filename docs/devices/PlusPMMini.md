@@ -8,16 +8,17 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen3 / ESP32-C3 hardware under the name *Plus ... Mini*: the small metering module: it measures, it has no relay. Like the other C3 devices its bootloader is at `0x0`; the partition table is at the ESP-IDF default `0x8000`, not at `0xf000` or `0x10000` as on the Gen3 devices.
+The small metering module (it measures, it has no relay), sold under the name *Plus ... Mini*. Like the other C3 devices its bootloader is at `0x0`; the partition table is at the ESP-IDF default `0x8000`, not at `0xf000` or `0x10000` as on the Gen3 devices.
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlusPMMini` |
-| Flash | 4 MB (bootloader header and partition table) |
-| Official package | 1.7.6 |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x0` |
-| App slot size | `0x190000` |
+| **State** | ⚪ never flashed |
+| **Profile** | `PlusPMMini` |
+| **Package** | 1.7.6 |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x190000` |
+| **Bootloader address** | `0x0` |
 
 ## Before you start
 
@@ -28,6 +29,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlusPMMini --insecure
+python ota.py build PlusPMMini app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send PlusPMMini out/PlusPMMini-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -116,7 +127,11 @@ Please report the file written by `--log-file`, especially the lines `Update tar
 
 ## Way back
 
-`python ota.py restore PlusPMMini` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PlusPMMini` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

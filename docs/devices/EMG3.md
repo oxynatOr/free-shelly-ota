@@ -8,16 +8,15 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen3 / ESP32-C3.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `EMG3` |
-| Flash | 8 MB |
-| Official package | 2.1.0 |
-| Partition table | `0x10000` |
-| App slot size | `0x280000` |
-| ESPHome device page | [Shelly EM Gen3](https://devices.esphome.io/devices/shelly-em-gen3/) |
+| **State** | ⚪ never flashed |
+| **Profile** | `EMG3` |
+| **Package** | 2.1.0 |
+| **Partition table** | `0x10000`, app slot `0x280000` |
+| **ESPHome device page** | [Shelly EM Gen3](https://devices.esphome.io/devices/shelly-em-gen3/) |
 
 ## Before you start
 
@@ -28,6 +27,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch EMG3 --insecure
+python ota.py build EMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send EMG3 out/EMG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -109,7 +118,11 @@ The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly'
 
 ## Way back
 
-`python ota.py restore EMG3` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore EMG3` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

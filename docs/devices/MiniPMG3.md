@@ -12,21 +12,26 @@
 
 The first device that was flashed and reported by someone else: thanks to [imsandli](https://github.com/imsandli) for the device report (October 2026) and the notes on this page. This device **only measures**: there is no relay in it. Do not confuse it with the [Mini 1PM Gen3](Mini1PMG3.md), which has one and is a different application in Shelly's update API (`Mini1PMG3`).
 
-> **Shelly's stable 2.2.0 has another layout** (app slots of `0x300000` instead of `0x280000`). The `MiniPMG3` profile knows both layouts; see [2.2.0 layout](#220-layout). `build` picks the layout that matches your partition table.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `MiniPMG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
-| Model | S3PM-001PCEU16 (device id `shellypmminig3-...`) |
-| Flash | 8 MB |
-| Official package | 2.1.0 (the reported flash started from stock 2.0.1, see the notes); for the [second layout](#220-layout): 2.2.0 |
-| Partition table | **`0xf000`** (not `0x10000`) |
-| App slot size | `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
-| ESPHome device page | [Shelly PM Mini Gen3](https://devices.esphome.io/devices/shelly-pm-mini-gen3/) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `MiniPMG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
+| **Model** | S3PM-001PCEU16 (device id `shellypmminig3-...`) |
+| **Package** | 2.1.0; for the [second layout](#220-layout): 2.2.0 |
+| **Partition table** | **`0xf000`** (not `0x10000`), app slot `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
+| **ESPHome device page** | [Shelly PM Mini Gen3](https://devices.esphome.io/devices/shelly-pm-mini-gen3/) |
 
-> [!NOTE]
-> **Confirmed:** the whole chain ran on a real device: `send` from stock 2.0.1 with `--esphome-factory`; ESPHome boots, six and more ESPHome OTAs took effect, BLE, Wi-Fi and the power meter work.
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `send` from stock 2.0.1 with `--esphome-factory` | ✅ ESPHome boots ([imsandli](https://github.com/imsandli)) |
+| Six and more ESPHome OTAs | ✅ took effect |
+| BLE, Wi-Fi and the power meter | ✅ work |
+| The 2.2.0 layout | 🔬 dev board only ([2.2.0 layout](#220-layout)) |
 
 ## Before you start
 
@@ -41,6 +46,16 @@ Check first:
 Also:
 
 - [ ] The device is a PM Mini Gen3 (`MiniPMG3`, S3PM-001PCEU16), not the Mini 1PM Gen3 (that one has a relay).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch MiniPMG3 --insecure
+python ota.py build MiniPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send MiniPMG3 out/MiniPMG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -165,6 +180,14 @@ The `EFUSE write error` line also appeared on the [H&T Gen3](HTG3.md); the updat
 
 ## Notes for this device
 
+- **Stock 1.1.x to 1.3.2:** `send` refuses; update with Shelly's own update first. One unit on 1.1.99 stayed silent until it was
+  flashed over UART.
+- **Slot 1?** Run `python ota.py restore MiniPMG3` first.
+- **Separate network (IoT VLAN)?** The Shelly must be able to reach this PC, not only the other way round.
+
+<details>
+<summary>Old firmware, slot, network and package versions in detail</summary>
+
 - **Old stock firmware (1.1.x to 1.3.2):** `send` refuses the package. One unit on stock **1.1.99** (loader `00040405`) accepted the ESPHome package without an error and then stayed silent, also after a power cycle, until it was flashed over UART/USB ([#113](https://github.com/oxynatOr/free-shelly-ota/issues/113), thanks to [aanban](https://github.com/aanban)). Its log lacks the lines `BS is being moved`, `PT is being moved` and `Installing BL`, which the updater of 1.3.3 prints on a dev board; so the old updater most likely changes neither the layout nor the bootloader. This is inferred from the log: the 1.1.99 package is not available (Shelly's update API names 1.3.3 as the next step for it). Update such a device with Shelly's own update first (the web interface or app), then send.
 - **Stock 1.3.3 on a dev board:** the updater moves the partition table (`0x8000` to `0xf000`) and boot state (`0x10000` to `0x11000`) and replaces the bootloader, but it does not name its update target slot beforehand, so `send` cannot check it. In the test it wrote to slot 1 and the old firmware came back; `restore` first (see the Slot note below) is the way: on a dev board, `restore` put 2.1.1 in slot 1 and replaced the bootloader (`010000ff` to `010003ff`), the next `send --dry-run` named slot 0, and `send` then worked (ESPHome's access point appeared).
 - The installed loader was 1.0.2, which is why the profile sets `boot_min_version: 1.0.9`: a lower value would have been skipped by the installer.
@@ -175,30 +198,48 @@ The `EFUSE write error` line also appeared on the [H&T Gen3](HTG3.md); the updat
 - **Package versions:** the profile and `MiniPMG3-stock.csv` were made from the 2.1.0 package; the flash on the tester's unit was done with the 2.0.1 table. The two tables were not compared.
 - Check the app name (`MiniPMG3`) and the model (S3PM-001PCEU16) before you use this page. The Mini 1PM Gen3 (`Mini1PMG3`) has a relay, another partition layout (app slot `0x2a0000`) and was not tested.
 
+</details>
+
 ## 2.2.0 layout
 
-Shelly's stable `2.2.0` for this device has a **different flash layout**. The `MiniPMG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| before 2.2.0 | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
-| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+> [!CAUTION]
+> **Match the package to the firmware.** `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
+> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
 > **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
 > ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
 
-> [!CAUTION]
-> `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
-> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
+Shelly's stable `2.2.0` for this device has a **different flash layout**. The `MiniPMG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
-- Fetch the package: `python ota.py fetch MiniPMG3 --insecure`. A device on older firmware: `python ota.py restore MiniPMG3` first, then `send MiniPMG3`.
-- Build against its table: copy `partitions/MiniPMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
-- Then `python ota.py build MiniPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send MiniPMG3`.
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| before 2.2.0 | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
+| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x280000` to `0x300000`, the file systems shrink from `0x100000` to `0xe0000`
+  - slot 1 and the file systems move with them
+- **Stays:**
+  - the partition table at `0xf000`
+  - `otadata` and `nvs`
+  - `scratch` (`0x7e0000`)
+  - `shelly` (`0x7f0000`)
+
+To use the 2.2.0 layout:
+
+1. **Fetch** the package: `python ota.py fetch MiniPMG3 --insecure`
+   - a device on older firmware: `python ota.py restore MiniPMG3` first, then `send MiniPMG3`
+2. **Build against its table:** copy `partitions/MiniPMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
+3. **Then** `python ota.py build MiniPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send MiniPMG3`.
 
 ## Way back
 
-`python ota.py restore MiniPMG3` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore MiniPMG3` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
