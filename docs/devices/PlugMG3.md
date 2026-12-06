@@ -314,18 +314,17 @@ From ESPHome back to Shelly's firmware, two routes:
 | Route | You need | Seen on |
 | --- | --- | --- |
 | **Over the network** | Shelly's app image, the normal ESPHome OTA, 90 seconds of patience | did not work on a real Plug M Gen3 (pushing the official app image through ESPHome OTA) |
-| **[UART](../recovery-uart.md)** | a UART adapter and a flash backup | ⚪ not on record |
+| **[UART](../recovery-uart.md)** | a UART adapter and a flash backup | ✅ a real Plug M Gen3 came back from ESPHome (boot log reviewed) |
 
 Steps of the network route, which worked on dev boards: [the way back over the network](../slot-swap.md#the-way-back-over-the-network-seen-on-two-boards).
 
 > [!NOTE]
 > `restore` alone is not a way back from ESPHome: once ESPHome's bootloader runs, it gets no answer. While Shelly's firmware still runs it
-> is only a reset: `python ota.py restore PlugMG3` sends the official firmware again. Done once on a real plug: Shelly OS 2.0.1 with
-> loader 1.0.3 came back.
->
-> A Plug M restored this way has loader 1.0.3, which is why the profile sets `boot_min_version: 1.0.9`: a later `send` with
-> `--esphome-factory` still replaces the bootloader. Because Shelly then runs from slot 0, run `python ota.py restore PlugMG3` first,
-> otherwise `send` refuses (the installer would write to slot 1).
+> is only a reset: `python ota.py restore PlugMG3` sends the official firmware again.
+
+**After a UART restore** the plug had Shelly OS 2.0.1 with loader 1.0.3. That is why the profile sets `boot_min_version: 1.0.9`: a later
+`send` with `--esphome-factory` still replaces the bootloader. Because Shelly then runs from slot 0, run `python ota.py restore PlugMG3`
+first, otherwise `send` refuses (the installer would write to slot 1).
 
 ---
 
