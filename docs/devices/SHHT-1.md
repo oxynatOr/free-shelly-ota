@@ -14,7 +14,7 @@ button, wakes the ESP, and cuts its power again when the ESP says it is done. ES
 STM's protocol, and the unit is only reachable while it is awake.
 
 > [!NOTE]
-> **🟡 Run on one real unit:** flashed over UART first, later installed once over the network from the factory dump, updated over WiFi from the ESPHome Builder, and one week on a battery cell without a missing report. One unit only; a whole battery life is not measured.
+> **🟡 Run on one real unit:** flashed over UART first, later installed over the network from the factory state (more than once), updated over WiFi from the ESPHome Builder, and one week on a battery cell without a missing report. One unit only; a whole battery life is not measured.
 
 > [!IMPORTANT]
 > **`ota.py` does not handle this device.** There is no profile: Gen1 has no ESP-IDF partition table and no RPC update, see
@@ -134,7 +134,7 @@ The keep-awake time is about 88 % of what was asked (300 s gave about 265 s), so
 - The battery life (one week on a LiFePO4 CR123A cell shows 6.5 mV a day on a flat plateau, which does not give a lifetime; the percent mapping of the stock stays at 100 % for that cell).
 - A real power cut in the middle of a flash write of the copy (the tests above stop the copy by software or cut after it).
 - The meaning of status flag `0x02`, and the sign of the temperature field below 0 °C.
-- The way back from Shelly's firmware to ESPHome over the network (the stock updater): written down for the D1 mini, not run on this unit after a fallback. The first install from the factory state was done once (2026-11-20).
+- The way back from Shelly's firmware to ESPHome over the network (the stock updater): written down for the D1 mini, not run on this unit after a fallback. The install from the factory state was done more than once, the first time on 2026-11-20.
 - After a UART flash the unit starts only after a button press (the STM has to wake it).
 
 ## Way back
