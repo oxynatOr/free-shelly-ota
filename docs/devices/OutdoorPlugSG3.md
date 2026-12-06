@@ -9,17 +9,14 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen3 / ESP32-C3.
-
-> **Shelly's stable 2.2.0 has another layout** (app slots of `0x300000` instead of `0x2a0000`). The `OutdoorPlugSG3` profile knows both layouts; see [2.2.0 layout](#220-layout). `build` picks the layout that matches your partition table.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `OutdoorPlugSG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
-| Flash | 8 MB |
-| Official package | 2.0.1; for the [second layout](#220-layout): 2.2.0 |
-| Partition table | `0x10000` |
-| App slot size | `0x2a0000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
+| **State** | 🔬 DevKit-tested |
+| **Profile** | `OutdoorPlugSG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
+| **Package** | 2.0.1; for the [second layout](#220-layout): 2.2.0 |
+| **Partition table** | `0x10000`, app slot `0x2a0000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
 
 ## Before you start
 
@@ -30,6 +27,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch OutdoorPlugSG3 --insecure
+python ota.py build OutdoorPlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send OutdoorPlugSG3 out/OutdoorPlugSG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -110,28 +117,44 @@ The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly'
 
 ## 2.2.0 layout
 
-Shelly's stable `2.2.0` for this device has a **different flash layout**. The `OutdoorPlugSG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| before 2.2.0 | `0x20000` / `0x2a0000` | `0x3a0000` / `0x2a0000` | `0x2c0000` / `0x640000`, `0xe0000` each |
-| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+> [!CAUTION]
+> **Match the package to the firmware.** `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
+> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
 > **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
 > ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
 
-> [!CAUTION]
-> `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
-> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
+Shelly's stable `2.2.0` for this device has a **different flash layout**. The `OutdoorPlugSG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
-- Fetch the package: `python ota.py fetch OutdoorPlugSG3 --insecure`. A device on older firmware: `python ota.py restore OutdoorPlugSG3` first, then `send OutdoorPlugSG3`.
-- Build against its table: copy `partitions/OutdoorPlugSG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
-- Then `python ota.py build OutdoorPlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send OutdoorPlugSG3`.
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| before 2.2.0 | `0x20000` / `0x2a0000` | `0x3a0000` / `0x2a0000` | `0x2c0000` / `0x640000`, `0xe0000` each |
+| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x2a0000` to `0x300000`
+  - slot 1 and the file systems move with them
+- **Stays:**
+  - the partition table at `0x10000`
+  - `otadata` and `nvs`
+  - `scratch` (`0x7e0000`)
+  - `shelly` (`0x7f0000`)
+
+To use the 2.2.0 layout:
+
+1. **Fetch** the package: `python ota.py fetch OutdoorPlugSG3 --insecure`
+   - a device on older firmware: `python ota.py restore OutdoorPlugSG3` first, then `send OutdoorPlugSG3`
+2. **Build against its table:** copy `partitions/OutdoorPlugSG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
+3. **Then** `python ota.py build OutdoorPlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send OutdoorPlugSG3`.
 
 ## Way back
 
-`python ota.py restore OutdoorPlugSG3` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore OutdoorPlugSG3` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 

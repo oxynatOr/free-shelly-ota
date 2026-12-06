@@ -11,18 +11,31 @@
 
 The LEDs sit behind a **KP18068** 5-channel driver on SDA GPIO4 / SCL GPIO5. ESPHome has no official driver for it, so the example config uses the external component [oxynatOr/esphome-kp18058](https://github.com/oxynatOr/esphome-kp18058).
 
-> **Shelly's stable 2.2.1 has another layout** (app slots of `0x300000` instead of `0x280000`). The `RGBCCTBulbG3` profile knows both layouts; see [2.2.1 layout](#221-layout). `build` picks the layout that matches your partition table.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `RGBCCTBulbG3` (both flash layouts, see [2.2.1 layout](#221-layout)) |
-| Flash | 8 MB |
-| Official package | 2.2.1 (stable, seen 2026-11-23), with the 2.2.1 layout. The first layout needs a package before 2.2.1; the hardware runs were made with 2.0.1 |
-| Partition table | `0x10000` |
-| App slot size | `0x280000` before Shelly 2.2.0-beta2, `0x300000` in 2.2.0-beta2 and from 2.2.1 (the 2.2.0 package was not read) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `RGBCCTBulbG3` (both flash layouts, see [2.2.1 layout](#221-layout)) |
+| **Package** | 2.2.1 (stable); the [first layout](#221-layout) needs a package before 2.2.1 |
+| **Partition table** | `0x10000`, app slot `0x280000` before Shelly 2.2.0-beta2, `0x300000` in 2.2.0-beta2 and from 2.2.1 (the 2.2.0 package was not read) |
+
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `send` with `--esphome-factory`, light tested on the bulb, 2026-10-11 | ✅ ESPHome runs; channel order and the single warm white LED confirmed (owner) |
+| The colour temperature light of the example config (`rgbw_ct_table`, stock table), 2026-10-16 | ✅ flashed afterwards and runs (owner) |
+| The 2.2.1 layout, one bulb | 🟡 partly checked, not with ESPHome ([andrewagner86](https://github.com/andrewagner86), [2.2.1 layout](#221-layout)) |
+
+Not measured: colour accuracy, the lowest dimming steps and the driver currents. The colours of the colour temperature light were not
+compared with the stock firmware.
 
 > [!NOTE]
-> **Confirmed:** the whole chain ran on a real device: `send` with `--esphome-factory` ran through, ESPHome runs and the light was tested on the bulb (owner, 2026-10-11): channel order and the single warm white LED confirmed. Colour accuracy, the lowest dimming steps and the driver currents are not measured. The colour temperature light of the example config (`rgbw_ct_table`, stock table) was flashed afterwards and runs (owner, 2026-10-16); its colours were not compared with the stock firmware.
+> **Packages**
+>
+> - **2.2.1** seen stable on 2026-11-23, with the 2.2.1 layout.
+> - **The hardware runs** of the first layout were made with 2.0.1.
 
 ## Before you start
 
@@ -33,6 +46,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch RGBCCTBulbG3 --insecure
+python ota.py build RGBCCTBulbG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml shelly-rgbcct-bulb-g3.yaml
+python ota.py send RGBCCTBulbG3 out/RGBCCTBulbG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -127,40 +150,60 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## 2.2.1 layout
 
-The reports below name `RGBCCTBulbG3-v2`: that was the separate profile for this layout before it became part of `RGBCCTBulbG3`.
-
-Shelly's stable `2.2.1` for this bulb has a **different flash layout**, the one of the 2.2.0 betas of the other Gen3 devices ([Beta firmware with another flash layout](../bootloader-and-slots.md#beta-firmware-with-another-flash-layout)) and of the stable 2.2.0 of the [2PM Gen3](S2PMG3.md#220-layout): the app slots are `0x300000` instead of `0x280000`, the filesystems shrink from `0x100000` to `0xe0000`, and they and the second slot move up. The `RGBCCTBulbG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| 2.0.1 (`RGBCCTBulbG3`) | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
-| 2.2.1 (`RGBCCTBulbG3`) | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
-
-`otadata`, `nvs`, `scratch` (`0x7e0000`) and `shelly` (`0x7f0000`) stay where they are.
-
-> [!NOTE]
-> **Partly checked (2026-11-24, one bulb, `S3BL-C010007AEU`, no UART, thanks to [andrewagner86](https://github.com/andrewagner86)):**
->
-> - The table is read from the official 2.2.1 package (`partition-table.bin` at `0x10000`).
-> - The bulb was updated from Shelly 2.0.3 to 2.2.1 (2026-11-23); how many runs that took was not recorded. It ran `20261113-111623/2.2.1-gffa2ea1`, the same build as the package.
-> - A plain package built with `RGBCCTBulbG3-v2` (no `--esphome-factory`), whose app was a custom ESP-IDF app that replaces the bootloader itself and not ESPHome, was first uploaded through Shelly's web interface (Settings → Firmware). The upload reported success, but Shelly 2.2.1 started again. There is no device log of that run; the cause is unknown (compare the two-run installer notes in [Beta firmware with another flash layout](../bootloader-and-slots.md#beta-firmware-with-another-flash-layout)).
-> - The same package with `send RGBCCTBulbG3-v2 --force` then worked: `Storing core dumps to app_1 (0x400000)`, `Will write to slot 1`, `Boot: cur 010002ff, new 010003ff, min 010002ff, update? 0`, refused eFuse writes in the log (see [background](../background.md#efuse)), the installer reported success, and the app ran about 9 s later.
-> - The same log shows the loader the bulb had before the install: `cur 010002ff` in the `Boot:` line and `"bl":16777983` (`0x010002ff`) in Shelly's own `Checking for updates` line, i.e. Shelly OS loader 1.0.2.
-> - That app then took the bulb back to Shelly 2.2.1 from the official ZIP (all parts: `boot`, `pt`, `otadata`, `nvs`, `app`, `fs`). Shelly 2.2.1 started again and connected to the Wi-Fi and the cloud.
->
-> **Not checked:** ESPHome with this profile, a package built with `--esphome-factory` (the bootloader swap), `restore RGBCCTBulbG3-v2` with `ota.py`, `inspect --device`, a later ESPHome OTA, the table in flash (no dump), and whether Shelly's 2.2.0 for this bulb already had the layout (the profile's `since:` is `2.2.1`, the first stable version seen with it). `boot_min_version` is `1.0.9`, as for `RGBCCTBulbG3`.
-
 > [!CAUTION]
 > **Match the package to the firmware.** `send` refuses a package of the 2.2.1 layout on firmware before 2.2.0-beta2 (`layouts:`,
 > `--force` overrides). A package of the first layout on 2.2.1 only gets a warning (on a dev board with `PlugSG3` it ran).
 
-- Fetch the package: `python ota.py fetch RGBCCTBulbG3 --insecure` (or `--cafile`, see [ca](../commands.md#ca)); 2.2.1 is the stable release and both layouts use the package called `RGBCCTBulbG3`.
-- Build against its table: copy `partitions/RGBCCTBulbG3-stock-2.2.1.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
-- Then `python ota.py build RGBCCTBulbG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send RGBCCTBulbG3`.
+The reports below name `RGBCCTBulbG3-v2`: that was the separate profile for this layout before it became part of `RGBCCTBulbG3`.
+
+Shelly's stable `2.2.1` for this bulb has a **different flash layout**, the one of the 2.2.0 betas of the other Gen3 devices ([Beta firmware with another flash layout](../bootloader-and-slots.md#beta-firmware-with-another-flash-layout)) and of the stable 2.2.0 of the [2PM Gen3](S2PMG3.md#220-layout): the app slots are `0x300000` instead of `0x280000`, the filesystems shrink from `0x100000` to `0xe0000`, and they and the second slot move up. The `RGBCCTBulbG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
+
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| 2.0.1 (`RGBCCTBulbG3`) | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
+| 2.2.1 (`RGBCCTBulbG3`) | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x280000` to `0x300000`, the file systems shrink from `0x100000` to `0xe0000`
+  - slot 1 and the file systems move with them
+- **Stays:**
+  - the partition table at `0x10000`
+  - `otadata` and `nvs`
+  - `scratch` (`0x7e0000`)
+  - `shelly` (`0x7f0000`)
+
+To use the 2.2.1 layout:
+
+1. **Fetch** the package: `python ota.py fetch RGBCCTBulbG3 --insecure`
+   - or `--cafile`, see [ca](../commands.md#ca)
+   - 2.2.1 is the stable release and both layouts use the package called `RGBCCTBulbG3`.
+2. **Build against its table:** copy `partitions/RGBCCTBulbG3-stock-2.2.1.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
+3. **Then** `python ota.py build RGBCCTBulbG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send RGBCCTBulbG3`.
+
+<details>
+<summary>Partly checked (2026-11-24, one bulb, <code>S3BL-C010007AEU</code>, no UART, thanks to <a href="https://github.com/andrewagner86">andrewagner86</a>)</summary>
+
+**Partly checked (2026-11-24, one bulb, `S3BL-C010007AEU`, no UART, thanks to [andrewagner86](https://github.com/andrewagner86)):**
+
+- The table is read from the official 2.2.1 package (`partition-table.bin` at `0x10000`).
+- The bulb was updated from Shelly 2.0.3 to 2.2.1 (2026-11-23); how many runs that took was not recorded. It ran `20261113-111623/2.2.1-gffa2ea1`, the same build as the package.
+- A plain package built with `RGBCCTBulbG3-v2` (no `--esphome-factory`), whose app was a custom ESP-IDF app that replaces the bootloader itself and not ESPHome, was first uploaded through Shelly's web interface (Settings → Firmware). The upload reported success, but Shelly 2.2.1 started again. There is no device log of that run; the cause is unknown (compare the two-run installer notes in [Beta firmware with another flash layout](../bootloader-and-slots.md#beta-firmware-with-another-flash-layout)).
+- The same package with `send RGBCCTBulbG3-v2 --force` then worked: `Storing core dumps to app_1 (0x400000)`, `Will write to slot 1`, `Boot: cur 010002ff, new 010003ff, min 010002ff, update? 0`, refused eFuse writes in the log (see [background](../background.md#efuse)), the installer reported success, and the app ran about 9 s later.
+- The same log shows the loader the bulb had before the install: `cur 010002ff` in the `Boot:` line and `"bl":16777983` (`0x010002ff`) in Shelly's own `Checking for updates` line, i.e. Shelly OS loader 1.0.2.
+- That app then took the bulb back to Shelly 2.2.1 from the official ZIP (all parts: `boot`, `pt`, `otadata`, `nvs`, `app`, `fs`). Shelly 2.2.1 started again and connected to the Wi-Fi and the cloud.
+
+**Not checked:** ESPHome with this profile, a package built with `--esphome-factory` (the bootloader swap), `restore RGBCCTBulbG3-v2` with `ota.py`, `inspect --device`, a later ESPHome OTA, the table in flash (no dump), and whether Shelly's 2.2.0 for this bulb already had the layout (the profile's `since:` is `2.2.1`, the first stable version seen with it). `boot_min_version` is `1.0.9`, as for `RGBCCTBulbG3`.
+
+</details>
 
 ## Way back
 
-`python ota.py restore RGBCCTBulbG3` sends the official firmware back while Shelly firmware still runs. For a bulb on the 2.2.1 layout the same command applies (not tested with `ota.py`; the official 2.2.1 ZIP written back by another app ran, see [2.2.1 layout](#221-layout)).
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore RGBCCTBulbG3` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
+> For a bulb on the 2.2.1 layout the same command applies (not tested with `ota.py`; the official 2.2.1 ZIP written back by another app ran, see [2.2.1 layout](#221-layout)).
 
 ---
 

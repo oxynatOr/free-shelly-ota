@@ -11,17 +11,16 @@
 
 Reported: the USB-C port exposes the chip's USB Serial/JTAG, so this device can be flashed and recovered with `esptool` without opening it. That makes UART recovery much easier than on the other models.
 
-> **Shelly's stable 2.2.0 has another layout** (app slots of `0x300000` instead of `0x280000`). The `Pill` profile knows both layouts; see [2.2.0 layout](#220-layout). `build` picks the layout that matches your partition table.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `Pill` (both flash layouts, see [2.2.0 layout](#220-layout)) |
-| Flash | 8 MB |
-| Official package | 2.0.1; for the [second layout](#220-layout): 2.2.0 |
-| Partition table | `0x10000` |
-| App slot size | `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
-| ESPHome device page | [Shelly The Pill](https://devices.esphome.io/devices/shelly-the-pill/) |
+| **State** | 🔬 DevKit-tested |
+| **Profile** | `Pill` (both flash layouts, see [2.2.0 layout](#220-layout)) |
+| **Package** | 2.0.1; for the [second layout](#220-layout): 2.2.0 |
+| **Partition table** | `0x10000`, app slot `0x280000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
+| **ESPHome device page** | [Shelly The Pill](https://devices.esphome.io/devices/shelly-the-pill/) |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
 
 ## Before you start
 
@@ -35,6 +34,16 @@ Check first:
 Also:
 
 - [ ] A USB-C cable and `esptool` are at hand as your way back ([Recovery over UART](../recovery-uart.md)).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch Pill --insecure
+python ota.py build Pill app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send Pill out/Pill-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -122,28 +131,45 @@ No device-specific findings yet. Please report the file written by `--log-file`,
 
 ## 2.2.0 layout
 
-Shelly's stable `2.2.0` for this device has a **different flash layout**. The `Pill` profile lists it under `layouts:`; `build` uses it when your partition table matches it.
-
-| Firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
-| --- | --- | --- | --- |
-| before 2.2.0 | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
-| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+> [!CAUTION]
+> **Match the package to the firmware.** `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
+> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
 > **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
 > ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
 
-> [!CAUTION]
-> `send` refuses a package of this layout on firmware before 2.2.0-beta2 (`layouts:`, `--force` overrides; on a dev board such a forced package installed
-> nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
+Shelly's stable `2.2.0` for this device has a **different flash layout**. The `Pill` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
-- Fetch the package: `python ota.py fetch Pill --insecure`. A device on older firmware: `python ota.py restore Pill` first, then `send Pill`.
-- Build against its table: copy `partitions/Pill-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
-- Then `python ota.py build Pill app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send Pill`.
+| Shelly firmware | `app_0` | `app_1` | `fs_0` / `fs_1` |
+| --- | --- | --- | --- |
+| before 2.2.0 | `0x20000` / `0x280000` | `0x3a0000` / `0x280000` | `0x2a0000` / `0x620000`, `0x100000` each |
+| 2.2.0 and later | `0x20000` / `0x300000` | `0x400000` / `0x300000` | `0x320000` / `0x700000`, `0xe0000` each |
+
+- **Moves:**
+  - the app slots grow from `0x280000` to `0x300000`, the file systems shrink from `0x100000` to `0xe0000`
+  - slot 1 and the file systems move with them
+- **Stays:**
+  - the partition table at `0x10000`
+  - `otadata` and `nvs`
+  - `scratch` (`0x7e0000`)
+  - `shelly` (`0x7f0000`)
+
+To use the 2.2.0 layout:
+
+1. **Fetch** the package: `python ota.py fetch Pill --insecure`
+   - a device on older firmware: `python ota.py restore Pill` first, then `send Pill`
+2. **Build against its table:** copy `partitions/Pill-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
+3. **Then** `python ota.py build Pill app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send Pill`.
 
 ## Way back
 
-USB-C and `esptool` ([Recovery over UART](../recovery-uart.md): the same steps, with the USB-C port instead of a UART adapter, if the report holds). While Shelly firmware runs: `python ota.py restore Pill`.
+From ESPHome, USB-C with `esptool` and your flash backup are the way back ([Recovery over UART](../recovery-uart.md): the same
+steps, with the USB-C port instead of a UART adapter, if the report holds).
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore Pill` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
