@@ -176,7 +176,7 @@ class DevicePageTests(unittest.TestCase):
     # The pages repeat them on purpose; this test keeps the copies from drifting apart.
     SAFETY_WIPES = ("> - **Wipes Wi-Fi and settings.** ESPHome opens its own access point or joins the Wi-Fi from your config; if nothing comes up, "
                     "power-cycle the device ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).")
-    SAFETY_BACK = ("> - **No way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART brings Shelly OS back "
+    SAFETY_BACK = ("> - **No sure way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART always brings Shelly OS back "
                    "([Recovery over UART](../recovery-uart.md)). Take a flash backup first")
     SAFETY_CONFIG = ("> - **The config is yours.** The tool checks the package, not your ESPHome config: pins, relay and limits are your responsibility, and a wrong `ota:`, `api:` or Wi-Fi setting can leave the device unreachable (then only UART helps). Test the config on a dev board first.")
     SAFETY_REPORT = ("> - **Flashed it? Tell us,** also when it worked: "
@@ -192,7 +192,7 @@ class DevicePageTests(unittest.TestCase):
             self.assertIn(self.SAFETY_CONFIG, box, page.name)
             self.assertIn(self.SAFETY_REPORT, box, page.name)
             if page.name in self.FLASHED_WITHOUT_UART:
-                self.assertNotIn("No way back over the network", box, page.name)
+                self.assertNotIn("way back over the network** once", box, page.name)
             else:
                 self.assertIn(self.SAFETY_BACK, box, page.name)
 
