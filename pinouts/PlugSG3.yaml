@@ -1,0 +1,8 @@
+# Pins of the Shelly Plug S Gen3. rx / tx are the ESP's point of view.
+source: "Owner's config on the ESPHome device page, run on real plugs; the stock firmware sets up the same pins."
+parts:
+  - {type: relay, gpio: 4, status: confirmed}
+  - {type: button, gpio: 18, pullup: true, inverted: true, status: confirmed}
+  - {type: bl0942, rx: 6, tx: 7, baud: 9600, status: confirmed, note: "UART1"}
+  - {type: ntc, gpio: 3, status: confirmed}
+  - {type: led_strip, gpio: 5, chipset: WS2812, count: 4, status: confirmed}

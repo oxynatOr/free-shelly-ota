@@ -1,0 +1,8 @@
+# Pins of the Shelly 1 Gen4.
+source: "Device report #130 (thanks to CzarofAK): tried on real units under ESPHome."
+pad_hold: [5, 10, 15]
+parts:
+  - {type: relay, gpio: 5, status: confirmed}
+  - {type: switch_input, gpio: 10, status: confirmed}
+  - {type: button, gpio: 4, pullup: true, inverted: true, status: confirmed}
+  - {type: status_led, gpio: 15, color: red, inverted: true, status: confirmed}
