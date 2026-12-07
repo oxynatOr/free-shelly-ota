@@ -1,0 +1,84 @@
+# Test image for the Shelly 1PM (Gen1, SHSW-PM): own WiFi access point, web page, gen1_ota, relay, switch input, LED,
+# raw meter pulses and the internal temperature. Pins from the ESPHome device page for the 1PM, not tried here.
+# The meter value is the raw pulse rate, not watts: it only shows that the pin works.
+esphome:
+  name: shelly1pm-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shelly1pm-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page at http://192.168.4.1 switches the relay (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHSW-PM-stock.csv
+
+output:
+  - platform: gpio
+    id: led
+    pin:
+      number: GPIO0
+      inverted: true
+
+switch:
+  - platform: gpio
+    id: relay
+    name: "Relay"
+    pin: GPIO15
+    restore_mode: ALWAYS_OFF
+    on_turn_on:
+      - output.turn_on: led
+    on_turn_off:
+      - output.turn_off: led
+
+binary_sensor:
+  - platform: gpio
+    name: "Input"
+    pin: GPIO4
+    filters:
+      - delayed_on_off: 50ms
+    on_state:
+      - switch.toggle: relay
+
+sensor:
+  - platform: pulse_counter
+    name: "Meter pulses"
+    pin: GPIO5
+    update_interval: 10s
+  - platform: ntc
+    name: "Temperature"
+    sensor: ntc_resistance
+    calibration:
+      b_constant: 3350
+      reference_resistance: 10kOhm
+      reference_temperature: 298.15K
+    filters:
+      - filter_out: nan
+  - platform: resistance
+    id: ntc_resistance
+    sensor: ntc_adc
+    configuration: DOWNSTREAM
+    resistor: 32kOhm
+  - platform: adc
+    id: ntc_adc
+    pin: A0
+    update_interval: 10s

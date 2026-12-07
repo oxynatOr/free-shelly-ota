@@ -1,0 +1,62 @@
+# Shelly 1 (Gen1, SHSW-1)
+
+[← README](../../README.md) · [All devices](README.md) · [Research: Shelly Gen1](../research/gen1.md)
+
+![State: devkit tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![Generation: 1](https://img.shields.io/badge/gen-1-lightgrey.svg?style=flat-square)
+![Chip: ESP8266](https://img.shields.io/badge/chip-ESP8266-blue.svg?style=flat-square)
+![Route: not in ota.py](https://img.shields.io/badge/route-not%20in%20ota.py-yellow.svg?style=flat-square)
+
+[🧰 Facts](#facts) · [📍 Pins](#pins) · [🧪 Try it](#try-it) · [👀 Results](#results) · [⏳ Open](#still-open)
+
+A single dry-contact relay with one switch input.
+
+> [!NOTE]
+> **🔬 Dev board only.** No real Shelly 1 has been flashed. On a dev board with the Shelly 1 stock image, install, update and the way back were run.
+
+> [!IMPORTANT]
+> **`ota.py` does not handle this device.** There is no profile, see [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
+> [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) and are experimental.
+
+## Facts
+
+| Fact | Value |
+| --- | --- |
+| Model | SHSW-1 |
+| Chip | ESP8266 |
+| Flash | 2 MB (not confirmed on a real unit) |
+| rBoot config sector | `0x1000` |
+| Layout preset | `SHSW-1-stock.csv` |
+
+## Pins
+
+**Not confirmed on a real unit.** Read from the stock firmware, and the same on the [ESPHome device page for the Shelly 1](https://devices.esphome.io/devices/shelly-1/).
+
+| Pin | Function |
+| --- | --- |
+| GPIO4 | relay |
+| GPIO5 | switch input |
+
+## Try it
+
+Test image [`example-shelly1-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (385,104 B of 425,984 B); **it has not been run yet**, not even on the dev board. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-1` and `<name>` = `shelly1-test`.
+
+## Results
+
+| Date | Where | What | Result |
+| --- | --- | --- | --- |
+| 2026-10-29/30 | ESP8266 dev board with this model's stock image | ESPHome with the OTA prototype through the stock updater (three packages, before the slot 1 fix) | ran from slot 0 |
+| 2026-12-06 | same board | one package through the stock updater, `send`, `revert`, install again (`gen1_ota` with the slot 1 fix, another test config) | all worked |
+
+## Still open
+
+- Everything on a real Shelly 1: first start, relay, input, power cycles, `send`, `revert`.
+- Whether the factory boot header says 2 MB.
+
+---
+
+> [!WARNING]
+> - **The only sure way back is UART** with a full flash dump taken before. Never connect it while the device is on mains.
+> - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
+
+[Bootloader and slots](../bootloader-and-slots.md) · [Troubleshooting](../troubleshooting.md) · [Recovery over UART](../recovery-uart.md)

@@ -1,0 +1,65 @@
+# Shelly 1PM (Gen1, SHSW-PM)
+
+[← README](../../README.md) · [All devices](README.md) · [Research: Shelly Gen1](../research/gen1.md)
+
+![State: devkit tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![Generation: 1](https://img.shields.io/badge/gen-1-lightgrey.svg?style=flat-square)
+![Chip: ESP8266](https://img.shields.io/badge/chip-ESP8266-blue.svg?style=flat-square)
+![Route: not in ota.py](https://img.shields.io/badge/route-not%20in%20ota.py-yellow.svg?style=flat-square)
+
+[🧰 Facts](#facts) · [📍 Pins](#pins) · [🧪 Try it](#try-it) · [👀 Results](#results) · [⏳ Open](#still-open)
+
+A relay with power metering and one switch input.
+
+> [!NOTE]
+> **🔬 Dev board only.** No real 1PM has been flashed, and the current component has not run with the 1PM stock image.
+
+> [!IMPORTANT]
+> **`ota.py` does not handle this device.** There is no profile, see [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
+> [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) and are experimental.
+
+## Facts
+
+| Fact | Value |
+| --- | --- |
+| Model | SHSW-PM |
+| Chip | ESP8266 |
+| Flash | 2 MB (not confirmed on a real unit) |
+| rBoot config sector | `0x1000` |
+| Layout preset | `SHSW-PM-stock.csv` |
+
+## Pins
+
+**Not confirmed here.** From the [ESPHome device page for the Shelly 1PM](https://devices.esphome.io/devices/shelly-1pm/); facts only.
+
+| Pin | Function |
+| --- | --- |
+| GPIO15 | relay |
+| GPIO4 | switch input |
+| GPIO0 | LED (inverted) |
+| GPIO5 | power meter pulses (CF) |
+| A0 | internal temperature (NTC) |
+
+## Try it
+
+Test image [`example-shelly1pm-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1pm-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (395,216 B of 425,984 B); **it has not been run yet**, not even on the dev board. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-PM` and `<name>` = `shelly1pm-test`. The meter is shown as raw pulses, not watts.
+
+## Results
+
+| Date | Where | What | Result |
+| --- | --- | --- | --- |
+| 2026-10-29/30 | ESP8266 dev board with this model's stock image | ESPHome with the OTA prototype through the stock updater (three packages, before the slot 1 fix) | ran from slot 0 |
+
+## Still open
+
+- Everything on a real 1PM.
+- A calibrated power reading and an over-temperature cut-off (the test image has neither).
+- Whether the factory boot header says 2 MB.
+
+---
+
+> [!WARNING]
+> - **The only sure way back is UART** with a full flash dump taken before. Never connect it while the device is on mains.
+> - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
+
+[Bootloader and slots](../bootloader-and-slots.md) · [Troubleshooting](../troubleshooting.md) · [Recovery over UART](../recovery-uart.md)

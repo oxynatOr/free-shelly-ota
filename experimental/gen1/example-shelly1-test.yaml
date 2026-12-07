@@ -1,0 +1,48 @@
+# Test image for the Shelly 1 (Gen1, SHSW-1): own WiFi access point, web page, gen1_ota, relay + switch input.
+# Relay GPIO4 and input GPIO5 are read from the stock firmware and match the ESPHome device page. Not tried on a real Shelly 1.
+esphome:
+  name: shelly1-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shelly1-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page at http://192.168.4.1 switches the relay (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHSW-1-stock.csv
+
+switch:
+  - platform: gpio
+    id: relay
+    name: "Relay"
+    pin: GPIO4
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Input"
+    pin: GPIO5
+    filters:
+      - delayed_on_off: 50ms
+    on_state:
+      - switch.toggle: relay
