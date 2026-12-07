@@ -6,9 +6,6 @@ test image to use; below `<model>` stands for its ID (`SHSW-1`) and `<name>` for
 > **Read this first.**
 > - Experimental. Take only a device you can afford to lose and can open: **the only sure way back is a UART adapter** and a full flash dump.
 > - **Never connect a UART adapter while the device is on mains.**
-> - Whether your unit's boot header says 2 MB cannot be seen from the stock's web page. If it does not, the test image still starts, but
->   `send` answers `ERR flashsize` and `revert` answers `ERR stock`; then only UART helps. With UART you can check it beforehand:
->   `esptool image-info` on the first sector of your dump.
 
 ## What you need
 

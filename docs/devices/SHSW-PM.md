@@ -12,7 +12,7 @@
 A relay with power metering and one switch input.
 
 > [!NOTE]
-> **🔬 Dev board only.** No real 1PM has been flashed, and the current component has not run with the 1PM stock image.
+> **🔬 Dev board only.** No real 1PM has been flashed, On a dev board with the 1PM stock image, install, update and the way back were run.
 
 > [!IMPORTANT]
 > **`ota.py` does not handle this device.** There is no profile, see [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
@@ -42,19 +42,19 @@ A relay with power metering and one switch input.
 
 ## Try it
 
-Test image [`example-shelly1pm-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1pm-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (395,216 B of 425,984 B); **it has not been run yet**, not even on the dev board. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-PM` and `<name>` = `shelly1pm-test`. The meter is shown as raw pulses, not watts.
+Test image [`example-shelly1pm-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1pm-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (395,216 B of 425,984 B); it ran on the dev board (see Results), **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-PM` and `<name>` = `shelly1pm-test`. The meter is shown as raw pulses, not watts.
 
 ## Results
 
 | Date | Where | What | Result |
 | --- | --- | --- | --- |
 | 2026-10-29/30 | ESP8266 dev board with this model's stock image | ESPHome with the OTA prototype through the stock updater (three packages, before the slot 1 fix) | ran from slot 0 |
+| 2026-12-07 | ESP8266 dev board with this model's stock image (1.14.0) | this test image: one package through the stock updater, relay from the web page, `send`, `revert`, install again | all worked, from slot 1; nothing wired to the pins. The meter and temperature entries read nothing useful on the bare board (0 pulses, a nonsense temperature). |
 
 ## Still open
 
 - Everything on a real 1PM.
 - A calibrated power reading and an over-temperature cut-off (the test image has neither).
-- Whether the factory boot header says 2 MB.
 
 ---
 

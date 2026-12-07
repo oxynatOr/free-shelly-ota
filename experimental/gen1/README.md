@@ -263,7 +263,7 @@ affected. The sectors `0xFB000-0xFD000` were already used before (EEPROM, RF cal
 `0xFD000` is new, it is free in the manifests and the stock's SDK keeps its parameters at the end of a 2 MB flash.
 
 **Not done yet / open:**
-- The SDK takes the flash size from the header at address 0. With "unknown" there (the stock's rBoot on some devices, as on the dev board)
+- The SDK takes the flash size from the header at address 0. With "unknown" there (as in the package's `rboot.bin`, if it is flashed without `-fs`)
   it assumes 512 kB and the update is refused (`ERR flashsize`). Since the preferences moved (below) the SDK parameters must also lie above
   ESPHome's own sectors, so a **2 MB header is required**; a 1 MB header is refused as well.
 - The Plug 2 (slot at `0x100000`) has not run slot 1.
@@ -303,6 +303,11 @@ On the D1 mini with the Shelly 1 layout (2 MB header, 4 MB chip), ESPHome 2026.1
 | `revert` with the unconfirmed flag set | the stock tries to take over the old file system and reverts to ESPHome (`Update failed, reverting to ROM 0`): this is why the flag stays 0 |
 
 Host side: `python -m pytest tests` (conversion, image check, protocol against a simulated device).
+
+**Can a device out of the box have the wrong size there?** Not one whose stock runs (dev board, 2026-12-07, Shelly 1 stock): with the
+package's unfilled header ("unknown") and with a 1 MB header the stock restarts in a loop (about 11 times a second, `rf_cal[0] !=0x05`), with
+a 2 MB header it boots. The package's `rboot.bin` holds a placeholder that is filled in when the device is flashed. So the refusal concerns boards
+flashed by hand, not a Shelly that was installed over its own updater.
 
 **Flash size in the boot header.** The SDK takes the flash size from the header at address 0. On a bench image whose header says
 "unknown" it assumed 512 kB and read its parameters from 0x7C000, inside the staging area: the app crashed in the Wi-Fi start after

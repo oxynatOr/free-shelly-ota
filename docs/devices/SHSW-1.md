@@ -39,7 +39,7 @@ A single dry-contact relay with one switch input.
 
 ## Try it
 
-Test image [`example-shelly1-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (385,104 B of 425,984 B); **it has not been run yet**, not even on the dev board. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-1` and `<name>` = `shelly1-test`.
+Test image [`example-shelly1-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (385,104 B of 425,984 B); it ran on the dev board (see Results), **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-1` and `<name>` = `shelly1-test`.
 
 ## Results
 
@@ -47,11 +47,11 @@ Test image [`example-shelly1-test.yaml`](https://github.com/oxynatOr/free-shelly
 | --- | --- | --- | --- |
 | 2026-10-29/30 | ESP8266 dev board with this model's stock image | ESPHome with the OTA prototype through the stock updater (three packages, before the slot 1 fix) | ran from slot 0 |
 | 2026-12-06 | same board | one package through the stock updater, `send`, `revert`, install again (`gen1_ota` with the slot 1 fix, another test config) | all worked |
+| 2026-12-07 | ESP8266 dev board with this model's stock image (1.14.0) | this test image: one package through the stock updater, relay from the web page, `send`, `revert`, install again | all worked, from slot 1; nothing wired to the pins. |
 
 ## Still open
 
 - Everything on a real Shelly 1: first start, relay, input, power cycles, `send`, `revert`.
-- Whether the factory boot header says 2 MB.
 
 ---
 
