@@ -14,6 +14,8 @@ test image to use; below `<model>` stands for its ID (`SHSW-1`) and `<name>` for
 - Shelly's own firmware zip for your model, downloaded by you from `http://firmware.shelly.cloud/gen1/<model>.zip` and unpacked to a folder
   (`<stock-dir>`). It is not part of this project.
 
+**Dimmers:** the first image neither dims nor reacts to the wall switch, and "the relay switches" does not apply; read the device page first.
+
 ## Build
 
 1. Copy `secrets.yaml.example` to `secrets.yaml` and set `ap_password` and `gen1_ota_password` (at least 8 characters each).

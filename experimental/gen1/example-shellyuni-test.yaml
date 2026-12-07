@@ -1,0 +1,72 @@
+# Test image for the Shelly Uni (Gen1, SHUNI-1): two outputs, two inputs, LED, raw ADC. Pins from the ESPHome device page, not tried on a real Uni.
+# The ADC range selector (GPIO14) is left alone; the voltage is the raw ADC value, not volts at the terminal.
+esphome:
+  name: shellyuni-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shellyuni-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHUNI-1-stock.csv
+
+switch:
+  - platform: gpio
+    id: out1
+    name: "Output 1"
+    pin: GPIO15
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    id: out2
+    name: "Output 2"
+    pin: GPIO4
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "LED"
+    pin:
+      number: GPIO0
+      inverted: true
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Input 1"
+    pin:
+      number: GPIO12
+      mode: INPUT_PULLUP
+    filters:
+      - delayed_on_off: 50ms
+  - platform: gpio
+    name: "Input 2"
+    pin:
+      number: GPIO13
+      mode: INPUT_PULLUP
+    filters:
+      - delayed_on_off: 50ms
+
+sensor:
+  - platform: adc
+    pin: A0
+    name: "ADC raw"
+    update_interval: 10s

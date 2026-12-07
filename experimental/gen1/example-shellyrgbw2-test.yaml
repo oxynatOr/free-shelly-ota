@@ -1,0 +1,75 @@
+# Test image for the Shelly RGBW2 (Gen1, SHRGBW2): four PWM channels (each capped at 50 %), switch input. Pins from the ESPHome device page, not tried on a real RGBW2.
+esphome:
+  name: shellyrgbw2-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shellyrgbw2-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHRGBW2-stock.csv
+
+output:
+  - platform: esp8266_pwm
+    id: out_gpio12
+    pin: GPIO12
+    max_power: 50%   # keep heat low for a test
+  - platform: esp8266_pwm
+    id: out_gpio15
+    pin: GPIO15
+    max_power: 50%   # keep heat low for a test
+  - platform: esp8266_pwm
+    id: out_gpio14
+    pin: GPIO14
+    max_power: 50%   # keep heat low for a test
+  - platform: esp8266_pwm
+    id: out_gpio4
+    pin: GPIO4
+    max_power: 50%   # keep heat low for a test
+
+light:
+  - platform: monochromatic
+    name: "Red"
+    output: out_gpio12
+    restore_mode: ALWAYS_OFF
+  - platform: monochromatic
+    name: "Green"
+    output: out_gpio15
+    restore_mode: ALWAYS_OFF
+  - platform: monochromatic
+    name: "Blue"
+    output: out_gpio14
+    restore_mode: ALWAYS_OFF
+  - platform: monochromatic
+    name: "White"
+    output: out_gpio4
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Input"
+    pin:
+      number: GPIO5
+    filters:
+      - delayed_on_off: 50ms
