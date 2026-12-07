@@ -4,7 +4,7 @@ An ESPHome external component for **Shelly Gen1 devices (ESP8266, rBoot layout)*
 because the ESP8266 OTA relies on the `eboot` bootloader and a Shelly Gen1 has rBoot instead. This component receives a new
 firmware over the network, installs it into the app slot and arms rBoot's fallback to the stock firmware.
 
-Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on one real Shelly Plug S (install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** Running from slot 1 (the `Cache_Read_Enable` wrap), updating from slot 1 and the moved preferences are bench results only, not seen on a real device yet. See "What is tested".
+Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on one real Shelly Plug S (install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** The `Cache_Read_Enable` wrap has run from slot 1 on one real Shelly 2.5, with the reporter's own Arduino firmware, not ESPHome; ESPHome from slot 1, updating from slot 1 and the moved preferences are bench results only. See "What is tested".
 A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (draft).
 
 ## What does not work yet
@@ -81,7 +81,7 @@ for the second MB; that is the older, experimental way and does not cover every 
 | 0xFD000 | RF calibration (moved here by the component) |
 | 0x1FD000-0x1FFFFF | SDK system parameters of a 2 MB header (the SDK takes them from the end of the flash size in the header at address 0; a 1 MB header would put them at 0xFD000 and is refused) |
 | 0x108000 | slot 1: the stock firmware (never touched), its file system at 0x1BB000 |
-| 0x1FB000 | stock RF calibration (the stock writes it itself) |
+| 0x1FB000 | `rf_cal_data` in the stock's manifest; the component leaves it alone (on one Shelly 2.5 it stayed empty over several stock runs) |
 | 0x1FC000 | stock RF init data (ESPHome must not touch it) |
 
 The component refuses to do anything if the boot config does not show exactly the layout it was built with (`ERR layout`).
@@ -197,8 +197,9 @@ The device has to end up with the **stock firmware in the other slot** (the fall
 
 **WiFi is not taken over from the stock.** The stock keeps its WiFi settings in its own configuration file in its file system (copied between
 its two file systems on each update); ESPHome does not read it and takes the network from its `wifi:` block. Put your WiFi in the configuration
-before you install, or the device only opens its own `ap:` network after the first install (reported by
-[andrewagner86](https://github.com/andrewagner86) for his own firmware on a Shelly 2.5, the same holds for ESPHome).
+before you install, or the device only opens its own `ap:` network after the first install. A firmware of its own can read the stock's file:
+[andrewagner86](https://github.com/andrewagner86)'s Arduino firmware takes the network from `conf9.json` in the stock's file system on its first start and
+connected right after the install on a Shelly 2.5.
 
 **Restoring a device to the stock over UART.** The stock's `rboot.bin` has "unknown" as the flash size in its header, so esptool needs `-fs 2MB`
 (otherwise the header it writes is wrong). On a 2.5 (addresses from its manifest; other models differ, see their CSV in
@@ -209,8 +210,8 @@ official package, and a UART adapter on an unpowered-from-mains device:
 esptool write-flash --erase-all -fm dout -fs 2MB -ff 40m 0x0 rboot.bin 0x8000 switch25.bin 0xBB000 fs.bin 0x1FC000 esp_init_data_default_v08.bin
 ```
 
-With `--erase-all` the result matches a new device, except for the RF calibration, which the stock writes again on its first start (found by
-andrewagner86 on a Shelly 2.5). The stock then runs from slot 0 and the next update through its updater goes to slot 1.
+With `--erase-all` the RF calibration is gone too. andrewagner86 first reported that the stock writes it again, and later corrected this: on that
+Shelly 2.5 `0x1FB000` was still empty after several stock runs. The stock then runs from slot 0 and the next update through its updater goes to slot 1.
 
 
 ## Protocol (port 8267)
@@ -273,6 +274,13 @@ build without the wrap: crash from slot 1. (3) `esphome upload` (the `esphome_ot
 image byte for byte, it runs. (4) Plug S layout (config sector at `0x7000`, the real Plug S stock in slot 0): image in slot 1 runs, `send` to it -> new
 image runs, `revert` -> the Plug S stock boots with its file system. The board was restored byte for byte after every series.
 
+**A real Shelly 2.5 ([andrewagner86](https://github.com/andrewagner86), [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-7477107925), stock 1.14.1, powered over UART).** Not ESPHome: the
+reporter's own Arduino firmware (core 3.1.2, SDK 2.2.x) with the same wrap. One package through the stock updater installed it into slot 1, where it
+started, confirmed, wrote flash and restarted; with the stock in slot 1 the same image ran from slot 0. A way back that does what `revert` does (byte 9
+cleared) worked from both slots, and one update brought the image back, more than five times. A full flash read afterwards showed `0xFB000-0x103FFF`
+empty: the stock had not written there, which covers the sectors for preferences, EEPROM and RF calibration. Not tried: relays, inputs, meter, ESPHome,
+a stock factory reset.
+
 ## What is tested
 
 On the D1 mini with the Shelly 1 layout (2 MB header, 4 MB chip), ESPHome 2026.10.0 (Arduino core 3.1.2, SDK 2.2.1):
@@ -307,7 +315,7 @@ cannot read the other slot, and the app keeps running. Only a UART flash helps. 
 
 ## What is not tested
 
-- A real Shelly 1 or any Gen1 device other than the Plug S (on the Plug S the first start, the config afterwards, restarts after power cuts, the relay, a second update, `revert`, installing again afterwards, both LEDs and the meter wiring were reported; the meter was calibrated on one plug against a Shelly Plus Plug S V2 with four loads; the three-update case and the NTC temperature were not tried). Flash size assumed 2 MB, GPIO pins of the relay and input not set up in the example:
+- A real Shelly 1, or ESPHome on any Gen1 device other than the Plug S and the H&T (on the Plug S the first start, the config afterwards, restarts after power cuts, the relay, a second update, `revert`, installing again afterwards, both LEDs and the meter wiring were reported; the meter was calibrated on one plug against a Shelly Plus Plug S V2 with four loads; the three-update case and the NTC temperature were not tried). Flash size assumed 2 MB, GPIO pins of the relay and input not set up in the example:
   the stock app uses GPIO4 for the relay and GPIO5 for the switch input, read from the firmware).
 - The `boot` part (rBoot itself), which the stock updater marks as not updatable.
 - A power cut during the one-sector config write of `revert`. On one real Plug S `send` and `revert` worked (the stock came back with its settings and WiFi); installing
