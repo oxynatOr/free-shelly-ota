@@ -1,0 +1,55 @@
+# Test image for the Shelly 3EM (Gen1, SHEM-3): contactor output, LED, button, NO meter. Pins from the ESPHome device page, not tried on a real 3EM.
+# SAVE calib.dat from http://<device-ip>/calib.dat BEFORE you flash.
+esphome:
+  name: shellyem3-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shellyem3-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHEM-3-stock.csv
+
+switch:
+  - platform: gpio
+    id: relay
+    name: "Contactor output"
+    pin: GPIO15
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "LED"
+    pin:
+      number: GPIO2
+      inverted: true
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Button"
+    pin:
+      number: GPIO4
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on_off: 50ms

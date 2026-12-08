@@ -42,6 +42,13 @@ A small module with two potential-free outputs, two inputs and a voltage input.
 | GPIO14 | ADC range selector |
 | GPIO5 | temperature probe (DS18B20) |
 
+## Known from other projects
+
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-uni/) and the [Tasmota template](https://templates.blakadder.com/shelly_UNI.html); not checked here.
+
+- Voltage input 0 to 15 V or 0 to 30 V: GPIO14 high selects 30 V. The raw ADC times about 14.64 (15 V) or 30.64 (30 V) gives volts, a rough linear fit.
+- Takes a DS18B20 or DHT22 sensor. There is a partly exposed programming header.
+
 ## Try it
 
 Test image [`example-shellyuni-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shellyuni-test.yaml): own Wi-Fi access point and a web page. It builds with ESPHome 2026.10.0 (389,456 B of 425,984 B) and ran on the dev board, **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHUNI-1` and `<name>` = `shellyuni-test`. The ADC is shown raw; the range selector and the probe are not used.

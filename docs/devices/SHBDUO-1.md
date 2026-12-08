@@ -30,7 +30,7 @@ A dimmable white lamp with a warm and a cold channel.
 
 ## Pins
 
-**Not confirmed.** The [ESPHome page for the Duo E27](https://devices.esphome.io/devices/shelly-duo-e27/) and the [blakadder template](https://templates.blakadder.com/shelly_DUO.html) name GPIO4 and GPIO5; which one is warm is not clear (that ESPHome page contradicts itself).
+**Not confirmed.** The [ESPHome page for the Duo E27](https://devices.esphome.io/devices/shelly-duo-e27/) and the [blakadder template](https://templates.blakadder.com/shelly_DUO.html) name GPIO4 and GPIO5. GPIO4 is probably warm: the ESPHome config says so, and the template's channel order points the same way (that ESPHome page's table contradicts its config).
 
 | Pin | Function |
 | --- | --- |

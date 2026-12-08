@@ -40,6 +40,19 @@ A relay with power metering and one switch input.
 | GPIO5 | power meter pulses (CF) |
 | A0 | internal temperature (NTC) |
 
+## Known from other projects
+
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-1pm/) and the [Tasmota template](https://templates.blakadder.com/shelly_1PM.html); not checked here.
+
+> [!WARNING]
+> - **The device's ground can be on the mains phase.** Never connect a serial adapter while mains is connected.
+> - **Check the supply jumper before applying mains** (12 V position and mains destroys the device).
+> - Do not connect sensors to the serial pins.
+> - Cut the relay on over-temperature in your own configuration (the ESPHome page does at 70 °C); the test image does not.
+
+- NTC for the temperature: B 3350, 10 kΩ at 25 °C, with a 32 kΩ resistor, downstream.
+- The ESPHome page calibrates the power with a table of raw-to-watt points.
+
 ## Try it
 
 Test image [`example-shelly1pm-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1pm-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (395,216 B of 425,984 B); it ran on the dev board (see Results), **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-PM` and `<name>` = `shelly1pm-test`. The meter is shown as raw pulses, not watts.

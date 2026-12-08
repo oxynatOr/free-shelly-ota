@@ -42,6 +42,16 @@ A US plug with a relay, a button, two LEDs and power metering.
 | GPIO14 | meter CF1 (the source page says it returns junk) |
 | A0 | possibly a temperature sensor, no values known |
 
+## Known from other projects
+
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-plug-us/) and the [Tasmota template](https://templates.blakadder.com/shelly_plug_US.html); not checked here.
+
+> [!WARNING]
+> - Cut the relay on over-power in your own configuration.
+
+- The ESPHome page found CF1 (GPIO14) not connected or returning junk, and errors in the Tasmota template.
+- Meter values used there: current resistor 0.00290, voltage divider 940.
+
 ## Try it
 
 Test image [`example-shellyplugus-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shellyplugus-test.yaml): own Wi-Fi access point and a web page. It builds with ESPHome 2026.10.0 (389,936 B of 425,984 B) and ran on the dev board, **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHPLG-U1` and `<name>` = `shellyplugus-test`. The meter is shown as raw pulses, not watts.

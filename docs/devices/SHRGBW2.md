@@ -42,6 +42,16 @@ A controller for LED strips with four channels and one switch input.
 | GPIO2 | link LED |
 | A0 | current monitor |
 
+## Known from other projects
+
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-rgbw2/) and the [Tasmota template](https://templates.blakadder.com/shelly_RGBW2.html); not checked here.
+
+> [!WARNING]
+> - With mains through the supplied adapter the switch input can flicker; a 2.2 µF capacitor on the adapter steadies it.
+
+- The input is on GPIO5.
+- As two warm/cold-white lamps: light 1 uses GPIO15 (cold) and GPIO4 (warm), light 2 GPIO12 (cold) and GPIO14 (warm).
+
 ## Try it
 
 Test image [`example-shellyrgbw2-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shellyrgbw2-test.yaml): own Wi-Fi access point and a web page. It builds with ESPHome 2026.10.0 (407,296 B of 425,984 B) and ran on the dev board, **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHRGBW2` and `<name>` = `shellyrgbw2-test`. Each channel is capped at 50 %.

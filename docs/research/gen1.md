@@ -91,9 +91,9 @@ All runs used a D1 mini (ESP8266, 4 MB flash used as 2 MB) with a stock image bu
 | --- | --- | --- |
 | Shelly 1, 1PM, 2.5, i3, Uni | `0x1000` | chain OK; boot confirmation read back on the Shelly 1 |
 | Plug S, Plug US, RGBW2, Bulb, Duo, Vintage, Dimmer, Dimmer 2 | `0x7000` | chain OK; the config sector afterwards shows current slot 0, previous slot 1, unconfirmed flag 0, attempts 0, and `0x1000` stays empty |
-| 1L, 2, EM, 3EM | `0x1000` | the stock image boot-loops on the bare board after switching the debug output to UART 1; needs the device hardware |
+| 1L, 2, EM, 3EM | `0x1000` | the stock image boot-loops on the bare board after switching the debug output to UART 1; needs the device hardware. The ESPHome test images, written straight into slot 0, started, switched an output and took `send` (2026-12-08); the stock updater and `revert` were not run |
 | H&T | `0x7000` | the stock image stays silent on the bare board; ESPHome runs on a real unit, see [its page](../devices/SHHT-1.md) |
-| Plug 2 | `0x7000`, slots at `0x100000` / `0x200000` | the stock boots; the ESPHome sketch is accepted by the updater and written to slot 0, then crashes right after rBoot starts it (`Fatal exception (0)`, IllegalInstruction). The SDK cache mapping of the second megabyte is not set. That was the same cause as slot 1 of the Shelly 1, which the `Cache_Read_Enable` wrap fixes; a Plug 2 run with the wrap is still missing |
+| Plug 2, Duo RGBW | `0x7000` (Plug 2, slots at `0x100000` / `0x200000`), `0x1000` (Duo RGBW) | chain OK on 2026-12-08, from slot 1. The Plug 2 had crashed right after rBoot before the `Cache_Read_Enable` wrap |
 | first Plug (SHPLG-1) | | the package is platform `cc3200` (Texas Instruments), not ESP8266: out of scope |
 
 **H&T pins (since confirmed on a real unit, see [its page](../devices/SHHT-1.md)).** Read from the firmware image with Ghidra first: the ESP8266 talks to an STM co-processor over a bit-banged SPI (MISO `12`, MOSI `13`, SCLK `14`, CS `15`), `GPIO4` looks like its BOOT0 and `GPIO5` its reset. The temperature, humidity and button are not on the ESP8266; the STM reads them and speaks a framed protocol (sync byte, command, length, payload, XOR checksum, ACK `0x79` / NACK `0x1F`). An ESPHome firmware for the H&T would have to speak it.

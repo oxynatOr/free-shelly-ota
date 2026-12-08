@@ -44,6 +44,15 @@ A dimmer for mains lamps.
 > [!CAUTION]
 > **Mains device with a second processor.** An STM32 does the dimming; the ESP talks to it over its serial port. The first test image does not talk to it: **no dimming, and the wall switch does nothing.** What the light output does in that time is **not known**. Use a unit you can reach, with the breaker at hand, switch the light off before installing, and do not leave it installed unattended.
 
+## Known from other projects
+
+Collected from the [Tasmota template](https://templates.blakadder.com/shelly_Dimmer.html); not checked here.
+
+> [!WARNING]
+> - The community STM firmware is required for dimming with other firmware; the passive test image does not install it.
+
+- Switch 1 is GPIO12, switch 2 is GPIO14.
+
 ## Try it
 
 Test image [`example-shellydimmer-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shellydimmer-test.yaml): own Wi-Fi access point and a web page. It builds with ESPHome 2026.10.0 (378,048 B of 425,984 B) and ran on the dev board, **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHDM-1` and `<name>` = `shellydimmer-test`. Join its network, check that it comes up, then run `revert` and check that the stock dims, the wall switch works and the calibration is still there.

@@ -38,6 +38,16 @@ Three switch inputs, no relay.
 | GPIO13 | input 2 |
 | GPIO14 | input 3 |
 
+## Known from other projects
+
+Collected from the [Tasmota template](https://templates.blakadder.com/shelly_i3.html); not checked here.
+
+> [!WARNING]
+> - **Heat with mains wiring:** some units run hot when the switches are wired to the wrong conductor. Connect I1 to I3 to the same wire as the right-most terminal of the i3 (it may be labelled N).
+
+- There is an internal reset button on GPIO4 (untested).
+- Tasmota numbers the inputs differently: its input 1 is GPIO14, 2 is GPIO12, 3 is GPIO13.
+
 ## Try it
 
 Test image [`example-shellyi3-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shellyi3-test.yaml): own Wi-Fi access point and a web page. It builds with ESPHome 2026.10.0 (382,672 B of 425,984 B) and ran on the dev board, **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHIX3-1` and `<name>` = `shellyi3-test`.

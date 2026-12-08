@@ -1,0 +1,61 @@
+# Test image for the Shelly 2 (Gen1, SHSW-21): two interlocked relays and two inputs, NO meter. Pins from the Tasmota template, not tried on a real Shelly 2.
+esphome:
+  name: shelly2-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 0   # the power meter of this model hangs on the serial pins
+
+wifi:
+  ap:
+    ssid: "shelly2-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHSW-21-stock.csv
+
+switch:
+  - platform: gpio
+    id: relay1
+    name: "Relay 1"
+    pin: GPIO4
+    restore_mode: ALWAYS_OFF
+    interlock: [relay1, relay2]   # a roller shutter must never get both
+    interlock_wait_time: 300ms
+  - platform: gpio
+    id: relay2
+    name: "Relay 2"
+    pin: GPIO5
+    restore_mode: ALWAYS_OFF
+    interlock: [relay1, relay2]   # a roller shutter must never get both
+    interlock_wait_time: 300ms
+
+binary_sensor:
+  - platform: gpio
+    name: "Input 1"
+    pin:
+      number: GPIO12
+    filters:
+      - delayed_on_off: 50ms
+  - platform: gpio
+    name: "Input 2"
+    pin:
+      number: GPIO14
+    filters:
+      - delayed_on_off: 50ms

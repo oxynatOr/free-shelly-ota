@@ -41,6 +41,16 @@ Confirmed means: it works on the real plug. Relay GPIO15 was read from the stock
 | GPIO12 / GPIO5 / GPIO14 | meter SEL / CF / CF1 | confirmed |
 | A0 | temperature (NTC) | not tried |
 
+## Known from other projects
+
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-plug-s/) and the [Tasmota template](https://templates.blakadder.com/shelly_plug_S.html); not checked here.
+
+> [!WARNING]
+> - **Newer production runs cannot easily be opened,** so the UART way back may not be available on your plug.
+> - Cut the relay on over-power and over-temperature in your own configuration.
+
+- There is a programming header inside ([photos](https://faulty.cloud/blog/shelly-plug-s-pinout)).
+
 ## Try it
 
 Start with [PLUGS-TEST.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/PLUGS-TEST.md) (test image `example-plugs-test.yaml`, 325,904 B, built 2026-12-07; then meter, calibration and the complete configuration).

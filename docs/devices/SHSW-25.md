@@ -62,17 +62,23 @@ An ESPHome image has to fit in 425,984 B (`0x68000`, so that an update can be st
 | GPIO16 | ADE7953 interrupt |
 | A0 | internal temperature (NTC) |
 
-From the same page: the meter's two channels are swapped against the relays (channel 1 is B, channel 2 is A), and the power of channel B reads
-negative. It also sets the meter's `irq_pin` with a note about overheating, and cuts off on over-temperature.
+## Known from other projects
 
-> [!CAUTION]
-> **With a roller shutter, interlock the two relays.** Both on at once can damage the motor.
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-25/) and the [Tasmota template](https://templates.blakadder.com/shelly_25.html); not checked here.
+
+> [!WARNING]
+> - **Always set the meter's interrupt pin (`irq_pin: GPIO16`)** in a configuration with the ADE7953: the sources warn that the device can overheat otherwise.
+> - Cut both relays on over-temperature and over-power in your own configuration.
+> - **With a roller shutter, interlock the two relays.** Both on at once can damage the motor.
+
+- Meter channels are swapped against the relays (channel 1 is B, channel 2 is A); the power of channel B reads negative.
+- NTC: B 3350, 10 kΩ at 25 °C, with a 32 kΩ resistor, downstream.
 
 ## Install
 
-The route is Shelly's own updater (`/ota?url=`) with a package that holds your ESPHome image. The steps, the package tool and the checks are in
-the [`experimental/gen1` README](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1#use). For this model the component takes
-the layout from its preset:
+Test image [`example-shelly25-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly25-test.yaml): own Wi-Fi access point and a web page. It builds with ESPHome 2026.10.0 (399,008 B of 425,984 B). It ran on the dev board, **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-25` and `<name>` = `shelly25-test`. It sets the meter's interrupt pin and interlocks the relays; the meter values are uncalibrated.
+
+The route is Shelly's own updater (`/ota?url=`) with a package that holds your ESPHome image. Your own configuration needs this block:
 
 ```yaml
 gen1_ota:
@@ -93,6 +99,7 @@ gen1_ota:
 | 2026-12-07 | same | stock in slot 1, same image | runs from slot 0 |
 | 2026-12-07 | same | way back over the network (does what `revert` does, byte 9 cleared) and install again | worked from both slots, more than five times; the stock kept its settings and Wi-Fi |
 | 2026-12-07 | same | full flash read after several stock runs | `0xFB000-0x103FFF` empty: the stock had not written where ESPHome keeps preferences, EEPROM and RF calibration |
+| 2026-12-08 | ESP8266 dev board with the 2.5 stock image | the test image: one package through the stock updater, a relay switched from the web page, `send`, `revert`, install again | all worked, from slot 1 |
 
 Reported by [andrewagner86](https://github.com/andrewagner86), who also found the cause of the slot 1 crash and wrote the fix.
 

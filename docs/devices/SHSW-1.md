@@ -37,6 +37,18 @@ A single dry-contact relay with one switch input.
 | GPIO4 | relay |
 | GPIO5 | switch input |
 
+## Known from other projects
+
+Collected from the [Tasmota template](https://templates.blakadder.com/shelly_1.html); not checked here.
+
+> [!WARNING]
+> - **The device's ground can be on the mains phase.** Never connect a serial adapter while mains is connected; it can destroy the adapter and the PC.
+> - **Check the supply jumper before applying mains:** with the jumper in the 12 V position, mains destroys the device.
+> - Do not connect sensors to the serial pins.
+
+- 2 MB flash, one relay. There are several hardware versions (V1, V2, V3); the V2 manual shows the mains connection wrong.
+- For serial flashing: 3.3 V with at least 350 mA, GPIO0 to ground.
+
 ## Try it
 
 Test image [`example-shelly1-test.yaml`](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/example-shelly1-test.yaml): own Wi-Fi access point, a web page, the relay starts off. It builds with ESPHome 2026.10.0 (385,104 B of 425,984 B); it ran on the dev board (see Results), **not on a real device**. Steps and checklist: [TESTING.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/TESTING.md), with `<model>` = `SHSW-1` and `<name>` = `shelly1-test`.
