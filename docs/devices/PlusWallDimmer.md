@@ -36,8 +36,7 @@ this repository), with one change described under [ESPHome config](#esphome-conf
 | A later ESPHome OTA | ✅ took effect |
 | Dimming (on, a set level, off) | ✅ checked on one unit |
 | Co-processor UART (temperature reading) | ✅ on every unit, which shows the UART pins |
-
-Not checked yet: the front button and the two LEDs.
+| Front button and the two LEDs ([Pins](#pins)) | ✅ work |
 
 ## Before you start
 
@@ -142,9 +141,9 @@ component unchanged after this tool was **not tried**.
 | --- | --- | --- | --- |
 | UART TX to the co-processor | 21 | component README | confirmed (dimming and temperature work) |
 | UART RX from the co-processor | 22 | component README | confirmed (dimming and temperature work) |
-| Front button (active low) | 4 | component README | not confirmed |
-| Power LED (active low, PWM) | 25 | component example config | not confirmed |
-| Wi-Fi LED (active low, PWM) | 33 | component example config | not confirmed |
+| Front button (active low) | 4 | component README | confirmed |
+| Power LED (active low, PWM) | 25 | component example config | confirmed |
+| Wi-Fi LED (active low, PWM) | 33 | component example config | confirmed |
 
 ## Flash it
 
