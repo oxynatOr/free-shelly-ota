@@ -32,7 +32,7 @@ this repository), with one change described under [ESPHome config](#esphome-conf
 
 | What | Result |
 | --- | --- |
-| From stock 2.2.0 in slot 1 with `--esphome-factory`, without UART | ✅ ESPHome runs, on 20 units |
+| From stock 2.2.0 in slot 1 with `--esphome-factory`, without UART | ✅ ESPHome runs, on 20 units ([NickBusey](https://github.com/NickBusey)) |
 | A later ESPHome OTA | ✅ took effect |
 | Dimming (on, a set level, off) | ✅ checked on one unit |
 | Co-processor UART (temperature reading) | ✅ on every unit, which shows the UART pins |
