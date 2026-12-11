@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- `build` needs only the `factory.bin`: `ota.py build <Profile> --esphome-factory firmware.factory.bin` takes the app out of it, for builds made elsewhere (for example in the ESPHome add-on). The same checks run as with both files, and the app is checked for its checksum and digest. Compared on 39 local ESPHome builds: the app taken out is byte for byte their `firmware.ota.bin`; no package made this way was flashed. Not breaking: this call ended with an error before, and `APP.bin` works as before.
 - `ota.py config <Profile>` writes an ESPHome config skeleton: the profile's `esp32:` block, `api`, `ota` and Wi-Fi with `!secret`, and the parts of the device. It has no overload or overtemperature protection. For now only `PlugSG3`, `PlugMG3` and `S1G4`; the three configs compile and pack with ESPHome 2026.10.0, none was flashed. Not breaking: a new command.
 - Pinouts as data (`pinouts/<Profile>.yaml`): the pin tables of those three device pages are generated from them (`python -m shelly_ota.pinout --write`), with the same pins, partly reworded. Each row now has a status badge ("confirmed" or "not confirmed") in a third column; the two badges are small SVG files in `docs/assets/badges/` that the same command writes, and a test fails when they or a table are stale. Not breaking: documentation only (the badges need no external service).
 

@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import zipfile
 
-from .builder import OtaError
+from .builder import APP_DESC_MAGIC, OtaError
 from .devicegen import parse_partitions
 
 # Entries ESPHome relies on at run time: a mismatch here is an error. Others (scratch, shelly) only get a warning.
@@ -48,6 +48,29 @@ def verify_image(img: bytes, what: str) -> bytes:
     if img[23] == 1 and hashlib.sha256(img[:body_end]).digest() != img[body_end:]:
         raise OtaError(f"{what}: appended SHA-256 does not match (corrupt image).")
     return img
+
+
+def app_from_factory(factory: bytes, official: zipfile.ZipFile, manifest: dict, csv_name: str | None = None) -> bytes:
+    """The app image inside a factory image (build without APP.bin): it sits where Shelly's table has the app slot.
+
+    Only the app is returned; prepare() still checks bootloader, partition table and otadata of the same factory image."""
+    parts = manifest["parts"]
+    if "pt" not in parts or "src" not in parts["pt"]:
+        raise OtaError("The official package has no 'pt' part to compare with.")
+    slot = parts["app"].get("ptn", "app_0")
+    entry = next((e for e in parse_partitions(official.read(parts["pt"]["src"])) if e["name"] == slot), None)
+    if entry is None:
+        raise OtaError(f"No {slot} partition in Shelly's partition table.")
+    if factory[32:36] == APP_DESC_MAGIC:
+        raise OtaError("This is a plain app image (firmware.ota.bin), not a factory image.\n"
+                       "  Fix: give --esphome-factory the firmware.factory.bin; the app is taken out of it.")
+    region = factory[entry["offset"]:entry["offset"] + entry["size"]]
+    if len(region) < 36 or region[0] != 0xE9 or region[32:36] != APP_DESC_MAGIC:
+        name = manifest.get("name", "<Device>")
+        raise OtaError(f"No app at 0x{entry['offset']:x} in the factory image (that is where {slot} is on the device).\n"
+                       f"  Fix: take the firmware.factory.bin of a build with Shelly's table: "
+                       f"`esp32: partitions: {csv_name or name + '-stock.csv'}`.")
+    return verify_image(region, "App in the factory image")
 
 
 _FLASH_MODES = {0: "QIO", 1: "QOUT", 2: "DIO", 3: "DOUT"}

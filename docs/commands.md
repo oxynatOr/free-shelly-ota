@@ -72,12 +72,12 @@ file.
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
 | `DEVICE` | yes | | Profile name |
-| `APP.bin` | yes, unless `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
+| `APP.bin` | yes, unless `--esphome-factory` or `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
 | `--compile YAML` | no | none | Compile this ESPHome config first and use its `firmware.ota.bin` as `APP.bin` and its `firmware.factory.bin` as `--esphome-factory`; the YAML is also checked (`--esphome-yaml`). Give it instead of `APP.bin`. See [Compile](#compile) |
 | `--runner auto\|esphome\|docker` | no | `auto` | Only with `--compile`: how ESPHome is run. `auto` takes the `esphome` command from the PATH, else Docker |
 | `--image NAME:TAG` | no | a fixed ESPHome version | Only with `--compile` and Docker: the ESPHome image |
 | `--esphome-yaml YAML` | no | none | Also check the partition offset and `partitions:` CSV of this config, and run the [credential check](credential-check.md) |
-| `--esphome-factory FACTORY.bin` | no | none | Also ship ESPHome's bootloader and a clean `otadata` taken from this factory image (same build as `APP.bin`). See [Bootloader and slots](bootloader-and-slots.md) |
+| `--esphome-factory FACTORY.bin` | no | none | Also ship ESPHome's bootloader and a clean `otadata` taken from this factory image (same build as `APP.bin`). Without `APP.bin` the app is taken from it too. See [One file](#one-file-the-factory-image) and [Bootloader and slots](bootloader-and-slots.md) |
 | `--layout SINCE` | no | your table | Only for a profile with [several flash layouts](../devices/README.md#several-flash-layouts): build for `base` or the layout whose `since:` in the profile is `SINCE`. Without it the CSV of the ESPHome config or `factory.bin` decides; with neither, the newest cached official package does. Gen3 and Pro devices whose layout Shelly 2.2.x changed have two |
 | `--pt-addr ADDR` | no | none | **Experimental, seen working on dev boards, and on a real device with a plain send.** Only with `--esphome-factory`, from an ESPHome build that leaves `CONFIG_PARTITION_TABLE_OFFSET` unset: ship Shelly's partition table at `ADDR` (only `0x8000`) instead of where Shelly's is, which stays untouched. Needed for `send --slot-swap`; at Shelly's own address the installer keeps the table in a journal ESPHome's bootloader does not read. Going back to Shelly's firmware afterwards worked on two dev boards (ESPHome OTA of Shelly's app image, then `restore`, [how](slot-swap.md#the-way-back-over-the-network-seen-on-two-boards)) ([details](slot-swap.md)) |
 | `--boot-min-version VER` | no | profile value, else one patch above Shelly's | Only with `--esphome-factory`: the bootloader `min_version` in the manifest. The installer writes only a newer bootloader. `keep` leaves it, which probably makes the installer skip the bootloader |
@@ -107,6 +107,17 @@ file.
 
 `--esphome-yaml` also warns if `allow_partition_access` is missing in the `ota:` block, with and without `--esphome-factory`:
 ESPHome needs it to update the bootloader later (without `--esphome-factory` also to avoid falling back to the previous image).
+
+### One file: the factory image
+
+If you build elsewhere (for example in the ESPHome add-on), the `factory.bin` is enough:
+
+```
+python ota.py build PlugMG3 --esphome-factory firmware.factory.bin
+```
+
+The app sits in the factory image where the device has its app slot, and `build` takes it from there. Your build therefore
+needs Shelly's partition table, as it does with both files. The `ota.bin` alone is not enough for this: it has no bootloader.
 
 ### Compile
 

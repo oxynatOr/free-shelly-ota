@@ -433,14 +433,14 @@ def cmd_build(args) -> None:
     p = profile.load_profile(args.device)
     wanted = _layout_for_build(p, args)
     p = wanted or p
-    if not args.compile and not args.app:
-        raise builder.OtaError("Give APP.bin, or --compile YAML to build it from an ESPHome config.")
+    if not args.compile and not args.app and not args.esphome_factory:
+        raise builder.OtaError("Give APP.bin, --esphome-factory FACTORY.bin, or --compile YAML to build it from an ESPHome config.")
     if not args.compile and (args.runner != "auto" or args.image):
         raise builder.OtaError("--runner and --image only go with --compile.")
     # The automatic name only carries app file name, date and tag: two builds on one day get the same one, and ESPHome
     # always calls the app firmware.ota.bin. An existing package may already be on a device, so it is never replaced
     # silently (a name given with -o is deliberate and is overwritten, as before). Checked before a compile, which takes minutes.
-    named_after = args.app or Path(compile_.OTA_BIN)
+    named_after = args.app or (Path(compile_.OTA_BIN) if args.compile else args.esphome_factory)
     output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, named_after, tag=builder.check_tag(args.tag))
     would_replace = output.exists() and args.output is None and not args.force
     if would_replace and not args.dry_run:
@@ -504,7 +504,7 @@ def cmd_build(args) -> None:
 
     if args.dry_run:
         # Build in a scratch directory, so that an existing package (or its .sha256 and .report.json) stays untouched.
-        builder.check_output_is_no_input(output, official, args.app)
+        builder.check_output_is_no_input(output, official, args.app or args.esphome_factory)
         with tempfile.TemporaryDirectory(prefix="free-shelly-ota-dryrun-") as dryrun:
             result = run_build(Path(dryrun) / output.name)
         ui.say(f"DRY RUN, nothing written (a real build would write {output})")
@@ -869,11 +869,12 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--force", action="store_true", help="overwrite an existing output file")
     ca.set_defaults(func=cmd_ca)
 
-    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --compile YAML) [options]",
+    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --esphome-factory FACTORY.bin | --compile YAML) [options]",
                  epilog=_epilog("build PlugMG3 app.ota.bin --esphome-factory app.factory.bin", "build"))
     b.add_argument("device", metavar="DEVICE", help=dev_help)
     b.add_argument("app", type=Path, nargs="?", metavar="APP.bin",
-                   help="ESPHome app binary (the .ota.bin, not the merged image); or use --compile")
+                   help="ESPHome app binary (the .ota.bin, not the merged image); not needed with --esphome-factory "
+                        "or --compile")
     g = b.add_argument_group("compile")
     g.add_argument("--compile", type=Path, metavar="YAML",
                    help="compile this ESPHome config first and use its binaries (APP.bin and --esphome-factory)")
@@ -884,7 +885,7 @@ def build_parser() -> argparse.ArgumentParser:
     g = b.add_argument_group("app and bootloader")
     g.add_argument("--esphome-factory", type=Path, metavar="FACTORY.bin",
                    help="also swap in ESPHome's bootloader and a clean otadata from this factory image (same build as "
-                        "APP.bin). Replaces Shelly's bootloader: only UART recovers a device it does not suit")
+                        "APP.bin; without APP.bin the app is taken from it). Replaces Shelly's bootloader: only UART recovers a device it does not suit")
     g.add_argument("--boot-min-version", metavar="VER",
                    help="with --esphome-factory: bootloader min_version in the manifest (default: the profile's value, "
                         "else one patch above the official one). 'update? 0' in the log: use a higher value; "
