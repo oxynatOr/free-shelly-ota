@@ -18,8 +18,8 @@ import zipfile
 import textwrap
 from pathlib import Path
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, devicegen, devkit, firmware, lint, logview, logwatch,
-                        pinout, profile, rpc, secrets_check, sender, ui)
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, compile_tasmota, devicegen, devkit, firmware, lint, logview, logwatch,
+                        pinout, profile, rpc, secrets_check, sender, tasmota, tasmota_release, ui)
 from shelly_ota.logview import Level
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
@@ -82,7 +82,7 @@ PC_GROUP = "this PC"
 CAFILE_HELP = "check TLS against the CA certificates in PEM only (e.g. Shelly's CA); TLS stays on, unlike --insecure"
 SLOT_SWAP_HELP = ("EXPERIMENTAL, seen working on two dev boards only: if the installer will write to slot 1, send the package with "
                   "app_0/app_1 subtypes swapped in its partition table (labels and addresses stay Shelly's), so ESPHome's "
-                  "bootloader starts slot 1; no restore first. Needs a package built with --esphome-factory and --pt-addr "
+                  "bootloader starts slot 1; no restore first. Needs a package built with build --tasmota, or with --esphome-factory and --pt-addr "
                   "0x8000 (the table has to be moved: at Shelly's address it would not work) and a readable target slot. The installer writes the table to flash: if it goes wrong, a serial connection and a flash "
                   "dump are needed to bring the device back. Going back to Shelly's firmware afterwards worked on two dev boards (ESPHome OTA of Shelly's app image, then restore; see the docs)")
 
@@ -429,10 +429,131 @@ def _variant_for_size(p, size: int):
     return match
 
 
+def _official_for_build(p, args, wanted) -> Path:
+    """The official ZIP to build from: --official, else the cache, else (with --download) a fresh download."""
+    if args.official:
+        official = args.official
+        if wanted and builder.zip_layout_problems(wanted, builder.require_zip(official, "official ZIP")):
+            raise builder.OtaError(f"--official {official.name} has another flash layout than your partition table "
+                                   f"({wanted.csv_name}). Give the matching package, or build with the matching CSV.")
+    else:
+        official = _cached_official(p, wanted, args.version, args.channel)
+    if official is None:
+        if not args.download:
+            if args.channel == "beta" and not args.version:
+                raise builder.OtaError(f"No beta of {p.name} with the layout needed is cached in "
+                                       f"{firmware.FW_DIR / p.package_name}. Fix: 'ota.py fetch {p.name} --channel beta', "
+                                       "or add --download.")
+            if wanted:
+                raise builder.OtaError(
+                    f"No official {p.name} package with this flash layout ({p.csv_name}, app slot 0x{p.app_slot_size:x}) in "
+                    f"{firmware.FW_DIR / p.package_name}.\n  Fix: 'ota.py fetch {p.name}' gets the newest package, which may "
+                    f"have another layout; an older one: add --from-version <installed version> to that fetch. Or pass "
+                    f"--official <zip>.")
+            raise builder.OtaError(
+                f"No official {p.name} ZIP in {firmware.FW_DIR / p.package_name}. Put one there, pass --official <zip>, "
+                f"run 'ota.py fetch {p.name}', or add --download to build.")
+        official = _fetch_official(p, version=args.version, insecure=args.insecure, cafile=args.cafile,
+                                  channel=args.channel, from_version=args.from_version)
+        if wanted and builder.zip_layout_problems(wanted, official):
+            raise builder.OtaError(f"The package from the update API has another flash layout than your partition table "
+                                   f"({wanted.csv_name}), and no matching one is cached in {firmware.FW_DIR / p.package_name}.")
+    return official
+
+
+def _print_build_result(result, secrets, args, output: Path) -> None:
+    ui.say(f"  base firmware {result.official_version} ({result.official_build_id}), "
+          f"app {result.app_size} bytes, parts {result.parts}")
+    if result.secrets_found == []:
+        ui.say(f"  Credential check OK: none of {len(secrets)} known values found in the image")
+    for w in result.warnings:
+        ui.say(f"  {'WARNING' if w.startswith(('CREDENTIALS', 'BOOTLOADER', 'TASMOTA', 'Credentials were not')) else 'NOTE'}: {w}")
+    if not args.dry_run and result.secrets_found != [] and secrets_check.git_would_track(output):
+        ui.say(f"  WARNING: {output} is inside a git work tree and not ignored there; git add would pick up this package.")
+
+
+def _build_tasmota(args, p, wanted) -> None:
+    """build --tasmota PROJECT.yaml: compile Tasmota with the project's defaults and pack it into the official package."""
+    for value, name in ((args.app, "APP.bin"), (args.compile, "--compile"), (args.esphome_factory, "--esphome-factory"),
+                        (args.esphome_yaml, "--esphome-yaml"), (args.drop or args.drop_fs, "--drop"), (args.pt_addr is not None, "--pt-addr")):
+        if value:
+            raise builder.OtaError(f"--tasmota cannot be combined with {name}.")
+    if args.runner != "auto" or args.image:
+        raise builder.OtaError("--runner and --image only go with --compile (Tasmota is always built with Docker).")
+    for warning in tasmota.check_device(p, args.allow_unsuitable):
+        ui.say(f"WARNING: {warning}")
+    default_env = tasmota.default_environment(p)
+    project = tasmota.load_project(args.tasmota, args.secrets)
+    environment = project.environment or default_env
+    output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, Path("tasmota"), tag=builder.check_tag(args.tag))
+    would_replace = output.exists() and args.output is None and not args.force
+    if would_replace and not args.dry_run:
+        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.")
+    official = _official_for_build(p, args, wanted)
+    secrets, problem = secrets_check.collect(args.tasmota, args.secrets)
+    if problem:
+        secrets = None
+    header = tasmota.override_header(project)
+    ui.say(f"Tasmota project OK ({args.tasmota.name}): {environment}, "
+           f"Wi-Fi {'set' if project.wifi.get('ssid') else 'not set'}, static IP {'set' if project.static_ip else 'not set'}, "
+           f"MQTT {'set' if project.mqtt else 'not set'}")
+    if args.dry_run:
+        ui.say("DRY RUN: nothing compiled and nothing written. A real build compiles Tasmota in Docker (minutes when cold) "
+               f"and writes {output}")
+        return
+    with tempfile.TemporaryDirectory(prefix="free-shelly-tasmota-") as work:
+        (Path(work) / "user_config_override.h").write_text(header, encoding="utf-8")
+        ui.say(f"Compiling Tasmota {project.tag or compile_tasmota.DEFAULT_TAG} ({environment}) ...")
+        done = compile_tasmota.compile_tasmota(Path(work), environment, tag=project.tag or compile_tasmota.DEFAULT_TAG)
+        ui.say(f"Compiled: firmware.bin {done.app.stat().st_size} bytes")
+        if done.bootloader is None:
+            raise builder.OtaError("The Tasmota build produced no bootloader.bin.")
+        result = tasmota.build(p, done.app, done.bootloader, official, output, boot_min_version=args.boot_min_version,
+                               tag=args.tag, secrets=secrets, fail_on_secrets=args.fail_on_secrets)
+    builder.write_report(result)
+    ui.say(f"OK: {result.output}")
+    _print_build_result(result, secrets, args, output)
+
+
+def _build_tasmota_release(args, p, wanted) -> None:
+    """build --tasmota-release [TAG]: pack Tasmota's own release images into the official package, without compiling."""
+    for value, name in ((args.app, "APP.bin"), (args.compile, "--compile"), (args.esphome_factory, "--esphome-factory"),
+                        (args.esphome_yaml, "--esphome-yaml"), (args.drop or args.drop_fs, "--drop"), (args.pt_addr is not None, "--pt-addr"),
+                        (args.tasmota, "--tasmota"), (args.secrets, "--secrets")):
+        if value:
+            raise builder.OtaError(f"--tasmota-release cannot be combined with {name}.")
+    if args.runner != "auto" or args.image:
+        raise builder.OtaError("--runner and --image only go with --compile.")
+    for warning in tasmota.check_device(p, args.allow_unsuitable):
+        ui.say(f"WARNING: {warning}")
+    environment = tasmota.default_environment(p)
+    release = tasmota_release.check_tag(args.tasmota_release)
+    output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, Path("tasmota-release"), tag=builder.check_tag(args.tag))
+    would_replace = output.exists() and args.output is None and not args.force
+    if would_replace and not args.dry_run:
+        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.")
+    official = _official_for_build(p, args, wanted)
+    if args.dry_run:
+        ui.say(f"DRY RUN: nothing downloaded and nothing written. A real build takes {environment} of Tasmota {release} and writes {output}")
+        return
+    images = tasmota_release.fetch(environment, release, download=args.download, say=ui.say)
+    result = tasmota.build(p, images.app, images.bootloader, official, output, boot_min_version=args.boot_min_version,
+                           tag=args.tag, release=release)
+    builder.write_report(result)
+    ui.say(f"OK: {result.output}")
+    _print_build_result(result, None, args, output)
+
+
 def cmd_build(args) -> None:
     p = profile.load_profile(args.device)
     wanted = _layout_for_build(p, args)
     p = wanted or p
+    if args.tasmota_release:
+        return _build_tasmota_release(args, p, wanted)
+    if args.tasmota:
+        return _build_tasmota(args, p, wanted)
+    if args.allow_unsuitable:
+        raise builder.OtaError("--allow-unsuitable only goes with --tasmota or --tasmota-release.")
     if not args.compile and not args.app:
         raise builder.OtaError("Give APP.bin, or --compile YAML to build it from an ESPHome config.")
     if not args.compile and (args.runner != "auto" or args.image):
@@ -469,33 +590,7 @@ def cmd_build(args) -> None:
     drop = tuple(x for x in args.drop.split(",") if x)
     if args.drop_fs:
         drop += ("fs",)
-    if args.official:
-        official = args.official
-        if wanted and builder.zip_layout_problems(wanted, builder.require_zip(official, "official ZIP")):
-            raise builder.OtaError(f"--official {official.name} has another flash layout than your partition table "
-                                   f"({wanted.csv_name}). Give the matching package, or build with the matching CSV.")
-    else:
-        official = _cached_official(p, wanted, args.version, args.channel)
-    if official is None:
-        if not args.download:
-            if args.channel == "beta" and not args.version:
-                raise builder.OtaError(f"No beta of {p.name} with the layout needed is cached in "
-                                       f"{firmware.FW_DIR / p.package_name}. Fix: 'ota.py fetch {p.name} --channel beta', "
-                                       "or add --download.")
-            if wanted:
-                raise builder.OtaError(
-                    f"No official {p.name} package with this flash layout ({p.csv_name}, app slot 0x{p.app_slot_size:x}) in "
-                    f"{firmware.FW_DIR / p.package_name}.\n  Fix: 'ota.py fetch {p.name}' gets the newest package, which may "
-                    f"have another layout; an older one: add --from-version <installed version> to that fetch. Or pass "
-                    f"--official <zip>.")
-            raise builder.OtaError(
-                f"No official {p.name} ZIP in {firmware.FW_DIR / p.package_name}. Put one there, pass --official <zip>, "
-                f"run 'ota.py fetch {p.name}', or add --download to build.")
-        official = _fetch_official(p, version=args.version, insecure=args.insecure, cafile=args.cafile,
-                                  channel=args.channel, from_version=args.from_version)
-        if wanted and builder.zip_layout_problems(wanted, official):
-            raise builder.OtaError(f"The package from the update API has another flash layout than your partition table "
-                                   f"({wanted.csv_name}), and no matching one is cached in {firmware.FW_DIR / p.package_name}.")
+    official = _official_for_build(p, args, wanted)
 
     def run_build(target: Path) -> builder.BuildResult:
         return builder.build(p, args.app, official, target, drop=drop, tag=args.tag, factory=args.esphome_factory,
@@ -515,14 +610,7 @@ def cmd_build(args) -> None:
         result = run_build(output)
         builder.write_report(result)
         ui.say(f"OK: {result.output}")
-    ui.say(f"  base firmware {result.official_version} ({result.official_build_id}), "
-          f"app {result.app_size} bytes, parts {result.parts}")
-    if result.secrets_found == []:
-        ui.say(f"  Credential check OK: none of {len(secrets)} known values found in the image")
-    for w in result.warnings:
-        ui.say(f"  {'WARNING' if w.startswith(('CREDENTIALS', 'BOOTLOADER', 'Credentials were not')) else 'NOTE'}: {w}")
-    if not args.dry_run and result.secrets_found != [] and secrets_check.git_would_track(output):
-        ui.say(f"  WARNING: {output} is inside a git work tree and not ignored there; git add would pick up this package.")
+    _print_build_result(result, secrets, args, output)
 
 
 def _level(args, default: Level) -> Level:
@@ -563,7 +651,7 @@ def _send(args, zip_path: Path, log_name: str | None = None, restoring: bool = F
                         assume_yes=args.yes, dry_run=args.dry_run, force=args.force, user=args.user,
                         password=args.password, watch=args.watch, log_port=args.log_port, ignore_slot=args.ignore_slot,
                         wait=getattr(args, "wait", sender.DEFAULT_WAIT), restoring=restoring, level=level, logfile=logfile,
-                        slot_swap=slot_swap)
+                        slot_swap=slot_swap, accept_no_way_back=getattr(args, "accept_no_way_back", False))
     finally:
         if logfile:
             logfile.close()
@@ -706,6 +794,9 @@ def send_options() -> argparse.ArgumentParser:
                         "or its flash layout is newer than the device's firmware")
     g.add_argument("--ignore-slot", action="store_true",
                    help="send even if the installer would write to a slot that ESPHome's bootloader does not start")
+    g.add_argument("--accept-no-way-back", action="store_true",
+                   help="Tasmota packages: send also when the installer writes to slot 0, from where there is no way back to "
+                        "Shelly over the network")
     g.add_argument("--watch", type=float, default=0, metavar="SEC",
                    help="after the download keep listening up to SEC seconds for the device to confirm the update "
                         "(default: 30 s if the device log shows an update)")
@@ -869,7 +960,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--force", action="store_true", help="overwrite an existing output file")
     ca.set_defaults(func=cmd_ca)
 
-    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --compile YAML) [options]",
+    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --compile YAML | --tasmota YAML | --tasmota-release) [options]",
                  epilog=_epilog("build PlugMG3 app.ota.bin --esphome-factory app.factory.bin", "build"))
     b.add_argument("device", metavar="DEVICE", help=dev_help)
     b.add_argument("app", type=Path, nargs="?", metavar="APP.bin",
@@ -881,6 +972,15 @@ def build_parser() -> argparse.ArgumentParser:
                    help="with --compile: how to run ESPHome; auto = the esphome command, else Docker (default: %(default)s)")
     g.add_argument("--image", metavar="NAME:TAG",
                    help=f"with --compile and Docker: the ESPHome image (default: {compile_.DEFAULT_IMAGE})")
+    g.add_argument("--tasmota", type=Path, metavar="YAML",
+                   help="experimental: compile Tasmota in Docker with the Wi-Fi/IP/MQTT defaults of this project file and pack it "
+                        "into the official package (ESP32-C3 and C6, dev boards only so far; the way back is experimental)")
+    g.add_argument("--tasmota-release", nargs="?", const=compile_tasmota.DEFAULT_TAG, metavar="TAG",
+                   help="experimental: pack Tasmota's own release images (default tag: %(const)s) instead of compiling; no Wi-Fi is "
+                        "set, and --download fetches them from GitHub")
+    g.add_argument("--allow-unsuitable", action="store_true",
+                   help="with --tasmota or --tasmota-release: build also for a device Tasmota is not expected to work on "
+                        "(battery, radar, unsupported LED chip); for tests")
     g = b.add_argument_group("app and bootloader")
     g.add_argument("--esphome-factory", type=Path, metavar="FACTORY.bin",
                    help="also swap in ESPHome's bootloader and a clean otadata from this factory image (same build as "

@@ -137,6 +137,7 @@ Start with the [Step-by-step guide](docs/guide.md). The same pages are on the [d
 | [Device pages](docs/devices) | Config, pins, commands and pitfalls per device |
 | [Commands](docs/commands.md) | All commands and options |
 | [Troubleshooting](docs/troubleshooting.md) · [Recovery over UART](docs/recovery-uart.md) | When something goes wrong |
+| [Tasmota (experimental)](docs/tasmota.md) | Tasmota instead of ESPHome on ESP32-C3 and C6: dev boards only so far |
 | [Bootloader and slots](docs/bootloader-and-slots.md) | Why ESPHome's bootloader is shipped and the app must land in slot 0 |
 | [Developer guide](docs/guide-developers.md) · [CHANGELOG](CHANGELOG.md) · [Roadmap](ROADMAP.md) | Adding devices, what changed, what is planned |
 

@@ -88,8 +88,8 @@ def _describe(label: str, raw: bytes, platform: str) -> str:
     return f"minimum revision byte {value}"
 
 
-def _header_mismatch_message(label: str, mine: bytes, shelly: bytes, platform: str) -> str:
-    return (f"The ESPHome bootloader differs from Shelly's in {label}: your build has {_describe(label, mine, platform)}, "
+def _header_mismatch_message(label: str, mine: bytes, shelly: bytes, platform: str, whose: str = "ESPHome") -> str:
+    return (f"The {whose} bootloader differs from Shelly's in {label}: your build has {_describe(label, mine, platform)}, "
             f"the device's package has {_describe(label, shelly, platform)}.\n"
             f"  Not replacing the bootloader: one with other settings might not start the device.\n"
             f"  Fix: {_HEADER_HINTS[label]}")
