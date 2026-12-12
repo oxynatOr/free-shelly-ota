@@ -15,6 +15,10 @@
     "revision": 2,
     "hash": "db878ba2737a"
   },
+  "DimmerG4US": {
+    "revision": 1,
+    "hash": "67fc826559d4"
+  },
   "DuoBulbG3": {
     "revision": 5,
     "hash": "3067923fb7af"
@@ -150,6 +154,10 @@
   "PlusUni": {
     "revision": 1,
     "hash": "ffc282df7dfa"
+  },
+  "PlusWallDimmer": {
+    "revision": 1,
+    "hash": "2db2a5721c22"
   },
   "PowerStrip": {
     "revision": 2,

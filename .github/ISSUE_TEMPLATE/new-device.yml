@@ -1,6 +1,6 @@
 name: Request a new device
 description: Ask for support for a Shelly that has no profile yet, or offer to test one.
-title: "[New device] <Shelly model>"
+title: "[New device] "
 labels: ["type: device-request"]
 body:
   - type: markdown

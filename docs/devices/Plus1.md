@@ -8,16 +8,17 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen2 / classic ESP32: one relay, dry contact. Partition table at the ESP-IDF default `0x8000`, bootloader at `0x1000`, 80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
+One relay, dry contact. 80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `Plus1` |
-| Flash | 4 MB (bootloader header and partition table) |
-| Official package | 1.7.6 |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x190000` |
+| **State** | 🔬 DevKit-tested |
+| **Profile** | `Plus1` |
+| **Package** | 1.7.6 |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x190000` |
+| **Bootloader address** | `0x1000` |
 
 ## Before you start
 
@@ -28,6 +29,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch Plus1 --insecure
+python ota.py build Plus1 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send Plus1 out/Plus1-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -116,13 +127,17 @@ Please report the file written by `--log-file`, especially the lines `Update tar
 
 ## Way back
 
-`python ota.py restore Plus1` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore Plus1` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
 > [!WARNING]
 > - **Wipes Wi-Fi and settings.** ESPHome opens its own access point or joins the Wi-Fi from your config; if nothing comes up, power-cycle the device ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
-> - **No way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first.
+> - **No sure way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART always brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first.
 > - **The config is yours.** The tool checks the package, not your ESPHome config: pins, relay and limits are your responsibility, and a wrong `ota:`, `api:` or Wi-Fi setting can leave the device unreachable (then only UART helps). Test the config on a dev board first.
 > - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
 

@@ -9,24 +9,30 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-The Italian plug (SNPL-00110IT). Same chip and the same partition layout as the [Plus Plug S](PlusPlugS.md), but **different pins**: do not
-copy a Plus Plug S config.
+The Italian plug (SNPL-00110IT). Same chip and the same partition layout as the [Plus Plug S](PlusPlugS.md), but
+**different pins**: do not copy a Plus Plug S config.
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `PlusPlugIT` |
-| Flash | 4 MB |
-| Official package | 2.0.1 |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x190000` |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
+| **Profile** | `PlusPlugIT` |
+| **Package** | 2.0.1 |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x190000` |
+| **Bootloader address** | `0x1000` |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
 
-> [!NOTE]
-> **Confirmed:** the whole chain ran on a real device, without UART: `send` of a package with `--esphome-factory` from stock 2.0.1
-> (the loader was replaced: `Boot: cur 010003ff, new 00000000, min 010009ff, update? 1`), ESPHome booted, joined the Wi-Fi, and a later
-> ESPHome OTA took effect. The reporter used a profile made with `add-device` from the same official package; it is identical to the one
-> in this repository apart from the name ([#83](https://github.com/oxynatOr/free-shelly-ota/issues/83)).
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `send` with `--esphome-factory` from stock 2.0.1, without UART | ✅ loader replaced (`Boot: cur 010003ff, new 00000000, min 010009ff, update? 1`), ESPHome booted and joined the Wi-Fi ([#83](https://github.com/oxynatOr/free-shelly-ota/issues/83)) |
+| A later ESPHome OTA | ✅ took effect ([#83](https://github.com/oxynatOr/free-shelly-ota/issues/83)) |
+| Relay, button, LEDs, power meter and NTC ([Pins](#pins)) | ✅ checked on the hardware by the reporter ([pienovi](https://github.com/pienovi)) |
+
+The reporter used a profile made with `add-device` from the same official package; it is identical to the one in this repository
+apart from the name.
 
 ## Before you start
 
@@ -37,6 +43,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PlusPlugIT --insecure
+python ota.py build PlusPlugIT app.ota.bin --esphome-factory app.factory.bin --esphome-yaml plusplugit.yaml
+python ota.py send PlusPlugIT out/PlusPlugIT-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -128,14 +144,26 @@ On the reporter's unit the raw log also showed `FW signatures: want 07 got 00` a
 
 ## Notes for this device
 
+- **Factory firmware around 0.11.x?** Read the partition table of your unit before sending ([`inspect`](../commands.md#inspect) and
+  the slot check of `send --dry-run`): one such unit had another table.
+
+<details>
+<summary>The second unit and its partition table</summary>
+
 A second unit (factory firmware 0.11.99) went Shelly, then Tasmota (`mgos32-to-tasmota32`), then ESPHome through Tasmota's firmware upgrade,
 keeping Shelly's two-slot partition table. That route is not part of this tool.
 
 That unit had a different table in flash when read at `0x8000`: app slots of `0x180000` (app_0 at `0x10000`, app_1 at `0x200000`), fs_0 at `0x190000` and fs_1 at `0x380000` (both `0x70000`), and no `aux` or `shelly` partitions. It never went through this tool, so it is not known whether an update to 2.x rewrites the table. If your unit still runs a factory firmware around 0.11.x, read its table before sending ([`inspect`](../commands.md#inspect) and the slot check of `send --dry-run`).
 
+</details>
+
 ## Way back
 
-While Shelly firmware runs: `python ota.py restore PlusPlugIT`. Otherwise [Recovery over UART](../recovery-uart.md).
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PlusPlugIT` sends the official
+> firmware again. Once ESPHome runs, it gets no answer.
 
 ---
 

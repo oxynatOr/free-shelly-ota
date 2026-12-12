@@ -2,23 +2,31 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: untested](https://img.shields.io/badge/state-untested-lightgrey.svg?style=flat-square)
+![State: never flashed](https://img.shields.io/badge/state-never%20flashed-lightgrey.svg?style=flat-square)
 ![Generation: 2](https://img.shields.io/badge/gen-2-lightgrey.svg?style=flat-square)
 ![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
 ![Flash: 16 MB](https://img.shields.io/badge/flash-16%20MB-orange.svg?style=flat-square)
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-A classic ESP32 like the [Plus Plug S](PlusPlugS.md): partition table at the ESP-IDF default `0x8000`, bootloader at `0x1000`, 80 MHz flash frequency. Unlike the other profiles it has **16 MB** flash and a large `emdata` partition.
+80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md). Unlike the other profiles it has **16 MB** flash and a large
+`emdata` partition.
+
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `Pro3EM` |
-| Flash | 16 MB (bootloader header and partition table) |
-| Official package | 2.1.0 (stable channel since 2026-10-14; Bootloader, partition table and filesystem are the same as in 2.0.1) |
-| Partition table | **`0x8000`** (ESP-IDF default) |
-| Bootloader address | `0x1000` |
-| App slot size | `0x200000` |
+| **State** | ⚪ never flashed |
+| **Profile** | `Pro3EM` |
+| **Package** | 2.1.0 (stable) |
+| **Partition table** | **`0x8000`** (ESP-IDF default), app slot `0x200000` |
+| **Bootloader address** | `0x1000` |
+
+> [!NOTE]
+> **Package 2.1.0**
+>
+> - **Stable since 2026-10-14.**
+> - **Same as 2.0.1** in bootloader, partition table and filesystem.
 
 ## Before you start
 
@@ -33,6 +41,16 @@ Check first:
 Also:
 
 - [ ] You have a **full flash backup** (the Pro 3EM may keep meter calibration data in flash, see Notes).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch Pro3EM --insecure
+python ota.py build Pro3EM app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send Pro3EM out/Pro3EM-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -128,13 +146,17 @@ Please report the file written by `--log-file`, especially the lines `Update tar
 
 ## Way back
 
-`python ota.py restore Pro3EM` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore Pro3EM` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
 > [!WARNING]
 > - **Wipes Wi-Fi and settings.** ESPHome opens its own access point or joins the Wi-Fi from your config; if nothing comes up, power-cycle the device ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
-> - **No way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first.
+> - **No sure way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART always brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first.
 > - **The config is yours.** The tool checks the package, not your ESPHome config: pins, relay and limits are your responsibility, and a wrong `ota:`, `api:` or Wi-Fi setting can leave the device unreachable (then only UART helps). Test the config on a dev board first.
 > - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
 

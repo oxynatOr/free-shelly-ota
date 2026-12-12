@@ -8,15 +8,14 @@
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-Gen3 / ESP32-C3.
+## At a glance
 
 | Fact | Value |
 | --- | --- |
-| Profile | `DimmerG3` |
-| Flash | 8 MB |
-| Official package | 2.0.1 |
-| Partition table | `0x10000` |
-| App slot size | `0x300000` |
+| **State** | 🔬 DevKit-tested |
+| **Profile** | `DimmerG3` |
+| **Package** | 2.0.1 |
+| **Partition table** | `0x10000`, app slot `0x300000` |
 
 ## Before you start
 
@@ -27,6 +26,16 @@ Check first:
 - [ ] the device can reach this PC: same network, port 8000 (`--port`) not blocked
 - [ ] your ESPHome config uses the partition table below and is compiled
 - [ ] a UART adapter is at hand as your way back ([Recovery over UART](../recovery-uart.md))
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch DimmerG3 --insecure
+python ota.py build DimmerG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
+python ota.py send DimmerG3 out/DimmerG3-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -99,19 +108,34 @@ In the `--watch` log look for these lines, in this order:
 
 ## Notes for this device
 
-No device-specific findings yet. Please report the `--watch` log, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+> [!WARNING]
+> **Flashing gets ESPHome onto the ESP32-C3; dimming is not confirmed on this device.** The profile covers the update path, not the
+> light output. The dimming runs on a separate STM32 co-processor behind a UART. In the package its firmware is byte-identical to
+> the one of the [Dimmer Gen4](DimmerG4.md) (all cached versions), and on the [Dimmer Gen4 US](DimmerG4US.md) the pins and the protocol
+> were measured on a real unit; on this Gen3 dimmer nobody has checked them, so do not assume they are the same.
+>
+> **Do not use ESPHome's `shelly_dimmer` light on it.** It is written for the Gen1 Dimmer 2 and its own STM32 firmware, and with
+> `firmware: update: true` it writes a different firmware into the STM32; ESPHome's page says there is no way back to the stock STM32
+> firmware at the time of writing. Without a working link the lamp may not be controllable from ESPHome at all. Flash only as an
+> experiment, with a [UART adapter](../recovery-uart.md) ready.
+
+No device-specific findings yet. Please report the `--watch` log and whether the light can be switched or dimmed, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
 
 The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly's loader 1.0.3, which would otherwise skip ESPHome's bootloader (`update? 0`).
 
 ## Way back
 
-`python ota.py restore DimmerG3` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore DimmerG3` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
 > [!WARNING]
 > - **Wipes Wi-Fi and settings.** ESPHome opens its own access point or joins the Wi-Fi from your config; if nothing comes up, power-cycle the device ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
-> - **No way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first if you can.
+> - **No sure way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART always brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first if you can.
 > - **The config is yours.** The tool checks the package, not your ESPHome config: pins, relay and limits are your responsibility, and a wrong `ota:`, `api:` or Wi-Fi setting can leave the device unreachable (then only UART helps). Test the config on a dev board first.
 > - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
 

@@ -10,3 +10,6 @@ Shelly is a trademark of Allterco Robotics. ESPHome, Espressif, Schneider Electr
 and all other names are trademarks of their respective owners. This project is not
 affiliated with or endorsed by any of them; the Apache License 2.0 (section 6) grants
 no rights to use their names or marks.
+
+Exception: experimental/gen1/components/gen1_ota/gen1_ota_backend.cpp and .h are derived in part from ESPHome's
+ota_backend_esp8266 (GPL-3.0) and are licensed GPL-3.0-or-later (see the SPDX line in each file).

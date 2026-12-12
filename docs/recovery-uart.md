@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Commands](commands.md#restore) · [Troubleshooting](troubleshooting.md)
 
-[🪜 Steps](#steps) · [🚫 Not a way back](#not-a-way-back-pushing-the-official-app-over-esphome-ota)
+[🪜 Steps](#steps) · [🚫 No sure way back](#no-sure-way-back-pushing-the-official-app-over-esphome-ota)
 
 The official package is also a way back for a device that no longer boots (or runs something else). Its `manifest.json` says
 where every part goes; the parts can be written over UART with `esptool`. This brought a Shelly Plus Plug S (V2 hardware,
@@ -128,12 +128,12 @@ If you have a module (CP2102, CH340, FT232RL, CH9102) the steps are the same, ex
 the device's `RX` and its `RX` to the device's `TX` (crossed, because a module names its pins from its own point of view); and a 3.3 V
 / 5 V switch or solder jumper on the module must be on **3.3 V**. Leave `5V`/`VBUS` unconnected.
 
-## Not a way back: pushing the official app over ESPHome OTA
+## No sure way back: pushing the official app over ESPHome OTA
 
 > [!NOTE]
-> One exception was seen: on an ESP32-C6 dev board (`S1PMG4`) the pushed official app started, committed its boot state after 90 s and then accepted `restore`. See [the way back over the network](slot-swap.md#the-way-back-over-the-network-seen-on-two-boards). The Plug M Gen3 case below did not.
+> It did work in some cases: on ESP32-C6 and ESP32-C3 dev boards (`S1PMG4`, `S1PMG3`, `PlugSG3`, `S1G3`) and, from the reporter's notes, once on a real 2PM Gen3. See [the way back over the network](slot-swap.md#the-way-back-over-the-network-seen-on-two-boards). The Plug M Gen3 case below did not.
 
-A device that runs ESPHome accepts the official *app image* through ESPHome's own OTA and boots it, but that is no way back.
+A device that runs ESPHome accepts the official *app image* through ESPHome's own OTA and boots it, but do not count on that as a way back.
 ESP-IDF's OTA writes `otadata` in its own format, and the Shelly app only reads its own (`SH0S`, the `boot_state.bin` of the
 package). On a Plug M Gen3 it stops with `no valid boot state!` and `ShOS init failed: -32` and restarts in a loop (with
 ESPHome's OTA rollback on, the bootloader returns to ESPHome after the first restart instead). `restore` never gets a chance to

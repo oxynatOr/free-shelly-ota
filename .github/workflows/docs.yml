@@ -41,6 +41,9 @@ jobs:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages             # GitHub Pages takes one deployment at a time: a second merge waits instead of failing
+      cancel-in-progress: false
     permissions:
       pages: write
       id-token: write

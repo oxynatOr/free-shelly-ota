@@ -1,0 +1,31 @@
+name: Feature or improvement
+description: Suggest a new function or an improvement of the tool.
+title: "[Feature] "
+labels: ["type: enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a flash that went wrong on a device, please use **Device report**; for a model without a profile, **Request a new device**.
+
+        Remove Wi-Fi names and passwords, API keys, the device cloud key (`key=...`) and MAC addresses from everything you paste.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The situation or the step that is hard today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like instead?
+      description: A command, an option or a message, as you imagine it. A rough idea is fine.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What do you do today instead?
+    validations:
+      required: false

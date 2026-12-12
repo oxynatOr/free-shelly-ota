@@ -17,7 +17,7 @@ from shelly_ota import profile  # noqa: E402
 ROOT = profile.MODULE_DIR
 README = ROOT / "README.md"
 DEVICE_OVERVIEW = ROOT / "docs" / "devices" / "README.md"
-STATES = ("✅", "🟡", "🔬", "🧪")
+STATES = ("✅", "🟡", "🔬", "⚪")
 IMAGE_SUFFIXES = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".bmp"}
 
 
@@ -92,7 +92,7 @@ class ReadmeTests(unittest.TestCase):
                 if m:
                     cur = target.setdefault(m.group(1), {"chip": m.group(2), "rows": [], "counts": None}) if m.group(1) != "Gen1" else None
                     if path == README and cur is not None:
-                        counts = re.search(r"(\d+) profiles: ✅ (\d+) · 🟡 (\d+) · 🔬 (\d+) · 🧪 (\d+)", line)
+                        counts = re.search(r"(\d+) profiles: ✅ (\d+) · 🟡 (\d+) · 🔬 (\d+) · ⚪ (\d+)", line)
                         cur["counts"] = [int(g) for g in counts.groups()]
                     continue
                 if path == DEVICE_OVERVIEW and line.startswith("#"):
@@ -120,10 +120,10 @@ class ReadmeTests(unittest.TestCase):
             self.assertIn(symbol, STATES, name)
 
     def test_summary_line_matches_the_table(self):
-        m = re.search(r"\*\*(\d+) profiles:\*\* ✅ (\d+) confirmed · 🟡 (\d+) partly checked · 🔬 (\d+) DevKit-tested · 🧪 (\d+) untested", self.text)
+        m = re.search(r"\*\*(\d+) profiles:\*\* ✅ (\d+) confirmed · 🟡 (\d+) partly checked · 🔬 (\d+) DevKit-tested · ⚪ (\d+) never flashed", self.text)
         self.assertIsNotNone(m, "summary line above the device table is missing or changed its form")
         symbols = list(self.overview.values())
-        expected = (len(symbols), symbols.count("✅"), symbols.count("🟡"), symbols.count("🔬"), symbols.count("🧪"))
+        expected = (len(symbols), symbols.count("✅"), symbols.count("🟡"), symbols.count("🔬"), symbols.count("⚪"))
         self.assertEqual(tuple(int(g) for g in m.groups()), expected)
 
     def test_relative_links_and_images_exist(self):
@@ -142,17 +142,19 @@ class ReadmeTests(unittest.TestCase):
 
 
 SECTIONS = ("Before you start", "ESPHome config", "Pins", "Flash it", "What to expect", "Notes for this device", "Way back")
-BADGE = {"✅": "state-confirmed-", "🟡": "state-partly%20checked-", "🔬": "state-devkit%20tested-", "🧪": "state-untested-"}
+BADGE = {"✅": "state-confirmed-", "🟡": "state-partly%20checked-", "🔬": "state-devkit%20tested-", "⚪": "state-never%20flashed-"}
 
 
 class DevicePageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pages = sorted(p for p in (ROOT / "docs" / "devices").glob("*.md") if p.name != "README.md")
+        # Pages of devices that ota.py does not handle (Gen1, no profile) carry the "not in ota.py" route badge and follow their own frame.
+        cls.pages = sorted(p for p in (ROOT / "docs" / "devices").glob("*.md")
+                           if p.name != "README.md" and "route-not%20in%20ota.py" not in p.read_text(encoding="utf-8"))
         cls.states = _table_states(DEVICE_OVERVIEW, state_cell=4)
 
     def _profiles(self, text):
-        m = re.search(r"(?m)^\| Profile \| (.+) \|$", text)
+        m = re.search(r"(?m)^\| (?:\*\*)?Profile(?:\*\*)? \| (.+) \|$", text)
         self.assertIsNotNone(m, "no Profile row")
         return re.findall(r"`([\w-]+)`", m.group(1))
 
@@ -174,7 +176,7 @@ class DevicePageTests(unittest.TestCase):
     # The pages repeat them on purpose; this test keeps the copies from drifting apart.
     SAFETY_WIPES = ("> - **Wipes Wi-Fi and settings.** ESPHome opens its own access point or joins the Wi-Fi from your config; if nothing comes up, "
                     "power-cycle the device ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).")
-    SAFETY_BACK = ("> - **No way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART brings Shelly OS back "
+    SAFETY_BACK = ("> - **No sure way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART always brings Shelly OS back "
                    "([Recovery over UART](../recovery-uart.md)). Take a flash backup first")
     SAFETY_CONFIG = ("> - **The config is yours.** The tool checks the package, not your ESPHome config: pins, relay and limits are your responsibility, and a wrong `ota:`, `api:` or Wi-Fi setting can leave the device unreachable (then only UART helps). Test the config on a dev board first.")
     SAFETY_REPORT = ("> - **Flashed it? Tell us,** also when it worked: "
@@ -190,7 +192,7 @@ class DevicePageTests(unittest.TestCase):
             self.assertIn(self.SAFETY_CONFIG, box, page.name)
             self.assertIn(self.SAFETY_REPORT, box, page.name)
             if page.name in self.FLASHED_WITHOUT_UART:
-                self.assertNotIn("No way back over the network", box, page.name)
+                self.assertNotIn("way back over the network** once", box, page.name)
             else:
                 self.assertIn(self.SAFETY_BACK, box, page.name)
 
@@ -234,9 +236,42 @@ class DevicePageTests(unittest.TestCase):
             linked = set(re.findall(r"https://devices\.esphome\.io/devices/([^/)\s]+)/", text))
             if not linked:
                 continue
-            rows = re.findall(r"(?m)^\| ESPHome device page \| \[[^\]]+\]\(https://devices\.esphome\.io/devices/([a-z0-9-]+)/\)", text)
+            rows = re.findall(r"(?m)^\| (?:\*\*)?ESPHome device page(?:\*\*)? \| \[[^\]]+\]\(https://devices\.esphome\.io/devices/([a-z0-9-]+)/\)", text)
             self.assertEqual(len(rows), 1, f"{page.name}: one ESPHome device page row")
             self.assertEqual(linked, {rows[0]}, f"{page.name}: all links go to the page of the row")
+
+    def test_the_quick_path_comes_after_the_checklist(self):
+        """Three commands at the top invite skipping the checks: the quick path sits behind the checklist, inside 'Before you start'."""
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            section = text.split("## Before you start\n\n", 1)[1].split("\n## ", 1)[0]
+            self.assertIn("### Quick path", section, page.name)
+            self.assertLess(section.rindex("- [ ] "), section.index("### Quick path"), page.name)
+
+    def test_every_page_starts_with_the_card(self):
+        """The facts a reader decides on stand in one table, in front of the checklist."""
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            self.assertIn("## At a glance\n\n| Fact | Value |\n", text, page.name)
+            card = text.split("## At a glance\n", 1)[1].split("\n## ", 1)[0]
+            for row in ("State", "Profile", "Package", "Partition table"):
+                self.assertIn(f"\n| **{row}** | ", card, f"{page.name}: {row} row")
+            self.assertLess(text.index("## At a glance"), text.index("## Before you start"), page.name)
+
+    def test_the_way_back_says_that_restore_is_not_one(self):
+        for page in self.pages:
+            section = page.read_text(encoding="utf-8").split("## Way back\n", 1)[1].split("\n---\n", 1)[0]
+            self.assertRegex(section, r"`restore` (is a reset, not a way back|alone is not a way back)", page.name)
+
+    def test_the_card_and_the_what_ran_table_agree_with_the_state(self):
+        """'At a glance' names the state of the overview; 'What ran on real hardware' stands exactly on the pages that have a record."""
+        for page in self.pages:
+            text = page.read_text(encoding="utf-8")
+            state = self.states[self._profiles(text)[0]]
+            row = re.search(r"(?m)^\| \*\*State\*\* \| (\S+) ", text)
+            self.assertIsNotNone(row, f"{page.name}: no State row")
+            self.assertEqual(row.group(1), state, page.name)
+            self.assertEqual("## What ran on real hardware" in text, state in ("✅", "🟡"), f"{page.name}: what ran, state {state}")
 
     def test_flash_commands_use_the_profile_of_the_page(self):
         for page in self.pages:

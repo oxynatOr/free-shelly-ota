@@ -17,7 +17,7 @@ ESPHome image, and tells the running Shelly firmware to install that "update". N
 Read this, then decide:
 
 - **It is experimental.** Only the devices marked ✅ in the [device table](devices/README.md#devices) ran the whole chain on real hardware. 🟡 means part of it is
-  unchecked, 🔬 means it ran on a dev board only, 🧪 means nobody has flashed it.
+  unchecked, 🔬 means it ran on a dev board only, ⚪ means nobody has flashed it.
 - **Warranty.** Third-party firmware voids it.
 - **The ESPHome config is yours.** This tool checks the package (partition table, offset, size, bootloader), not whether your config works or is safe. A wrong
   `ota:`, `api:` or Wi-Fi setting can leave the device unreachable, and then only UART helps. Test the config first, ideally on a dev board.
@@ -273,7 +273,7 @@ Start with `--log-file`, it is the answer to most questions. Quick map:
 Rules for a failure:
 
 - **Do not send again and again.** Read the log first. A second send on a half-written device can make it worse.
-- **Do not push the official app through ESPHome OTA** as a way back; it does not boot ([why](recovery-uart.md#not-a-way-back-pushing-the-official-app-over-esphome-ota)).
+- **Do not count on pushing the official app through ESPHome OTA** as a way back; on a real Plug M Gen3 it did not boot ([why](recovery-uart.md#no-sure-way-back-pushing-the-official-app-over-esphome-ota)).
 - If the device was dead after an update, a **UART log** says what runs. Read it before you write anything.
 
 ## 11. The way back to Shelly OS
@@ -289,7 +289,7 @@ A device brought back this way reports Shelly OS loader 1.0.3. The profile's `bo
 
 ## 12. Tell us how it went
 
-Also when it worked. This is how 🧪 devices turn into ✅.
+Also when it worked. This is how ⚪ devices turn into ✅.
 
 1. Run `python ota.py --version` and keep the output.
 2. Attach the `--log-file` file, **after removing** Wi-Fi passwords, keys, the cloud key and MAC addresses.

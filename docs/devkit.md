@@ -39,6 +39,7 @@ The chip family must match and the flash must hold the whole partition table of 
 | `PlusPMMini` | Plus PM Mini | ESP32-C3 | 4 MiB | ESP32-C3 board with 4 MB |
 | `PlusPlugUK` | Plus Plug UK | ESP32 | 4 MiB | classic ESP32 board, 4 MB |
 | `PlusRGBWPM` | Plus RGBW PM | ESP32 | 4 MiB | classic ESP32 board, 4 MB |
+| `PlusWallDimmer` | Plus Wall Dimmer | ESP32 | 4 MiB | classic ESP32 board, 4 MB |
 | `Pro1` | Pro 1 | ESP32 | 8 MiB | classic ESP32 board with 8 MB |
 | `Pro1PM` | Pro 1PM | ESP32 | 8 MiB | classic ESP32 board with 8 MB |
 | `Pro2` | Pro 2 | ESP32 | 8 MiB | classic ESP32 board with 8 MB |
@@ -79,6 +80,7 @@ The chip family must match and the flash must hold the whole partition table of 
 | `S2LG4` | 2L Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `I4G4` | i4 Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `DimmerG4` | Dimmer Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
+| `DimmerG4US` | Dimmer Gen4 US | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `Dimmer0110VPMG4` | Dimmer 0/1-10V PM Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `EMG4` | EM Gen4 | ESP32-C6 | 16 MiB | ESP32-C6 board with 16 MB |
 | `Mini1G4` | 1 Mini Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
@@ -141,7 +143,7 @@ The chip family must match and the flash must hold the whole partition table of 
 - **eFuse.** The updater logs `BURN BLOCK3` when it installs a package without Shelly's signature. That cannot be undone on that chip. Read `espefuse summary` first: on the classic ESP32, BLOCK3 may carry calibration data or a custom MAC.
 - **No device data.** The partitions `shelly` and `aux` (identity and calibration) stay blank, NVS is empty. The Shelly app may start without them or may not.
 - **No hardware.** There is no relay, meter or button; the app may log errors for them. Relay, LED and sensor behavior cannot be tested this way.
-- **Chip and flash.** A C6 device needs a C6 board, the Pro 3EM a classic ESP32 with 16 MB. Without such a board that profile stays untested.
+- **Chip and flash.** A C6 device needs a C6 board, the Pro 3EM a classic ESP32 with 16 MB. Without such a board that profile stays ⚪.
 - **Shelly's firmware.** The image contains it. It is made locally from your cache, lies in `out/` (git-ignored) and must not be shared or uploaded; an image made with `--zip` from your own build can also hold your Wi-Fi data.
 
 ## Seen on a board

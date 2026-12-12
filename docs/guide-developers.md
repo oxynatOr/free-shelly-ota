@@ -99,7 +99,7 @@ A git worktree without its own `fw/` takes the cache of the main checkout.
 
 The rules are in [CONTRIBUTING.md](../CONTRIBUTING.md): evidence for every hardware claim (and *not confirmed* for unmeasured pins), no private data, no dumps, ZIPs or firmware in the repository, credits for reporters, the breaking-change statement, opt-in for risky behavior, English docs, and the rule for AI-assisted work. Read it before your first pull request. What follows is what needs project context.
 
-- **States.** ✅ means the whole chain ran on real hardware, 🟡 flashed but part unchecked, 🔬 ran on a dev board, 🧪 builds only. Do not raise a state without a report or log that shows it. The README and the device overview must agree (`test_readme.py`).
+- **States.** ✅ means the whole chain ran on real hardware, 🟡 flashed but part unchecked, 🔬 ran on a dev board, ⚪ builds only. Do not raise a state without a report or log that shows it. The README and the device overview must agree (`test_readme.py`).
 - **Observed or assumed.** Separate what was seen ("seen on one unit") from what was read from firmware or assumed. Name the number of units.
 - **Results go in their tables:** dev-board runs in `docs/devkit-runs.md`, field results on the device page, each with date, device or board, and what the log showed.
 - **Other people's devices.** Before you build or recommend a package, compare the installed loader with the package's `boot_min_version` ([Bootloader and slots](bootloader-and-slots.md)). A package that skips the bootloader looks fine and fails later. Be stricter for devices you cannot reach.
@@ -137,9 +137,9 @@ Goal: a profile, its partition table, a device page, a place in the lists, and a
    equals `app_slot_size`.
 6. **Run `python ota.py profiles --update-lock`** and commit `devices/profiles.lock` with the profile.
 7. **Build a test package** with a minimal ESPHome config (copy the structure of a similar device page) and run `inspect --device`. It must verify.
-8. **Write the device page** `docs/devices/<Profile>.md`. Copy a similar page (for example `PlugMG3.md`) and keep its sections: facts table, state badges, *Before you start*,
-   *ESPHome config*, *Pins*, *Flash it*, *What to expect*, *Way back*, the warning block. Mark the state 🧪 and every unmeasured pin "not confirmed". Do not copy log lines from
-   another device.
+8. **Write the device page** `docs/devices/<Profile>.md`. Copy a similar page of the same state and keep its sections: state badges, the card *At a glance*, *Before you start* with
+   the *Quick path* behind the checklist, *ESPHome config*, *Pins*, *Flash it*, *What to expect*, *Notes for this device*, *Way back*, the warning block. *What ran on real
+   hardware* only on a page with a record (✅ or 🟡). Mark the state ⚪ and every unmeasured pin "not confirmed". Do not copy log lines from another device.
 9. **Add the device to the lists:**
    - the overview table in `docs/devices/README.md` (profile, chip, table offset, slot size, state, note),
    - `devices/README.md` (profile table),
@@ -175,7 +175,7 @@ Each rung proves more and costs more. State the rung in the PR and on the device
 
 | Rung | What you do | What it proves | State |
 | --- | --- | --- | --- |
-| 1 | `build` + `inspect --device` | The package is well formed and fits | 🧪 |
+| 1 | `build` + `inspect --device` | The package is well formed and fits | ⚪ |
 | 2 | [DevKit](devkit.md): `ota.py devkit <Profile>`, flash a spare board, `send` | The installer, the bootloader swap, the slot logic and the log run | 🔬 |
 | 3 | Real device over OTA | The chain works on the hardware | 🟡 |
 | 4 | Real device: relay, meter, button, LED, a second OTA | The device really works | ✅ |
@@ -239,7 +239,7 @@ Semantic Versioning; 0.x is experimental. The version is `__version__` in `shell
 
 1. Create `release/x.y.z` from `main`.
 2. Move `[Unreleased]` in `CHANGELOG.md` to `## [x.y.z] - YYYY-MM-DD` and add a **Summary** with the breaking and visible changes, even when there are none. Update the counts
-   in the README (`N profiles: ✅ … 🟡 … 🔬 … 🧪 …`) and `ROADMAP.md` state line.
+   in the README (`N profiles: ✅ … 🟡 … 🔬 … ⚪ …`) and `ROADMAP.md` state line.
 3. Raise `__version__`.
 4. Run the whole suite with the firmware cache, then `python ota.py profiles` (the lock must be clean).
 5. Update `docs/versions.md` only if the version format changed.
@@ -266,7 +266,7 @@ Semantic Versioning; 0.x is experimental. The version is `__version__` in `shell
 - [ ] `partitions/<Profile>-stock.csv` (and one CSV per further layout), offset and slot size match
 - [ ] `profiles.lock` updated
 - [ ] Test package builds, `inspect --device` clean
-- [ ] Device page with 🧪, pins "not confirmed" unless measured
+- [ ] Device page with ⚪, pins "not confirmed" unless measured
 - [ ] Lists updated (devices overview, profile table, issue form, README if ✅/🟡, devkit table)
 - [ ] CHANGELOG entry with the breaking statement and thanks
 - [ ] Tests pass with the firmware cache; no secrets, dumps or ZIPs in the diff

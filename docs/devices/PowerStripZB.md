@@ -11,15 +11,16 @@
 
 The Zigbee firmware variant of the [Power Strip 4 Gen4](PowerStrip.md): same hardware, listed under `alt` in the update reply of `PowerStrip`. The profile has `parent: PowerStrip`.
 
+## At a glance
+
 | Fact | Value |
 | --- | --- |
-| Profile | `PowerStripZB` |
-| Flash | 8 MB |
-| Official package | 2.1.0 (stable since 2026-10-14; Bootloader, partition table and filesystem are the same as in 2.0.1) |
-| Partition table | `0x10000` |
-| App slot size | `0x300000` |
-| ESPHome device page | [Shelly Power Strip 4 Gen4](https://devices.esphome.io/devices/shelly-power-strip-4-gen4/) (the same hardware as `PowerStrip`) |
-| Bootloader `min_version` | `1.0.9` (set in the profile) |
+| **State** | 🔬 DevKit-tested |
+| **Profile** | `PowerStripZB` |
+| **Package** | 2.1.0 (stable since 2026-10-14; Bootloader, partition table and filesystem are the same as in 2.0.1) |
+| **Partition table** | `0x10000`, app slot `0x300000` |
+| **ESPHome device page** | [Shelly Power Strip 4 Gen4](https://devices.esphome.io/devices/shelly-power-strip-4-gen4/) (the same hardware as `PowerStrip`) |
+| **Bootloader `min_version`** | `1.0.9` (set in the profile) |
 
 ## Before you start
 
@@ -34,6 +35,16 @@ Check first:
 Also:
 
 - [ ] The device runs the Zigbee firmware (it reports the app name `PowerStripZB`).
+
+### Quick path
+
+Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
+
+```
+python ota.py fetch PowerStripZB --insecure
+python ota.py build PowerStripZB app.ota.bin --esphome-factory app.factory.bin --esphome-yaml shelly-power-strip-gen4.yaml
+python ota.py send PowerStripZB out/PowerStripZB-app-<date>.zip --ip <device IP>
+```
 
 ## ESPHome config
 
@@ -93,13 +104,17 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Way back
 
-`python ota.py restore PowerStripZB` sends the official firmware back while Shelly firmware still runs.
+From ESPHome, [UART](../recovery-uart.md) and your flash backup are the way back.
+
+> [!NOTE]
+> `restore` is a reset, not a way back: while Shelly's firmware still runs, `python ota.py restore PowerStripZB` sends the official
+> firmware again. Once ESPHome's bootloader runs, it gets no answer.
 
 ---
 
 > [!WARNING]
 > - **Wipes Wi-Fi and settings.** ESPHome opens its own access point or joins the Wi-Fi from your config; if nothing comes up, power-cycle the device ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
-> - **No way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first if you can.
+> - **No sure way back over the network** once ESPHome's bootloader runs: `restore` gets no answer, only UART always brings Shelly OS back ([Recovery over UART](../recovery-uart.md)). Take a flash backup first if you can.
 > - **The config is yours.** The tool checks the package, not your ESPHome config: pins, relay and limits are your responsibility, and a wrong `ota:`, `api:` or Wi-Fi setting can leave the device unreachable (then only UART helps). Test the config on a dev board first.
 > - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
 
