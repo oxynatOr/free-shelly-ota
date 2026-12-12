@@ -68,12 +68,12 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 
 ## Supported devices
 
-**62 profiles:** ✅ 15 confirmed · 🟡 7 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
+**63 profiles:** ✅ 16 confirmed · 🟡 7 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
 
 Click a device for its page. Open a generation to see its devices: up to five that ran on real hardware, confirmed (✅) ones first, then partly checked (🟡). The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
 <details>
-<summary><b>Gen2 (ESP32)</b>: 18 profiles: ✅ 3 · 🟡 2 · 🔬 4 · ⚪ 9</summary>
+<summary><b>Gen2 (ESP32)</b>: 19 profiles: ✅ 4 · 🟡 2 · 🔬 4 · ⚪ 9</summary>
 
 ![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
 
@@ -82,10 +82,10 @@ Click a device for its page. Open a generation to see its devices: up to five th
 | [Plus Plug S (V2 hardware, Gen2)](docs/devices/PlusPlugS.md) | ✅ |
 | [Plus Plug IT (Gen2)](docs/devices/PlusPlugIT.md) | ✅ |
 | [Plus RGBW PM (Gen2)](docs/devices/PlusRGBWPM.md) | ✅ |
+| [Plus Wall Dimmer (US, Gen2)](docs/devices/PlusWallDimmer.md) | ✅ |
 | [Plus i4 / i4 DC (Gen2)](docs/devices/PlusI4.md) | 🟡 |
-| [Plus Uni (Gen2)](docs/devices/PlusUni.md) | 🟡 |
 
-All 18 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
+All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
 
 </details>
 

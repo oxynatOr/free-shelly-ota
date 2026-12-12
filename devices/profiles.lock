@@ -155,6 +155,10 @@
     "revision": 1,
     "hash": "ffc282df7dfa"
   },
+  "PlusWallDimmer": {
+    "revision": 1,
+    "hash": "2db2a5721c22"
+  },
   "PowerStrip": {
     "revision": 2,
     "hash": "7ca7d0c0d4b2"
