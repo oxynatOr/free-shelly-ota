@@ -9,7 +9,15 @@ A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (dra
 
 ## What does not work yet
 
-The plug's own network as a fallback is flaky on the ESP8266. With a configuration that has a WiFi client and `ap:`, ESPHome 2026.10.0 starts it after about 90 seconds, but keeps retrying your WiFi at the same time and restarts the radio every few seconds, which takes the network down again. On the bench it was reachable in about one of six tries. So check the WiFi name and password twice before you send an image; if they are wrong, the safe way back is UART and the backup.
+The plug's own network as a fallback is flaky on the ESP8266 with ESPHome's defaults. With a WiFi client and `ap:`, the fallback network
+starts after about 90 seconds, but ESPHome keeps retrying your WiFi at the same time and restarts the radio about every 12 seconds, which
+takes the network down again. **`gen1_ota: exclusive_ap: true` fixes this** (needs ESPHome 2026.11 or newer, off by default): while the
+fallback network is up, the WiFi is not tried. On the dev board (D1 mini class, ESPHome 2026.11.3, a WiFi that does not exist) a PC got
+9 % of its pings answered without the option (29 of 325, about 9 minutes) and 94 % with it while the network was open (266 of 283), and
+one `push` through that network installed an image. Not tried on a real device, and the return to a WiFi that comes back was not measured.
+The price: after 5 minutes (15 with a client connected) the network pauses for about 90 seconds to try your WiFi again, so a plug can
+take some minutes longer to come back after a router outage. `captive_portal:` also stops most retries in ESPHome, but it makes the Plug S
+image too large (444,240 bytes, the receiver takes 425,984). Check the WiFi name and password twice before you send an image anyway.
 
 ESPHome's own wireless install needs `gen1_ota: esphome_ota: true` (see "Updating with ESPHome's own tools" below, experimental).
 Without it, updates go through this folder's tool (`gen1_ota.py send` or `push`). In both cases a config must keep `gen1_ota:` and
@@ -102,6 +110,7 @@ gen1_ota:
   password: !secret gen1_ota_password   # at least 8 characters
   # port: 8267
   # confirm_after: 10s
+  # exclusive_ap: true    # reliable fallback network, needs ESPHome 2026.11 (see above)
 ```
 
 Build as usual (`esphome compile`). The ESPHome build produces `firmware.bin` (eboot + sketch) and `firmware.ota.bin`
