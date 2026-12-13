@@ -345,6 +345,95 @@ class DataTests(unittest.TestCase):
             webdata.package_summary(made_up_package(self.tmp), "PlugMG3")          # another model's package
 
 
+class Stage3ArgumentTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        for name in ("a.yaml", "b.yml", "ca.pem", "f.bin"):
+            (self.tmp / name).write_bytes(b"x")
+
+    def parsed(self, action, form):
+        return ota.build_parser().parse_args(webui.job_arguments(action, {"device": "PlugMG3", **form}))
+
+    def test_compile(self):
+        for name in ("a.yaml", "b.yml"):
+            args = self.parsed("compile", {"yaml": str(self.tmp / name), "tag": "x", "replace": True})
+            self.assertEqual((args.compile.name, args.app, args.esphome_factory, args.tag, args.force, args.download),
+                             (name, None, None, "x", True, False))
+        for yaml in ("", str(self.tmp / "f.bin"), "--runner=docker"):
+            with self.assertRaises(webui.BadRequest):
+                webui.job_arguments("compile", {"device": "PlugMG3", "yaml": yaml})
+
+    def test_fetch_checks_tls_unless_told_not_to(self):
+        plain = self.parsed("fetch", {})
+        self.assertEqual((plain.insecure, plain.cafile, plain.refresh, plain.channel), (False, None, True, "stable"))
+        self.assertFalse(self.parsed("fetch", {"insecure": "yes"}).insecure)          # only a real tick
+        self.assertTrue(self.parsed("fetch", {"insecure": True}).insecure)
+        both = self.parsed("fetch", {"insecure": True, "cafile": str(self.tmp / "ca.pem"), "beta": True,
+                                     "from_version": "1.4.4"})
+        self.assertEqual((both.insecure, both.cafile.name, both.channel, both.from_version),
+                         (False, "ca.pem", "beta", "1.4.4"))                           # the CA file wins
+        for form in ({"from_version": "--insecure"}, {"from_version": "x"}, {"cafile": str(self.tmp / "f.bin")}):
+            with self.subTest(form=form), self.assertRaises(webui.BadRequest):
+                webui.job_arguments("fetch", {"device": "PlugMG3", **form})
+
+    def test_ca(self):
+        self.assertEqual(webui.job_arguments("ca", {}), ["ca"])
+
+
+class Stage3DataTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_add_on_block_for_every_profile_and_layout(self):
+        for name in profile.list_devices():
+            layouts = webdata.esp32(name)
+            self.assertEqual(len(layouts), len(profile.load_profile(name).variants()), name)
+            for layout in layouts:
+                self.assertIn(f"  partitions: {layout['csv_name']}\n", layout["block"])
+                self.assertIn("app_0", layout["csv"])
+
+    def test_skeleton_writes_config_and_csv_and_replaces_nothing(self):
+        made = webdata.start_skeleton("PlugMG3", str(self.tmp), "my-plug")
+        self.assertEqual(Path(made["yaml"]), self.tmp.resolve() / "my-plug.yaml")
+        self.assertIn("wifi_ssid", made["missing_secrets"])
+        self.assertTrue((self.tmp / "PlugMG3-stock.csv").is_file())
+        (self.tmp / "my-plug.yaml").write_text("mine", encoding="utf-8")
+        with self.assertRaises(ValueError):
+            webdata.start_skeleton("PlugMG3", str(self.tmp), "my-plug")
+        self.assertEqual((self.tmp / "my-plug.yaml").read_text(encoding="utf-8"), "mine")
+        (self.tmp / "secrets.yaml").write_text("wifi_ssid: a\nwifi_password: b\n", encoding="utf-8")
+        self.assertEqual(webdata.start_skeleton("PlugMG3", str(self.tmp), "two")["missing_secrets"],
+                         ["ap_password", "api_key"])
+
+    def test_skeleton_stays_in_its_folder(self):
+        for name in ("", "../x", "a/b", "a\\b", "secrets", ".x", "-x"):
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                webdata.start_skeleton("PlugMG3", str(self.tmp), name)
+        with self.assertRaises(ValueError):
+            webdata.start_skeleton("PlugMG3", "relative", "x")
+        self.assertEqual(list(self.tmp.iterdir()), [])
+
+    def test_csv_is_not_replaced(self):
+        (self.tmp / "PlugMG3-stock.csv").write_text("mine", encoding="utf-8")
+        self.assertNotIn("PlugMG3-stock.csv", webdata.copy_csv("PlugMG3", str(self.tmp)))
+        self.assertEqual((self.tmp / "PlugMG3-stock.csv").read_text(encoding="utf-8"), "mine")
+
+    def test_browse_shows_folders_and_one_kind_of_file(self):
+        (self.tmp / "sub").mkdir()
+        (self.tmp / ".git").mkdir()
+        for name in ("a.yaml", "secrets.yaml", "b.pem", "c.txt"):
+            (self.tmp / name).write_text("x", encoding="utf-8")
+        for kind, files in (("yaml", ["a.yaml"]), ("pem", ["b.pem"]), ("folder", [])):
+            shown = webdata.browse(str(self.tmp), kind)
+            self.assertEqual(([f["name"] for f in shown["folders"]], [f["name"] for f in shown["files"]]), (["sub"], files))
+        self.assertTrue(webdata.browse("", "yaml")["dir"])
+        for folder, kind in ((str(self.tmp), "bin"), (str(self.tmp / "no"), "yaml")):
+            with self.assertRaises(ValueError):
+                webdata.browse(folder, kind)
+
+
 class ServerTests(unittest.TestCase):
     def setUp(self):
         self.jobs = mock.Mock(spec=webjob.Jobs)

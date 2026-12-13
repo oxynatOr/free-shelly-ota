@@ -418,7 +418,9 @@ python ota.py web
 ```
 
 Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: pick the model (or read it
-from the device), give it your `.factory.bin` (or a ZIP), connect, check, flash. The address ends in a token that is new at every
+from the device), give it your `.factory.bin`, a ZIP or your YAML to compile, connect, check, flash. It can also download Shelly's
+package (with a CA file, or without the TLS check if you tick that), start a YAML from a skeleton and show the `esp32:` block and
+partition CSV for a build made elsewhere. The address ends in a token that is new at every
 start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
 `restore`), one at a time, and the questions of `send` stay questions.
 
@@ -427,7 +429,7 @@ start; keep the window open, Ctrl+C stops the server. The page runs the same com
 | `--port PORT` | no | any free one | Port of the page (the Shelly still downloads from port 8000) |
 | `--no-browser` | no | off | Only print the address |
 
-Not in the page yet: compiling a YAML, downloading Shelly's package (`fetch` it first), finding devices in the network.
+Not in the page yet: finding devices in the network.
 `--force`, `--ignore-slot`, `--yes` and `--slot-swap` are not available there on purpose.
 
 ---

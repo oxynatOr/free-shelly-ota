@@ -5,13 +5,20 @@ from __future__ import annotations
 import hashlib
 import io
 import json
+import os
 import re
+import shutil
+import string
 import zipfile
 from pathlib import Path
 
-from . import MODULE_DIR, builder, firmware, profile, rpc, sender
+from . import MODULE_DIR, builder, compile as compile_, firmware, lint, pinout, profile, rpc, sender, skeleton
 
 DEVICE_PAGES = MODULE_DIR / "docs" / "devices"
+PARTITIONS = MODULE_DIR / "partitions"
+CA_FILE = MODULE_DIR / "fw" / "shelly-ca.pem"
+BROWSE_SUFFIXES = {"yaml": (".yaml", ".yml"), "pem": (".pem", ".crt"), "folder": ()}
+MAX_ENTRIES = 500
 STATES = ("\u2705", "\U0001f7e1", "\U0001f52c", "\u26aa")          # best first; see docs/devices/README.md
 READ_TIMEOUT = 4.0
 
@@ -46,6 +53,7 @@ def profiles() -> list[dict]:
             "state": known.get(name, "\u26aa"),          # a profile without its own row (e.g. -beta): nothing is claimed
             "cached": firmware.cached_zip(p.package_name, prerelease=p.channel == "beta") is not None,
             "page": page if (DEVICE_PAGES / f"{page}.md").is_file() else None,
+            "skeleton": (pinout.PINOUT_DIR / f"{name}.yaml").is_file(),
         })
     return out
 
@@ -110,3 +118,95 @@ def package_summary(path: Path, name: str) -> dict:
     return {"version": str(manifest["version"]), "parts": list(manifest["parts"]),
             "wipes": "nvs" in manifest["parts"], "replaces_boot": replaces_boot,
             "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()}
+
+
+def tools() -> dict:
+    """What this PC has for compiling and downloading."""
+    try:
+        runner = compile_.pick_runner()
+    except compile_.CompileError:
+        runner = None
+    return {"runner": runner, "docker_running": compile_.docker_running() if runner == "docker" else None,
+            "ca_file": str(CA_FILE) if CA_FILE.is_file() else None,
+            "any_cached": any(firmware.FW_DIR.glob("*/*/*.zip"))}
+
+
+def esp32(name: str) -> list[dict]:
+    """For a build made elsewhere: the `esp32:` block and the stock partition CSV of every flash layout."""
+    out = []
+    for variant in profile.load_profile(name).variants():
+        out.append({"label": f"Shelly {variant.layout_since} and later" if variant.base else "first layout",
+                    "csv_name": variant.csv_name,
+                    "csv": (PARTITIONS / variant.csv_name).read_text(encoding="utf-8"),
+                    "block": "\n".join(skeleton.esp32_block(variant)) + "\n"})
+    return out
+
+
+def _folder(value) -> Path:
+    path = Path(str(value or "")).expanduser()
+    if not value or not path.is_absolute() or not path.is_dir():
+        raise ValueError(f"Not a folder: {value}")
+    return path.resolve()
+
+
+def copy_csv(name: str, folder) -> list[str]:
+    """Put the stock CSVs of the profile into a folder; a file that is there is left alone."""
+    target = _folder(folder)
+    written = []
+    for variant in profile.load_profile(name).variants():
+        out = target / variant.csv_name
+        if not out.exists():
+            shutil.copyfile(PARTITIONS / variant.csv_name, out)
+            written.append(variant.csv_name)
+    return written
+
+
+def start_skeleton(name: str, folder, file_name) -> dict:
+    """Write the skeleton config and the CSVs into a folder. An existing YAML is never replaced."""
+    target = _folder(folder)
+    stem = re.sub(r"\.ya?ml$", "", str(file_name or ""), flags=re.I)
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,60}", stem) or stem.lower() == "secrets":
+        raise ValueError("Give a simple file name, for example my-plug.")
+    text = pinout.skeleton_for(profile.load_profile(name))
+    yaml = target / f"{stem}.yaml"
+    try:
+        with yaml.open("x", encoding="utf-8") as f:
+            f.write(text)
+    except FileExistsError:
+        raise ValueError(f"{yaml} exists already. Choose another name.") from None
+    copy_csv(name, str(target))
+    wanted = sorted(set(re.findall(r"!secret\s+(\w+)", text)))
+    secrets_file = target / "secrets.yaml"
+    try:
+        have = lint.load_file(secrets_file) if secrets_file.is_file() else {}
+    except Exception:          # a broken secrets.yaml: ESPHome will say what is wrong with it
+        have = {}
+    return {"yaml": str(yaml), "missing_secrets": [w for w in wanted if w not in (have or {})],
+            "secrets_file": str(secrets_file)}
+
+
+def browse(folder, kind: str) -> dict:
+    """Folders and the files of one kind, to pick a path. An empty folder means the home folder."""
+    if kind not in BROWSE_SUFFIXES:
+        raise ValueError("Unknown kind of file.")
+    path = _folder(folder) if folder else Path.home().resolve()
+    folders, files = [], []
+    try:
+        entries = sorted(os.scandir(path), key=lambda e: e.name.lower())
+    except PermissionError:
+        raise ValueError(f"No access to {path}.") from None
+    for entry in entries:
+        if entry.name.startswith((".", "$")):
+            continue
+        try:
+            if entry.is_dir():
+                folders.append(entry.name)
+            elif entry.name.lower().endswith(BROWSE_SUFFIXES[kind]) and entry.name.lower() != "secrets.yaml":
+                files.append(entry.name)
+        except OSError:
+            continue
+    parent = str(path.parent) if path.parent != path else None
+    drives = [f"{d}:\\" for d in string.ascii_uppercase if os.path.exists(f"{d}:\\")] if os.name == "nt" else []
+    return {"dir": str(path), "parent": parent, "drives": drives,
+            "folders": [{"name": n, "path": str(path / n)} for n in folders[:MAX_ENTRIES]],
+            "files": [{"name": n, "path": str(path / n)} for n in files[:MAX_ENTRIES]]}

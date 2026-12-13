@@ -77,10 +77,18 @@ def _component(part: dict, platform: str, has_relay: bool) -> list:
     return [("", [f"# {part.get('name', kind)}: GPIO{part['gpio']}. {note}."])]
 
 
+def esp32_block(device: "profile.Profile") -> list:
+    """The `esp32:` part of a config for this profile (the layout of its partition CSV)."""
+    variant, board = BOARDS[device.platform]
+    flash = _flash_mb(profile.MODULE_DIR / "partitions" / device.csv_name)
+    return ["esp32:", f"  variant: {variant}", f"  board: {board}", f"  flash_size: {flash}MB",
+            f"  partitions: {device.csv_name}", "  framework:", "    type: esp-idf", "    sdkconfig_options:",
+            f'      CONFIG_PARTITION_TABLE_OFFSET: "0x{device.pt_offset:x}"', "    advanced:",
+            "      enable_ota_rollback: false"]
+
+
 def skeleton(device: "profile.Profile", data: dict) -> str:
     platform = device.platform
-    variant, board = BOARDS[platform]
-    flash = _flash_mb(profile.MODULE_DIR / "partitions" / device.csv_name)
     node = "".join(c if c.isalnum() else "-" for c in device.name.lower())
     later = ", ".join(f"{v.csv_name} from Shelly {v.layout_since}" for v in device.variants()[1:])
 
@@ -97,10 +105,7 @@ def skeleton(device: "profile.Profile", data: dict) -> str:
         out += ["  # Shelly OS leaves the pad hold on, and the update only soft-resets the chip.", "  on_boot:",
                 "    priority: 1000", "    then:", "      - lambda: |-"]
         out += [f"          gpio_hold_dis(GPIO_NUM_{gpio});" for gpio in data["pad_hold"]]
-    out += ["", "esp32:", f"  variant: {variant}", f"  board: {board}", f"  flash_size: {flash}MB",
-            f"  partitions: {device.csv_name}", "  framework:", "    type: esp-idf", "    sdkconfig_options:",
-            f'      CONFIG_PARTITION_TABLE_OFFSET: "0x{device.pt_offset:x}"', "    advanced:",
-            "      enable_ota_rollback: false", "", "logger:"]
+    out += ["", *esp32_block(device), "", "logger:"]
     if platform != "esp32":
         out.append("  hardware_uart: UART0  # the default USB port uses GPIOs that some Shellys need")
     out += ["", "api:", "  encryption:", "    key: !secret api_key", "",

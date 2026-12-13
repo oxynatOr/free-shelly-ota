@@ -53,31 +53,39 @@ def _address(form: dict) -> str:
     return f"--ip={ip}"
 
 
-def _file(form: dict, key: str, suffix: str, required: bool = True) -> str | None:
+def _file(form: dict, key: str, suffix: str | tuple, required: bool = True) -> str | None:
     """An existing file, as an absolute path (so it can never be taken for an option)."""
     value = form.get(key)
+    suffixes = (suffix,) if isinstance(suffix, str) else suffix
     if not value:
         if required:
-            raise BadRequest(f"Choose a {suffix} file.")
+            raise BadRequest(f"Choose a {suffixes[0]} file.")
         return None
     path = Path(str(value)).resolve()
-    if path.suffix.lower() != suffix or not path.is_file():
-        raise BadRequest(f"Not a {suffix} file: {value}")
+    if path.suffix.lower() not in suffixes or not path.is_file():
+        raise BadRequest(f"Not a {suffixes[0]} file: {value}")
     return str(path)
+
+
+YAML = (".yaml", ".yml")
+VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}(-[a-z0-9]+)?")
 
 
 def job_arguments(action: str, form: dict) -> list[str]:
     """The `ota.py` arguments of one step of the page. There is no way from here to --yes, --force (for send) or
     --ignore-slot: the questions of `send` stay questions."""
-    if action == "build":
+    if action in ("build", "compile"):
         argv = ["build", _device(form)]
-        app = _file(form, "app", ".bin", required=False)
-        if app:
-            argv.append(app)
-        argv.append("--esphome-factory=" + _file(form, "factory", ".bin"))
-        yaml = _file(form, "yaml", ".yaml", required=False)
-        if yaml:
-            argv.append("--esphome-yaml=" + yaml)
+        if action == "compile":
+            argv.append("--compile=" + _file(form, "yaml", YAML))
+        else:
+            app = _file(form, "app", ".bin", required=False)
+            if app:
+                argv.append(app)
+            argv.append("--esphome-factory=" + _file(form, "factory", ".bin"))
+            yaml = _file(form, "yaml", YAML, required=False)
+            if yaml:
+                argv.append("--esphome-yaml=" + yaml)
         if form.get("tag"):
             try:
                 argv.append("--tag=" + builder.check_tag(str(form["tag"])))
@@ -86,6 +94,23 @@ def job_arguments(action: str, form: dict) -> list[str]:
         if form.get("replace") is True:
             argv.append("--force")       # for build: replace the package of the same name
         return argv
+    if action == "fetch":
+        argv = ["fetch", _device(form), "--refresh"]
+        cafile = _file(form, "cafile", (".pem", ".crt"), required=False)
+        if cafile:
+            argv.append("--cafile=" + cafile)
+        elif form.get("insecure") is True:       # only when the user ticked it
+            argv.append("--insecure")
+        if form.get("beta") is True:
+            argv.append("--channel=beta")
+        version = str(form.get("from_version") or "")
+        if version:
+            if not VERSION.fullmatch(version):
+                raise BadRequest("Give the version as numbers, for example 1.4.4.")
+            argv.append("--from-version=" + version)
+        return argv
+    if action == "ca":
+        return ["ca"]
     if action in ("check", "flash"):
         argv = ["send", _device(form), _file(form, "zip", ".zip"), _address(form)]
         return argv + (["--dry-run"] if action == "check" else ["--log-file"])
@@ -195,7 +220,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             self._api(data)
         except webjob.Busy as e:
             self._fail(409, str(e))
-        except (BadRequest, ValueError, TypeError, builder.OtaError, zipfile.BadZipFile) as e:
+        except (BadRequest, ValueError, TypeError, builder.OtaError, profile.ProfileError, zipfile.BadZipFile) as e:
             self._fail(400, str(e))
         except OSError as e:
             self._fail(500, str(e))
@@ -207,6 +232,16 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/device":
             _address(data)
             return self._json(200, webdata.read_device(data["ip"]))
+        if self.path == "/api/tools":
+            return self._json(200, webdata.tools())
+        if self.path == "/api/esp32":
+            return self._json(200, {"layouts": webdata.esp32(_device(data))})
+        if self.path == "/api/browse":
+            return self._json(200, webdata.browse(data.get("dir"), str(data.get("kind"))))
+        if self.path == "/api/skeleton":
+            return self._json(200, webdata.start_skeleton(_device(data), data.get("folder"), data.get("name")))
+        if self.path == "/api/csv":
+            return self._json(200, {"written": webdata.copy_csv(_device(data), data.get("folder"))})
         if self.path == "/api/package":
             return self._json(200, webdata.package_summary(Path(_file(data, "zip", ".zip")), _device(data)))
         if self.path == "/api/job/start":

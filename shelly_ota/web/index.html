@@ -74,6 +74,11 @@ dialog { background: var(--card); color: var(--text); border: 1px solid var(--li
   width: min(32rem, 92vw); }
 dialog::backdrop { background: rgba(0, 0, 0, .55); }
 a { color: var(--accent); }
+details { margin: .75rem 0; }
+summary { cursor: pointer; color: var(--accent); }
+pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: .6rem .8rem; overflow: auto;
+  font: .8rem/1.45 ui-monospace, Consolas, monospace; }
+#browse-list { max-height: 18rem; }
 .next { animation: glow 1.8s ease-in-out infinite; }
 @keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 var(--glow); } 50% { box-shadow: 0 0 12px 3px var(--glow); } }
 @media (prefers-reduced-motion: reduce) { .next { animation: none; box-shadow: 0 0 0 3px var(--glow); } }
@@ -116,15 +121,59 @@ a { color: var(--accent); }
     <div class="choices">
       <button type="button" class="choice" id="mode-bin"><strong>I have .bin files</strong><span class="dim">Built with ESPHome, for example in the add-on</span></button>
       <button type="button" class="choice" id="mode-zip"><strong>I have a ZIP</strong><span class="dim">A package that <code>build</code> made before</span></button>
+      <button type="button" class="choice" id="mode-compile"><strong>Compile my YAML</strong><span class="dim">ESPHome runs on this PC (Docker or the esphome command)</span></button>
     </div>
-    <p class="dim">Compiling a YAML is not in this page yet: <code>python ota.py build DEVICE --compile my.yaml</code>.</p>
-    <div id="not-cached" class="box warn" hidden></div>
+
+    <div id="official">
+      <div id="not-cached" class="box warn" hidden>Shelly's own package for this model is not on this PC yet. The new package is built on it, so download it first (needs internet).</div>
+      <details id="download-box">
+        <summary>Shelly's package: download</summary>
+        <p class="dim">Shelly's servers use their own certificate authority. Best is a CA file that checks the connection.</p>
+        <div class="row">
+          <input type="text" id="cafile" placeholder="CA file (.pem)" aria-label="CA file">
+          <button type="button" id="cafile-browse">Browse</button>
+          <button type="button" id="make-ca" hidden>Make the CA file from a cached package</button>
+        </div>
+        <label class="row"><input type="checkbox" id="insecure"> No TLS check (insecure): nothing proves the download comes from Shelly.</label>
+        <details>
+          <summary>Older or beta firmware</summary>
+          <label class="row"><input type="checkbox" id="beta"> Beta channel</label>
+          <div class="row"><input type="text" id="from-version" placeholder="Installed Shelly version, e.g. 1.4.4 (only if a build says another layout is needed)" aria-label="Installed version"></div>
+        </details>
+        <div class="row"><button type="button" id="fetch" class="primary">Download Shelly's package</button><span class="dim" id="why-fetch"></span></div>
+      </details>
+    </div>
+
+    <div id="compile-options">
+      <div id="no-runner" class="box warn" hidden></div>
+      <div class="row">
+        <input type="text" id="compile-yaml" placeholder="Path of your YAML" aria-label="Path of your YAML">
+        <button type="button" id="yaml-browse">Browse</button>
+      </div>
+      <details id="skeleton-box" hidden>
+        <summary>I have no YAML yet: start from a skeleton</summary>
+        <div class="box warn">A skeleton has <strong>no overload and no overtemperature protection</strong>. It is a start, not a finished config.</div>
+        <div class="row"><input type="text" id="skeleton-folder" placeholder="Folder" aria-label="Folder"><button type="button" id="folder-browse">Browse</button></div>
+        <div class="row"><input type="text" id="skeleton-name" placeholder="File name, e.g. my-plug" aria-label="File name"><button type="button" id="make-skeleton">Create</button></div>
+      </details>
+      <div id="skeleton-result" class="box ok" hidden></div>
+      <div class="row">
+        <button type="button" id="csv-here">Put the partition CSV next to my YAML</button><span class="dim" id="csv-result"></span>
+      </div>
+    </div>
+
+    <details id="addon">
+      <summary>Building in the ESPHome add-on or elsewhere?</summary>
+      <p class="dim">Your YAML needs Shelly's partition table. Copy this block into it and put the CSV next to it, then give the page the <code>.factory.bin</code>.</p>
+      <div id="addon-layouts"></div>
+    </details>
+
     <div id="drop" class="drop" tabindex="0" role="button"><strong id="drop-title"></strong><div class="dim">or click to choose</div></div>
     <input type="file" id="file" hidden multiple>
     <div id="upload-error" class="box bad" hidden></div>
     <table id="files"></table>
-    <div id="bin-options">
-      <div class="row"><input type="text" id="yaml" placeholder="Path of your YAML (optional): checks the config and looks for secrets" aria-label="Path of the YAML"></div>
+    <div id="build-options">
+      <div class="row" id="yaml-row"><input type="text" id="yaml" placeholder="Path of your YAML (optional): checks the config and looks for secrets" aria-label="Path of the YAML"></div>
       <div class="row"><input type="text" id="tag" placeholder="Label for the file name (optional)" aria-label="Label"></div>
       <div id="secrets-note" class="box warn">Without the YAML the binaries are <strong>not</strong> checked for your Wi-Fi password or API key. The ZIP can contain them: never share it.</div>
       <div class="row">
@@ -187,6 +236,14 @@ a { color: var(--accent); }
   <p class="dim">Keep the terminal window of <code>ota.py web</code> open. New and not yet tried on a real device: the same checks as in the terminal apply.</p>
 </main>
 
+<dialog id="browse">
+  <h2 id="browse-title">Choose</h2>
+  <p class="dim" id="browse-dir"></p>
+  <div class="row" id="browse-drives"></div>
+  <div class="list" id="browse-list"></div>
+  <div class="row"><button type="button" class="primary" id="browse-pick" hidden>Use this folder</button><button type="button" id="browse-close">Close</button></div>
+</dialog>
+
 <dialog id="ask">
   <form method="dialog">
     <h2>The tool asks</h2>
@@ -205,8 +262,11 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 
 let profiles = [];
 const S = { step: 0, device: null, ack: false, ip: DEFAULT_IP, mode: "bin", app: null, factory: null, zip: null,
-            summary: null, yaml: "", tag: "", connected: null, checked: false, flashed: false, exists: false };
+            summary: null, yaml: "", compileYaml: "", folder: "", skeletonName: "", tag: "", cafile: "", connected: null,
+            checked: false, flashed: false, exists: false };
 let password = "";          // never stored
+let tools = { runner: null, docker_running: null, ca_file: null, any_cached: false };
+let esp32For = null;        // the profile whose add-on block is shown
 let job = null;             // { number, action, lines, next, question, done, ... }
 let asked = 0;              // the question on screen
 let polling = false;
@@ -243,6 +303,8 @@ function fatal(e) { box($("fatal"), "bad", String(e.message || e)); }
 const selected = () => profiles.find(p => p.name === S.device) || null;
 const needsAck = () => selected() && ["🔬", "⚪"].includes(selected().state);
 const running = () => job && !job.done;
+const cached = () => !!(selected() && selected().cached);
+const clean = v => v.trim().replace(/^"|"$/g, "");
 
 /* what each step still needs: "" when it is done */
 function missing(step) {
@@ -273,7 +335,9 @@ function nextElement() {
   }
   if (S.step === 1) {
     if (S.zip && S.summary) return $("go2");
-    if (S.mode === "bin" && S.factory) return S.exists ? $("replace") : $("build").disabled ? null : $("build");
+    if (S.mode !== "zip" && !cached()) return !$("download-box").open ? $("download-box").querySelector("summary") : $("fetch").disabled ? $("cafile") : $("fetch");
+    if (S.mode === "compile" && !S.compileYaml.trim()) return $("compile-yaml");
+    if (S.mode === "compile" || (S.mode === "bin" && S.factory)) return S.exists ? $("replace") : $("build").disabled ? null : $("build");
     return $("drop");
   }
   if (S.step === 2) return S.connected ? $("go3") : $("connect");
@@ -304,20 +368,40 @@ function render() {
   $("page-link").hidden = !(p && p.page);
   if (p && p.page) $("page-anchor").href = "/device-page?name=" + encodeURIComponent(p.page);
 
-  $("mode-bin").setAttribute("aria-pressed", S.mode === "bin");
-  $("mode-zip").setAttribute("aria-pressed", S.mode === "zip");
-  $("bin-options").hidden = S.mode !== "bin";
+  for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).setAttribute("aria-pressed", S.mode === mode);
+  $("drop").hidden = S.mode === "compile";
+  $("compile-options").hidden = S.mode !== "compile";
+  $("addon").hidden = S.mode !== "bin";
+  $("official").hidden = S.mode === "zip";
+  $("build-options").hidden = S.mode === "zip";
+  $("yaml-row").hidden = S.mode !== "bin";
   $("drop-title").textContent = S.mode === "bin" ? "Drop your .factory.bin here (the .ota.bin is optional)" : "Drop your ZIP here";
-  box($("not-cached"), "warn", p && !p.cached ? "Shelly's own package for this model is not on this PC yet. Fetch it in a terminal (needs internet), then reload this page:" : "",
-      p && !p.cached ? "python ota.py fetch " + p.name + " --insecure" : "");
+
+  $("not-cached").hidden = !p || p.cached;
+  const tls = !!clean(S.cafile) || $("insecure").checked;
+  $("fetch").disabled = !p || !tls || running() || busy;
+  $("why-fetch").textContent = tls ? "" : "Give a CA file, or tick the box.";
+  $("make-ca").hidden = !!tools.ca_file || !tools.any_cached;
+  $("make-ca").disabled = running() || busy;
+
+  let runnerProblem = "";
+  if (!tools.runner) runnerProblem = "Neither Docker nor the esphome command was found on this PC. Install Docker Desktop, or build elsewhere and use your .bin files.";
+  else if (tools.runner === "docker" && tools.docker_running === false) runnerProblem = "Docker is installed but not running. Start Docker Desktop, then press Compile.";
+  $("no-runner").hidden = !runnerProblem;
+  $("no-runner").textContent = runnerProblem;
+  $("skeleton-box").hidden = !(p && p.skeleton);
+  $("csv-here").disabled = !p || !clean(S.compileYaml) || running();
+  renderAddon(p);
+
   const files = [];
   if (S.mode === "bin") {
     if (S.factory) files.push(["Factory image", S.factory.name]);
     if (S.app) files.push(["App image", S.app.name]);
   }
   table($("files"), files);
-  $("secrets-note").hidden = !!S.yaml.trim();
-  $("build").disabled = !S.factory || running() || busy || !(p && p.cached);
+  $("secrets-note").hidden = S.mode !== "bin" || !!S.yaml.trim();
+  $("build").textContent = S.mode === "compile" ? "Compile and build package" : "Build package";
+  $("build").disabled = (S.mode === "compile" ? !clean(S.compileYaml) || !tools.runner : !S.factory) || running() || busy || !cached();
   $("replace").hidden = !S.exists;
   const sum = S.summary;
   table($("summary1"), S.zip && sum ? [["Package", S.zip.name], ["Shelly base version", sum.version], ["Parts", sum.parts.join(", ")]] : []);
@@ -341,6 +425,65 @@ function render() {
   if (next) next.classList.add("next");
 }
 
+/* the esp32: block and CSV for builds made elsewhere */
+async function renderAddon(p) {
+  if (!p || S.mode !== "bin" || !$("addon").open || esp32For === p.name) return;
+  esp32For = p.name;
+  const layouts = (await api("/api/esp32", { device: p.name })).layouts;
+  if (esp32For !== p.name) return;
+  $("addon-layouts").replaceChildren(...layouts.map(l => {
+    const d = el("div"), pre = el("pre", l.block, "code"), row = el("div", undefined, "row");
+    const copy = el("button", "Copy esp32 block"), csv = el("button", "Save " + l.csv_name);
+    copy.type = csv.type = "button";
+    copy.onclick = async () => {
+      try { await navigator.clipboard.writeText(l.block); copy.textContent = "Copied"; }
+      catch (e) { getSelection().selectAllChildren(pre); copy.textContent = "Press Ctrl+C"; }
+    };
+    csv.onclick = () => download(l.csv_name, l.csv);
+    row.append(copy, csv);
+    d.append(el("h3", l.label), pre, row);
+    return d;
+  }));
+}
+
+function download(name, text) {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+async function refresh() {          // after a download: what is cached now
+  try { profiles = (await api("/api/profiles")).profiles; tools = await api("/api/tools"); } catch (e) { fatal(e); }
+  if (tools.ca_file && !S.cafile) { S.cafile = tools.ca_file; $("cafile").value = S.cafile; }
+  render();
+}
+
+/* ---- picking a path ---- */
+async function browse(kind, start, pick) {
+  const dialog = $("browse");
+  const show = async dir => {
+    let d;
+    try { d = await api("/api/browse", { dir, kind }); }
+    catch (e) { if (dir) return show(""); return fatal(e); }
+    $("browse-dir").textContent = d.dir;
+    const entry = (label, action) => { const b = el("button", label); b.type = "button"; b.onclick = action; return b; };
+    $("browse-drives").replaceChildren(...d.drives.map(x => entry(x, () => show(x))));
+    const items = [];
+    if (d.parent) items.push(entry("\u2191 up", () => show(d.parent)));
+    items.push(...d.folders.map(f => entry("\ud83d\udcc1 " + f.name, () => show(f.path))));
+    items.push(...d.files.map(f => entry(f.name, () => { dialog.close(); pick(f.path); })));
+    $("browse-list").replaceChildren(...items);
+    $("browse-pick").onclick = () => { dialog.close(); pick(d.dir); };
+  };
+  $("browse-title").textContent = kind === "folder" ? "Choose a folder" : kind === "pem" ? "Choose the CA file" : "Choose your YAML";
+  $("browse-pick").hidden = kind !== "folder";
+  await show(start);
+  if (!dialog.open) dialog.showModal();
+}
+const folderOf = path => clean(path).replace(/[\\/][^\\/]*$/, "");
+
 function renderModels() {
   const q = $("search").value.trim().toLowerCase();
   const order = "✅🟡🔬⚪";
@@ -362,6 +505,7 @@ function renderModels() {
 
 function choose(name) {
   if (name !== S.device) Object.assign(S, { device: name, ack: false, zip: null, summary: null, connected: null, checked: false, flashed: false, exists: false });
+  $("download-box").open = !!selected() && !cached();     // needed first: show it
   save(); render();
 }
 
@@ -432,12 +576,13 @@ async function usePackage(path, name) {
 
 async function build(replace) {
   S.exists = false; S.zip = null; S.summary = null; S.checked = false;
-  await start("build", { device: S.device, factory: S.factory.path, app: S.app ? S.app.path : "",
-                         yaml: S.yaml.trim().replace(/^"|"$/g, ""), tag: S.tag.trim(), replace });
+  if (S.mode === "compile") await start("compile", { device: S.device, yaml: clean(S.compileYaml), tag: S.tag.trim(), replace });
+  else await start("build", { device: S.device, factory: S.factory.path, app: S.app ? S.app.path : "",
+                              yaml: clean(S.yaml), tag: S.tag.trim(), replace });
 }
 
 /* ---- jobs ---- */
-const TITLES = { build: "Building the package", check: "Check (nothing is sent)", flash: "Flashing", restore: "Sending Shelly's firmware" };
+const TITLES = { build: "Building the package", compile: "Compiling and building", fetch: "Downloading Shelly's package", ca: "Making the CA file", check: "Check (nothing is sent)", flash: "Flashing", restore: "Sending Shelly's firmware" };
 const sendForm = () => ({ device: S.device, zip: S.zip ? S.zip.path : "", ip: S.ip, password });
 
 async function start(action, form) {
@@ -450,7 +595,7 @@ async function start(action, form) {
     for (const id of ["check-result", "flash-result", "upload-error", "slot1"]) $(id).hidden = true;
     render(); poll();
   } catch (e) {
-    box($(action === "build" ? "upload-error" : action === "check" ? "check-result" : "flash-result"), "bad", e.message);
+    box($(["check"].includes(action) ? "check-result" : ["flash", "restore"].includes(action) ? "flash-result" : "upload-error"), "bad", e.message);
   }
 }
 
@@ -482,7 +627,7 @@ function append(lines) {
   out.append(document.createTextNode(lines.join("\n") + "\n"));
   if (atEnd) out.scrollTop = out.scrollHeight;
   for (const line of lines) {
-    const m = /^\s*(?:Update|Download)\D{0,12}?(\d{1,3}) ?%/.exec(line);
+    const m = /^\s*(?:Update|Download)\D{0,12}?(\d{1,3}) ?%/.exec(line);      // a compile has no percentage
     if (m) { $("progress").hidden = false; $("progress").value = Number(m[1]); }
   }
 }
@@ -502,9 +647,16 @@ const errorText = () => {
 async function finished() {
   const ok = job.returncode === 0 && !job.cancelled;
   if ($("ask").open) $("ask").close();
-  if (job.action === "build") {
+  if (job.action === "fetch" || job.action === "ca") {
+    if (!ok && !job.cancelled) box($("upload-error"), "bad", job.action === "ca" ? "The CA file was not written." : "Not downloaded. In the Shelly's Wi-Fi there is no internet: switch back to your home Wi-Fi.", errorText());
+    else if (ok) await refresh();
+  } else if (job.action === "build" || job.action === "compile") {
     if (ok && job.result.zip) {
-      try { await usePackage(job.result.zip, job.result.zip.split(/[\\/]/).pop()); }
+      try {
+        await usePackage(job.result.zip, job.result.zip.split(/[\\/]/).pop());
+        if (job.lines.some(l => l.includes("CREDENTIALS IN THE IMAGE")))
+          box($("upload-error"), "warn", "This ZIP contains your Wi-Fi password or API key in plain text. Never share or upload it.");
+      }
       catch (e) { box($("upload-error"), "bad", e.message); }
     } else if (!job.cancelled) {
       const text = errorText();
@@ -579,8 +731,39 @@ $("go1").onclick = () => go(1);
 $("go2").onclick = () => go(2);
 $("go3").onclick = () => go(3);
 $("go4").onclick = () => go(4);
-$("mode-bin").onclick = () => { if (S.mode !== "bin") { S.mode = "bin"; S.zip = null; S.summary = null; S.checked = false; } save(); render(); };
-$("mode-zip").onclick = () => { if (S.mode !== "zip") { S.mode = "zip"; S.zip = null; S.summary = null; S.checked = false; S.exists = false; } save(); render(); };
+for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).onclick = () => {
+  if (S.mode !== mode) { Object.assign(S, { mode, zip: null, summary: null, checked: false, exists: false }); $("upload-error").hidden = true; }
+  if (mode === "compile") api("/api/tools").then(t => { tools = t; render(); }).catch(fatal);
+  save(); render();
+};
+const field = (id, key) => { $(id).oninput = e => { S[key] = e.target.value; S.exists = false; save(); render(); }; };
+field("compile-yaml", "compileYaml"); field("skeleton-folder", "folder"); field("skeleton-name", "skeletonName"); field("cafile", "cafile");
+const setField = (id, key, value) => { $(id).value = S[key] = value; save(); render(); };
+$("insecure").onchange = render;
+$("addon").ontoggle = () => render();
+$("download-box").ontoggle = () => render();
+$("fetch").onclick = () => start("fetch", { device: S.device, cafile: clean(S.cafile), insecure: !clean(S.cafile) && $("insecure").checked,
+                                            beta: $("beta").checked, from_version: $("from-version").value.trim() });
+$("make-ca").onclick = () => start("ca", {});
+$("cafile-browse").onclick = () => browse("pem", folderOf(S.cafile), p => setField("cafile", "cafile", p));
+$("yaml-browse").onclick = () => browse("yaml", folderOf(S.compileYaml), p => setField("compile-yaml", "compileYaml", p));
+$("folder-browse").onclick = () => browse("folder", clean(S.folder), p => setField("skeleton-folder", "folder", p));
+$("make-skeleton").onclick = async () => {
+  try {
+    const d = await api("/api/skeleton", { device: S.device, folder: clean(S.folder), name: S.skeletonName.trim() });
+    setField("compile-yaml", "compileYaml", d.yaml);
+    box($("skeleton-result"), d.missing_secrets.length ? "warn" : "ok", "Written: " + d.yaml + ". Read its header.",
+        d.missing_secrets.length ? "Before you compile, add to " + d.secrets_file + ":\n" + d.missing_secrets.map(n => n + ": \"...\"").join("\n")
+          + (d.missing_secrets.includes("api_key") ? "\n\napi_key: 32 random bytes in base64, see esphome.io/components/api" : "") : "");
+  } catch (e) { box($("skeleton-result"), "bad", e.message); }
+};
+$("csv-here").onclick = async () => {
+  try {
+    const d = await api("/api/csv", { device: S.device, folder: folderOf(S.compileYaml) });
+    $("csv-result").textContent = d.written.length ? "Written: " + d.written.join(", ") : "Already there.";
+  } catch (e) { $("csv-result").textContent = e.message; }
+};
+$("browse-close").onclick = () => $("browse").close();
 $("drop").onclick = () => $("file").click();
 $("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
 $("file").onchange = e => { const list = [...e.target.files]; e.target.value = ""; upload(list); };
@@ -597,16 +780,11 @@ $("check").onclick = () => { S.checked = false; start("check", sendForm()); };
 $("flash").onclick = () => { S.flashed = false; start("flash", sendForm()); };
 $("restore").onclick = () => start("restore", { device: S.device, ip: S.ip, password });
 $("cancel").onclick = async () => {
+  if (!job) return;
   if ((job.action === "flash" || job.action === "restore") && !confirm("Stop now? The device has not got the whole package yet.")) return;
   try { await api("/api/job/cancel", { job: job.number }); } catch (e) {}
 };
-$("save").onclick = () => {
-  const a = el("a");
-  a.href = URL.createObjectURL(new Blob([job.lines.join("\n") + "\n"], { type: "text/plain" }));
-  a.download = "free-shelly-ota-" + job.action + ".log";
-  a.click();
-  URL.revokeObjectURL(a.href);
-};
+$("save").onclick = () => download("free-shelly-ota-" + job.action + ".log", job.lines.join("\n") + "\n");
 window.addEventListener("beforeunload", e => {
   if (running() && (job.action === "flash" || job.action === "restore")) { e.preventDefault(); e.returnValue = ""; }
 });
@@ -624,15 +802,18 @@ themeLabel();
 async function init() {
   restoreState();
   $("ip0").value = $("ip2").value = S.ip;
-  $("yaml").value = S.yaml; $("tag").value = S.tag;
+  $("yaml").value = S.yaml; $("tag").value = S.tag; $("cafile").value = S.cafile;
+  $("compile-yaml").value = S.compileYaml; $("skeleton-folder").value = S.folder; $("skeleton-name").value = S.skeletonName;
   try {
     profiles = (await api("/api/profiles")).profiles;
+    tools = await api("/api/tools");
+    if (tools.ca_file && !S.cafile) { S.cafile = tools.ca_file; $("cafile").value = S.cafile; }
   } catch (e) { fatal(new Error(e.message + " Open the address that ota.py printed, with the part after #.")); return; }
   S.connected = null; S.checked = false;     // a reload: connect and check again
   const s = await api("/api/job/state", { since: 0 });
   if (s.job && !s.done) {      // a job is still running: show it again
     job = { ...s, number: s.job, lines: [] , next: 0 };
-    S.step = s.action === "build" ? 1 : s.action === "check" ? 3 : 4;
+    S.step = s.action === "check" ? 3 : s.action === "flash" || s.action === "restore" ? 4 : 1;
     poll();
   } else while (S.step > 0 && !reachable(S.step)) S.step--;
   render();
