@@ -93,6 +93,7 @@ gen1_ota:
   password: !secret gen1_ota_password
   partitions: SHPLG-S-stock.csv
   # exclusive_ap: true   # keeps the fallback network usable; needs ESPHome 2026.11 or newer
+  #                      # with it, also set `reboot_timeout: 0s` under `wifi:` (see the README)
 
 # blue LED: ESPHome's status LED (blinks while WiFi or the API have a problem)
 status_led:
