@@ -68,7 +68,7 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 
 ## Supported devices
 
-**63 profiles:** ✅ 16 confirmed · 🟡 7 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
+**63 profiles:** ✅ 17 confirmed · 🟡 6 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
 
 Click a device for its page. Open a generation to see its devices: up to five that ran on real hardware, confirmed (✅) ones first, then partly checked (🟡). The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
@@ -90,7 +90,7 @@ All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
 </details>
 
 <details>
-<summary><b>Gen3 (ESP32-C3)</b>: 26 profiles: ✅ 9 · 🟡 5 · 🔬 7 · ⚪ 5</summary>
+<summary><b>Gen3 (ESP32-C3)</b>: 26 profiles: ✅ 10 · 🟡 4 · 🔬 7 · ⚪ 5</summary>
 
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -98,9 +98,9 @@ All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
 | --- | --- |
 | [Plug M Gen3](docs/devices/PlugMG3.md) | ✅ |
 | [AZ Plug](docs/devices/PlugAZ.md) | ✅ |
+| [Plug S Gen3](docs/devices/PlugSG3.md) | ✅ |
 | [H&T Gen3](docs/devices/HTG3.md) | ✅ |
 | [PM Mini Gen3 (no relay)](docs/devices/MiniPMG3.md) | ✅ |
-| [Multicolor Bulb E27 Gen3](docs/devices/RGBCCTBulbG3.md) | ✅ |
 
 All 26 Gen3 profiles: [device overview](docs/devices/README.md#gen3-esp32-c3)
 
