@@ -209,6 +209,7 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
   <section class="card" data-step="2" hidden>
     <h2>Connect to the Shelly</h2>
     <p>Join the Wi-Fi of the Shelly (<code>Shelly…</code>, the device is then at <code>192.168.33.1</code>), or enter its address in your network. This page stays open while you switch.</p>
+    <div id="zigbee" class="box warn" hidden>The Zigbee firmware has no Wi-Fi. Give it one over Bluetooth first, in a terminal:<pre>python ota.py ble wifi MyNetwork -</pre>Then enter the address it prints.</div>
     <p class="dim">In the Shelly's Wi-Fi there is no internet. If Windows offers to leave it, stay, and switch off "connect automatically" for your home Wi-Fi for a moment.</p>
     <div class="row">
       <input type="text" id="ip2" inputmode="url" aria-label="Shelly IP address">
@@ -225,7 +226,8 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
   <section class="card" data-step="3" hidden>
     <h2>Check, without sending anything</h2>
     <p>The check reads the device and asks it to reach this PC.</p>
-    <div class="box warn">Windows may ask about the firewall now. Allow Python, also for <strong>public</strong> networks (the Shelly's Wi-Fi counts as one): TCP 8000 and UDP 9514. Then run the check again.</div>
+    <div class="box warn">Windows may ask about the firewall now. Allow Python, also for <strong>public</strong> networks (the Shelly's Wi-Fi counts as one): TCP <span id="tcp-port">8000</span> and UDP 9514. Then run the check again.</div>
+    <div class="row" id="port-row" hidden><label for="port">Another program uses the port. Try this one:</label><input type="text" id="port" inputmode="numeric"></div>
     <div class="row"><button id="check" type="button" class="primary">Run check</button></div>
     <div id="check-result" class="box" hidden></div>
     <div class="row"><button id="go4" type="button" class="primary">Continue</button><span class="dim" id="why3"></span></div>
@@ -238,11 +240,13 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
     <div class="box bad"><strong>No sure way back over the network.</strong> Only UART always brings Shelly's firmware back: have a UART adapter and a flash backup. Do not cut the power while it updates.</div>
     <div class="row"><button id="flash" type="button" class="primary">Start flashing</button><span class="dim">You type "yes" in the next window.</span></div>
     <div id="flash-result" class="box" hidden></div>
-    <div id="slot1" class="box warn" hidden>
-      <strong>The device would write to the other slot.</strong>
-      <p>Send Shelly's own firmware once: that puts Shelly's bootloader back and moves the stock firmware over. It erases the settings. Then run the check again.</p>
-      <button id="restore" type="button" class="danger">Send Shelly's firmware (restore)</button>
-    </div>
+  </section>
+
+  <section class="card" id="fix" hidden>
+    <h2 id="fix-title"></h2>
+    <p id="fix-text"></p>
+    <div id="fix-error" class="box bad" hidden></div>
+    <button id="restore" type="button" class="danger">Send Shelly's firmware (restore)</button>
   </section>
 
   <section class="card" id="job" hidden>
@@ -285,7 +289,7 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 let profiles = [];
 const S = { step: 0, device: null, ack: false, ip: DEFAULT_IP, mode: "bin", app: null, factory: null, zip: null,
             summary: null, yaml: "", compileYaml: "", folder: "", skeletonName: "", tag: "", cafile: "", connected: null,
-            checked: false, flashed: false, exists: false };
+            checked: false, flashed: false, exists: false, fix: null, port: "" };
 let password = "";          // never stored
 let tools = { runner: null, docker_running: null, ca_file: null, any_cached: false };
 let esp32For = null;        // the profile whose add-on block is shown
@@ -363,8 +367,8 @@ function nextElement() {
     return $("drop");
   }
   if (S.step === 2) return S.connected ? $("go3") : $("connect");
-  if (S.step === 3) return S.checked ? $("go4") : $("check");
-  return !$("slot1").hidden ? $("restore") : S.flashed ? null : $("flash");
+  if (S.step === 3) return S.checked ? $("go4") : S.fix ? $("restore") : $("check");
+  return S.fix ? $("restore") : S.flashed ? null : $("flash");
 }
 
 function render() {
@@ -439,6 +443,12 @@ function render() {
   $("build").classList.toggle("primary", !(S.zip && sum));     // built: Continue is the main action now
   if (S.exists) $("options").open = true;
   table($("summary1"), S.zip && sum ? [["Package", S.zip.name], ["Shelly base version", sum.version], ["Parts", sum.parts.join(", ")]] : []);
+
+  $("zigbee").hidden = !(p && p.zigbee);
+  $("fix").hidden = !S.fix || S.step < 3;
+  if (S.fix) { $("fix-title").textContent = FIXES[S.fix][0]; $("fix-text").textContent = FIXES[S.fix][1]; }
+  $("port-row").hidden = !S.port;
+  $("tcp-port").textContent = S.port || "8000";
 
   table($("summary4"), sum && p ? [
     ["Device", p.title + " (" + p.name + ")"], ["Address", S.ip], ["Package", S.zip.name],
@@ -556,7 +566,8 @@ function renderModels() {
 }
 
 function choose(name) {
-  if (name !== S.device) Object.assign(S, { device: name, ack: false, zip: null, summary: null, connected: null, checked: false, flashed: false, exists: false });
+  if (name !== S.device) for (const id of ["connect-result", "check-result", "flash-result", "fix-error", "upload-error"]) $(id).hidden = true;    // they speak of the other model
+  if (name !== S.device) Object.assign(S, { device: name, ack: false, zip: null, summary: null, connected: null, checked: false, flashed: false, exists: false, fix: null });
   $("download-box").open = false;
   save(); render();
 }
@@ -567,6 +578,24 @@ async function readDevice(ip, quiet) {
   try { return await api("/api/device", { ip }); }
   catch (e) { return { found: false, error: e.message }; }
   finally { busy = false; }
+}
+
+const SLEEPS = "A battery device sleeps: press its button, then try again.";
+const gen1Text = type => "This is a first-generation Shelly (" + type + "). The assistant does not support it.";
+/* what only Shelly's own firmware can put right, found by the check or the flash */
+const FIXES = {
+  slot: ["The device would write to the other slot",
+    "Send Shelly's own firmware once: that puts Shelly's bootloader back and moves the stock firmware over. It erases the settings. Then connect and check again."],
+  layout: ["The Shelly's firmware is too old for this package",
+    "Send Shelly's own, newer firmware first (the one your package is built on). It erases the settings. Then connect and check again; if the version is still the old one, wait two minutes and do it once more."],
+};
+function lookForTrouble() {
+  const text = job.lines.join(" ");
+  S.fix = text.includes("would write to slot") ? "slot" : text.includes("has the old flash layout") ? "layout" : null;
+  if (text.includes("Cannot start the web server on port")) {
+    S.port = String((Number(S.port) || 8000) + 10);
+    $("port").value = S.port;
+  }
 }
 
 async function readModel(quiet) {
@@ -581,7 +610,8 @@ async function readModel(quiet) {
         : "Found " + d.app + ", but no profile has that name. Pick your model by hand.");
     if (d.pick) { $("search").value = ""; choose(d.pick); }
     else if (d.matches.length) $("search").value = d.app;
-  } else if (!quiet) box($("read-result"), "warn", "No answer. Pick your model by hand.", d.error);
+  } else if (d.gen1) box($("read-result"), "bad", gen1Text(d.gen1));
+  else if (!quiet) box($("read-result"), "warn", "No answer. " + SLEEPS + " Or pick your model by hand.", d.error);
   save(); render();
 }
 
@@ -590,7 +620,9 @@ async function connect() {
   password = $("password").value;
   const d = await readDevice(ip);
   S.ip = ip; S.checked = false; S.connected = null;
-  if (!d.found) box($("connect-result"), "bad", "No answer from " + ip + ". Are you in the right Wi-Fi? Battery devices need their button pressed.", d.error);
+  S.fix = null;
+  if (d.gen1) box($("connect-result"), "bad", gen1Text(d.gen1));
+  else if (!d.found) box($("connect-result"), "bad", "No answer from " + ip + ". Are you in the right Wi-Fi? " + SLEEPS, d.error);
   else if (!d.matches.includes(S.device)) box($("connect-result"), "bad", "That is a different device: it reports " + d.app + ", you picked " + S.device + ". Go back to step 1 or check the address.");
   else if (d.auth && !password) box($("connect-result"), "warn", "This device has a password. Enter it and connect again.");
   else {
@@ -667,7 +699,7 @@ async function build(replace) {
 
 /* ---- jobs ---- */
 const TITLES = { build: "Building the package", compile: "Compiling and building", fetch: "Downloading Shelly's package", ca: "Making the CA file", check: "Check (nothing is sent)", flash: "Flashing", restore: "Sending Shelly's firmware" };
-const sendForm = () => ({ device: S.device, zip: S.zip ? S.zip.path : "", ip: S.ip, password });
+const sendForm = () => ({ device: S.device, zip: S.zip ? S.zip.path : "", ip: S.ip, password, port: S.port });
 
 async function start(action, form) {
   try {
@@ -676,10 +708,11 @@ async function start(action, form) {
     asked = 0;
     $("output").textContent = "";
     $("progress").hidden = true;
-    for (const id of ["check-result", "flash-result", "upload-error", "slot1"]) $(id).hidden = true;
+    for (const id of ["check-result", "flash-result", "upload-error", "fix-error"]) $(id).hidden = true;
     render(); poll();
   } catch (e) {
-    box($(["check"].includes(action) ? "check-result" : ["flash", "restore"].includes(action) ? "flash-result" : "upload-error"), "bad", e.message);
+    const where = { check: "check-result", flash: "flash-result", restore: "fix-error" }[action] || "upload-error";
+    box($(where), "bad", e.message);
   }
 }
 
@@ -749,16 +782,20 @@ async function finished() {
     }
   } else if (job.action === "check") {
     S.checked = ok;
+    lookForTrouble();
     box($("check-result"), ok ? "ok" : "bad", ok ? "The check passed. Read the NOTE and WARNING lines below before you go on." : job.cancelled ? "Cancelled." : "The check failed. Fix what it says and run it again.", ok || job.cancelled ? "" : errorText());
   } else if (job.action === "flash") {
     S.flashed = ok; S.checked = false;
     if (ok) box($("flash-result"), "ok", "Sent. What now:",
-      "1. Wait a minute, the device installs and reboots.\n2. It comes up with ESPHome: its new name in your network, or ESPHome's own access point.\n3. If it stays silent, disconnect it from power for at least 30 s.");
+      "1. Wait a minute, the device installs and reboots.\n2. It comes up with ESPHome under a new name and address: look in your router's device list, or for ESPHome's own access point.\n3. If it stays silent, disconnect it from power for at least 30 s.");
     else box($("flash-result"), "bad", job.cancelled ? "Cancelled: the device did not get the whole package. See that it still answers, then run the check again." : "Not flashed, or not confirmed. Read the message, then run the check again:", job.cancelled ? "" : errorText());
-    $("slot1").hidden = !job.lines.join(" ").includes("would write to slot");
+    lookForTrouble();
   } else if (job.action === "restore") {
     S.checked = false; S.connected = null;
-    box($("flash-result"), ok ? "ok" : "bad", ok ? "Shelly's firmware was sent. The device erased its settings, so it may now be in its own Wi-Fi under 192.168.33.1. Connect and check again." : "Restore did not finish.", ok ? "" : errorText());
+    if (ok) {
+      S.fix = null; S.step = 2;
+      box($("connect-result"), "ok", "Shelly's firmware was sent. The device erased its settings: it may be in its own Wi-Fi under 192.168.33.1, or have another address now (\"Search my network\" finds it). Connect and check again.");
+    } else box($("fix-error"), "bad", "Restore did not finish.", errorText());
   }
   save();
 }
@@ -864,7 +901,9 @@ $("replace").onclick = () => build(true);
 $("connect").onclick = connect;
 $("check").onclick = () => { S.checked = false; start("check", sendForm()); };
 $("flash").onclick = () => { S.flashed = false; start("flash", sendForm()); };
-$("restore").onclick = () => start("restore", { device: S.device, ip: S.ip, password });
+$("restore").onclick = () => start("restore", { device: S.device, ip: S.ip, password, port: S.port });
+$("port").oninput = e => { S.port = e.target.value.trim(); S.checked = false; save(); };
+$("port").onchange = render;
 $("cancel").onclick = async () => {
   if (!job) return;
   if ((job.action === "flash" || job.action === "restore") && !confirm("Stop now? The device has not got the whole package yet.")) return;
@@ -889,6 +928,7 @@ async function init() {
   restoreState();
   $("ip0").value = $("ip2").value = S.ip;
   $("yaml").value = S.yaml; $("tag").value = S.tag; $("cafile").value = S.cafile;
+  $("port").value = S.port;
   $("compile-yaml").value = S.compileYaml; $("skeleton-folder").value = S.folder; $("skeleton-name").value = S.skeletonName;
   try {
     profiles = (await api("/api/profiles")).profiles;

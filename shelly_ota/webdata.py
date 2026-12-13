@@ -9,6 +9,8 @@ import os
 import re
 import shutil
 import string
+import urllib.error
+import urllib.request
 import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -56,6 +58,7 @@ def profiles() -> list[dict]:
             "page": page if (DEVICE_PAGES / f"{page}.md").is_file() else None,
             "skeleton": (pinout.PINOUT_DIR / f"{name}.yaml").is_file(),
             "beta": p.channel == "beta",
+            "zigbee": "zigbee" in p.display_name.lower(),
         })
     return out
 
@@ -66,6 +69,18 @@ def device_page(name: str) -> bytes | None:
     return pages[name].read_bytes() if name in pages else None
 
 
+def gen1_type(address: str) -> str | None:
+    """A first-generation Shelly has no /rpc, but says its type under /shelly."""
+    try:
+        with urllib.request.urlopen(f"http://{address}/shelly", timeout=READ_TIMEOUT) as r:
+            info = json.loads(r.read(4096))
+    except (OSError, ValueError):
+        return None
+    if isinstance(info, dict) and "type" in info and "gen" not in info:
+        return str(info["type"])[:32]
+    return None
+
+
 def read_device(address: str) -> dict:
     """Shelly.GetDeviceInfo (read only) and the profiles that fit the app it reports."""
     try:
@@ -73,7 +88,9 @@ def read_device(address: str) -> dict:
         if not isinstance(info, dict):
             raise rpc.DeviceUnreachable(f"No usable answer from the Shelly at {address}.")
     except (rpc.DeviceUnreachable, OSError, ValueError) as e:
-        return {"found": False, "error": str(e)}
+        # only when something answered "no such page": a silent address would just cost a second wait
+        gen1 = gen1_type(address) if isinstance(e.__cause__, urllib.error.HTTPError) else None
+        return {"found": False, "error": str(e), "gen1": gen1}
     app = str(info.get("app", "?"))
     matches, usual = [], []
     for name in profile.list_devices():

@@ -417,7 +417,7 @@ choose: `python ota.py log --replay logs/x.send.log --log-level normal`.
 python ota.py web
 ```
 
-Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: pick the model (or read it
+On Windows a double-click on `web.cmd` does the same. Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: pick the model (or read it
 from the device, or search your network for it), give it your `.factory.bin`, a ZIP or your YAML to compile, connect, check, flash. It can also download Shelly's
 package (with a CA file, or without the TLS check if you tick that), start a YAML from a skeleton and show the `esp32:` block and
 partition CSV for a build made elsewhere. The address ends in a token that is new at every
@@ -432,6 +432,16 @@ start; keep the window open, Ctrl+C stops the server. The page runs the same com
 **Search my network** (steps 1 and 3) sends one mDNS question for `_shelly._tcp.local` on every network connection of the PC
 and reads who answers. It finds Gen2 and later while they run Shelly's firmware, in the same network only, and a firewall can
 swallow the answers. The address field always works without it.
+
+What the page tells apart:
+
+| Case | What it does |
+| --- | --- |
+| First-generation Shelly | Says that it is not supported |
+| No answer | Reminds you that a battery device sleeps until its button is pressed |
+| Zigbee profile | Shows the [`ble wifi`](#ble) command: that firmware has no Wi-Fi |
+| Shelly's firmware too old for the package, or it would write to the other slot | Offers to send Shelly's own firmware (`restore`), then check again |
+| Port 8000 in use | Offers another port |
 
 `--force`, `--ignore-slot`, `--yes` and `--slot-swap` are not available there on purpose.
 

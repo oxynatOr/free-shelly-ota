@@ -4,6 +4,7 @@
 """
 
 import hashlib
+import io
 import json
 import re
 import shutil
@@ -305,6 +306,27 @@ class DataTests(unittest.TestCase):
         self.assertEqual([r["name"] for r in rows if r["name"] not in webdata.states()], [])
         self.assertIn("✅", {r["state"] for r in rows})
 
+    def test_a_gen1_shelly_is_named(self):
+        def no_rpc(*a, **k):
+            try:
+                raise urllib.error.HTTPError("u", 404, "Not Found", {}, None)
+            except urllib.error.HTTPError as e:
+                raise webdata.rpc.DeviceUnreachable("no") from e
+        with mock.patch.object(sender, "device_info", side_effect=no_rpc), \
+                mock.patch.object(webdata, "gen1_type", return_value="SHPLG-S"):
+            self.assertEqual(webdata.read_device("192.168.33.1")["gen1"], "SHPLG-S")
+
+    def test_a_silent_address_is_not_asked_twice(self):
+        with mock.patch.object(sender, "device_info", side_effect=webdata.rpc.DeviceUnreachable("no")), \
+                mock.patch.object(webdata, "gen1_type") as gen1:
+            self.assertIsNone(webdata.read_device("192.168.33.1")["gen1"])
+        gen1.assert_not_called()
+
+    def test_gen1_type_reads_only_a_first_generation_answer(self):
+        for reply, expected in ((b'{"type":"SHSW-1","fw":"x"}', "SHSW-1"), (b'{"type":"x","gen":2}', None), (b"[]", None), (b"<html>", None)):
+            with mock.patch.object(webdata.urllib.request, "urlopen", return_value=io.BytesIO(reply)):
+                self.assertEqual(webdata.gen1_type("192.168.33.1"), expected, reply)
+
     def test_a_beta_profile_is_never_preselected(self):
         with mock.patch.object(sender, "device_info", return_value={"app": "PlugMG3", "ver": "2.2.0-beta2"}):
             d = webdata.read_device("192.168.33.1")
@@ -360,6 +382,17 @@ class Stage3ArgumentTests(unittest.TestCase):
 
     def parsed(self, action, form):
         return ota.build_parser().parse_args(webui.job_arguments(action, {"device": "PlugMG3", **form}))
+
+    def test_another_port(self):
+        form = {"ip": "192.168.33.1", "zip": str(self.tmp / "f.bin"), "port": "8010"}
+        (self.tmp / "p.zip").write_bytes(b"x")
+        form["zip"] = str(self.tmp / "p.zip")
+        for action in ("check", "flash", "restore"):
+            self.assertEqual(self.parsed(action, form).port, 8010, action)
+            self.assertEqual(self.parsed(action, {**form, "port": ""}).port, 8000, action)
+        for bad in ("80", "70000", "8000 --yes", "-1"):
+            with self.assertRaises(webui.BadRequest, msg=bad):
+                webui.job_arguments("check", {"device": "PlugMG3", **form, "port": bad})
 
     def test_compile(self):
         for name in ("a.yaml", "b.yml"):

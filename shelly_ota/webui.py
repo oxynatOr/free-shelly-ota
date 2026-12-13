@@ -53,6 +53,16 @@ def _address(form: dict) -> str:
     return f"--ip={ip}"
 
 
+def _port(form: dict) -> list[str]:
+    """Another web server port for `send`, for when 8000 is taken."""
+    value = str(form.get("port") or "")
+    if not value:
+        return []
+    if not value.isdecimal() or not 1024 <= int(value) <= 65535:
+        raise BadRequest("Give a port between 1024 and 65535.")
+    return [f"--port={int(value)}"]
+
+
 def _file(form: dict, key: str, suffix: str | tuple, required: bool = True) -> str | None:
     """An existing file, as an absolute path (so it can never be taken for an option)."""
     value = form.get(key)
@@ -113,9 +123,9 @@ def job_arguments(action: str, form: dict) -> list[str]:
         return ["ca"]
     if action in ("check", "flash"):
         argv = ["send", _device(form), _file(form, "zip", ".zip"), _address(form)]
-        return argv + (["--dry-run"] if action == "check" else ["--log-file"])
+        return argv + _port(form) + (["--dry-run"] if action == "check" else ["--log-file"])
     if action == "restore":
-        return ["restore", _device(form), _address(form), "--log-file"]
+        return ["restore", _device(form), _address(form), *_port(form), "--log-file"]
     raise BadRequest("Unknown step.")
 
 
