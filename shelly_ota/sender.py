@@ -529,7 +529,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
          wait: float = DEFAULT_WAIT, sleep: Callable[[float], None] = time.sleep,
          ask: Callable[[str], str] = input, out: Callable[[str], None] = ui.say, restoring: bool = False,
          level: Level = Level.verbose, logfile: logview.LogFile | None = None,
-         session: logview.Session | None = None, slot_swap: Path | None = None) -> bool:
+         session: logview.Session | None = None, slot_swap: Path | None = None,
+         on_downloaded: Callable[[], None] | None = None) -> bool:
     """Returns True if the device downloaded the whole ZIP (or on a successful dry run).
 
     A device that has only just started refuses the update ("Not committed"). send() notices that from the uptime and
@@ -545,6 +546,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     `slot_swap` (EXPERIMENTAL, issue #111): a directory the caller owns and removes. With it, a package that carries
     ESPHome's bootloader goes out with a partition table in which the slot the installer will write to is ota_0 (see
     slotswap); the swapped copy is written there. None (the default) sends the package exactly as it is.
+
+    `on_downloaded` is called once the device has the whole ZIP: from then on stopping send() does not stop the update.
     """
     session = session or logview.Session(level=level, out=out, logfile=logfile)
     say = session.say
@@ -800,6 +803,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                 if on_screen:
                     ui.live_end()
                 if srv.served.is_set():
+                    if on_downloaded is not None:
+                        on_downloaded()
                     say(Level.normal, "The device downloaded the ZIP and installs it now.")
                 sleep(1)
                 # The device confirms with its own "update succeeded" a few seconds after the download. That is only known if

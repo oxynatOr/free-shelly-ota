@@ -19,7 +19,8 @@ import textwrap
 from pathlib import Path
 
 from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, devicegen, devkit, firmware, lint, logview, logwatch,
-                        pinout, profile, rpc, secrets_check, sender, ui)
+                        pinout, profile, rpc, secrets_check, sender, ui,
+                        webjob, webui)
 from shelly_ota.logview import Level
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
@@ -43,6 +44,7 @@ COMMANDS = [
         ("restore", "send the cached official firmware back to a Shelly"),
         ("ble", "Bluetooth: give a device without Wi-Fi (e.g. Zigbee firmware) its Wi-Fi"),
         ("log", "show the live debug log of a Shelly"),
+        ("web", "flash assistant in the browser (unfinished)"),
     ]),
     ("Tools", [
         ("inspect", "show and verify an OTA ZIP"),
@@ -515,6 +517,7 @@ def cmd_build(args) -> None:
         result = run_build(output)
         builder.write_report(result)
         ui.say(f"OK: {result.output}")
+        webjob.emit("result", {"zip": str(Path(result.output).resolve())})
     ui.say(f"  base firmware {result.official_version} ({result.official_build_id}), "
           f"app {result.app_size} bytes, parts {result.parts}")
     if result.secrets_found == []:
@@ -559,11 +562,16 @@ def _send(args, zip_path: Path, log_name: str | None = None, restoring: bool = F
             slot_swap = (Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="free-shelly-ota-slotswap-",
                                                                               ignore_cleanup_errors=True)))
                          if getattr(args, "slot_swap", False) else None)
+            web = {}
+            password = args.password
+            if webjob.active():      # a job of `ota.py web`: the page answers, and hears when the device has the package
+                web = {"ask": webjob.ask, "on_downloaded": lambda: webjob.emit("downloaded", True)}
+                password = webjob.take_password() or password
             sender.send(p, zip_path, args.ip, host=args.host, port=args.port, timeout=args.timeout, max_wait=getattr(args, "max_wait", sender.MAX_WAIT),
                         assume_yes=args.yes, dry_run=args.dry_run, force=args.force, user=args.user,
-                        password=args.password, watch=args.watch, log_port=args.log_port, ignore_slot=args.ignore_slot,
+                        password=password, watch=args.watch, log_port=args.log_port, ignore_slot=args.ignore_slot,
                         wait=getattr(args, "wait", sender.DEFAULT_WAIT), restoring=restoring, level=level, logfile=logfile,
-                        slot_swap=slot_swap)
+                        slot_swap=slot_swap, **web)
     finally:
         if logfile:
             logfile.close()
@@ -659,6 +667,10 @@ def cmd_clean(args) -> None:
                 f.unlink()
     if not args.yes:
         ui.say("Nothing deleted. Add --yes to delete.")
+
+
+def cmd_web(args) -> None:
+    webui.run(port=args.port, open_browser=not args.no_browser)
 
 
 def cmd_inspect(args) -> None:
@@ -988,11 +1000,18 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--yes", action="store_true", help="really delete")
     c.set_defaults(func=cmd_clean)
 
+    w = _command(sub, "web", usage="ota.py web [options]",
+                 epilog=_epilog("web", "web", "The page is served to this PC only; Ctrl+C stops it."))
+    w.add_argument("--port", type=int, default=0, metavar="PORT", help="port of the page (default: any free one)")
+    w.add_argument("--no-browser", action="store_true", help="do not open the browser, only print the address")
+    w.set_defaults(func=cmd_web)
+
     _command(sub, "colors").set_defaults(func=cmd_colors)
     return ap
 
 
 def main() -> None:
+    webjob.handle_cancel()
     args = build_parser().parse_args()
     ui.configure(args.color)
     quiet = getattr(args, "quiet", False) or getattr(args, "log_level", None) == "quiet"

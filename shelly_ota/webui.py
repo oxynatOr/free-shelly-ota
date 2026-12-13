@@ -1,0 +1,212 @@
+"""The web server of `ota.py web`: a page for this PC only, which starts jobs (see webjob).
+
+Bound to 127.0.0.1. Every API call needs the token of this start, which the page gets in the `#` part of the address
+(a browser never sends that part to a server). The Host header is checked, so a site that points its own name at
+127.0.0.1 gets nothing. The page never names a command: it sends a form, and the argument list is built here.
+"""
+
+from __future__ import annotations
+
+import hmac
+import http.server
+import json
+import re
+import secrets
+import webbrowser
+from pathlib import Path
+
+from . import MODULE_DIR, builder, profile, ui, webjob
+
+PAGE = Path(__file__).resolve().parent / "web" / "index.html"
+LOGO = MODULE_DIR / "docs" / "assets" / "logo.png"
+MAX_BODY = 64 * 1024
+ADDRESS = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?")
+SECURITY_HEADERS = (
+    ("Cache-Control", "no-store"),
+    ("X-Content-Type-Options", "nosniff"),
+    ("Referrer-Policy", "no-referrer"),
+    ("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                                "img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"),
+)
+
+
+class BadRequest(ValueError):
+    pass
+
+
+def _device(form: dict) -> str:
+    name = form.get("device")
+    if name not in profile.list_devices():
+        raise BadRequest("Unknown device profile.")
+    return name
+
+
+def _address(form: dict) -> str:
+    ip = form.get("ip") or ""
+    if not isinstance(ip, str) or not ADDRESS.fullmatch(ip):
+        raise BadRequest("Give the Shelly's IP address.")
+    return f"--ip={ip}"
+
+
+def _file(form: dict, key: str, suffix: str, required: bool = True) -> str | None:
+    """An existing file, as an absolute path (so it can never be taken for an option)."""
+    value = form.get(key)
+    if not value:
+        if required:
+            raise BadRequest(f"Choose a {suffix} file.")
+        return None
+    path = Path(str(value)).resolve()
+    if path.suffix.lower() != suffix or not path.is_file():
+        raise BadRequest(f"Not a {suffix} file: {value}")
+    return str(path)
+
+
+def job_arguments(action: str, form: dict) -> list[str]:
+    """The `ota.py` arguments of one step of the page. There is no way from here to --yes, --force (for send) or
+    --ignore-slot: the questions of `send` stay questions."""
+    if action == "build":
+        argv = ["build", _device(form)]
+        app = _file(form, "app", ".bin", required=False)
+        if app:
+            argv.append(app)
+        argv.append("--esphome-factory=" + _file(form, "factory", ".bin"))
+        yaml = _file(form, "yaml", ".yaml", required=False)
+        if yaml:
+            argv.append("--esphome-yaml=" + yaml)
+        if form.get("tag"):
+            try:
+                argv.append("--tag=" + builder.check_tag(str(form["tag"])))
+            except builder.OtaError as e:
+                raise BadRequest(str(e)) from e
+        if form.get("replace") is True:
+            argv.append("--force")       # for build: replace the package of the same name
+        return argv
+    if action in ("check", "flash"):
+        argv = ["send", _device(form), _file(form, "zip", ".zip"), _address(form)]
+        return argv + (["--dry-run"] if action == "check" else ["--log-file"])
+    if action == "restore":
+        return ["restore", _device(form), _address(form), "--log-file"]
+    raise BadRequest("Unknown step.")
+
+
+class Server(http.server.ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, port: int = 0, jobs: webjob.Jobs | None = None):
+        super().__init__(("127.0.0.1", port), Handler)
+        self.token = secrets.token_urlsafe(24)
+        self.jobs = jobs or webjob.Jobs()
+        self.port = self.server_address[1]
+        self.hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
+
+    @property
+    def url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/#token={self.token}"
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    server: Server
+    timeout = 30     # a client that stops sending does not keep its thread
+
+    def log_message(self, *args):
+        pass
+
+    def _send(self, status: int, body: bytes, kind: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        for name, value in SECURITY_HEADERS:
+            self.send_header(name, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, status: int, data: dict) -> None:
+        self._send(status, json.dumps(data).encode("utf-8"), "application/json")
+
+    def _fail(self, status: int, message: str) -> None:
+        self._json(status, {"error": message})
+
+    def _own_host(self) -> bool:
+        if self.headers.get("Host") in self.server.hosts:
+            return True
+        self._fail(403, "Wrong Host header.")
+        return False
+
+    def do_GET(self):
+        if not self._own_host():
+            return
+        if self.path == "/":
+            self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
+        elif self.path == "/logo.png" and LOGO.is_file():
+            self._send(200, LOGO.read_bytes(), "image/png")
+        else:
+            self._fail(404, "Not found.")
+
+    def do_POST(self):
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = -1
+        if not 0 <= length <= MAX_BODY:
+            return self._fail(413, "Request too large.")
+        # read before refusing: Windows resets a connection that is closed with data still unread, and the answer is lost
+        body = self.rfile.read(length)
+        if not self._own_host():
+            return
+        if not hmac.compare_digest((self.headers.get("X-Token") or "").encode(), self.server.token.encode()):
+            return self._fail(403, "Wrong or missing token: open the address that ota.py printed.")
+        try:
+            data = json.loads(body or b"{}")
+            if self.headers.get_content_type() != "application/json" or not isinstance(data, dict):
+                return self._fail(400, "Send a JSON object.")
+            self._api(data)
+        except webjob.Busy as e:
+            self._fail(409, str(e))
+        except (BadRequest, ValueError, TypeError) as e:
+            self._fail(400, str(e))
+        except OSError as e:
+            self._fail(500, str(e))
+
+    def _api(self, data: dict) -> None:
+        jobs = self.server.jobs
+        if self.path == "/api/job/start":
+            action = str(data.get("action"))
+            form = data.get("form")
+            if not isinstance(form, dict):
+                raise BadRequest("No form.")
+            password = form.get("password")
+            job = jobs.start(action, job_arguments(action, form), password=str(password) if password else None)
+            return self._json(200, job.state())
+        job = jobs.current
+        if job is None:
+            return self._json(200, {"job": None})
+        if self.path == "/api/job/state":
+            return self._json(200, job.state(int(data.get("since") or 0)))
+        if data.get("job") != job.number:      # a page from before: not the job it means
+            return self._fail(409, "That job is not the current one.")
+        if self.path == "/api/job/answer":
+            ok = job.answer(int(data.get("number") or 0), str(data.get("text") or ""))
+            return self._json(200 if ok else 409, {"ok": ok})
+        if self.path == "/api/job/cancel":
+            ok = job.cancel()
+            return self._json(200 if ok else 409, {"ok": ok})
+        self._fail(404, "Not found.")
+
+
+def run(port: int = 0, open_browser: bool = True) -> None:
+    try:
+        server = Server(port)
+    except OSError as e:
+        raise builder.OtaError(f"Cannot start the web page on port {port}: {e}. Try another --port.") from e
+    ui.say("NOTE: the flash assistant is unfinished: the page cannot flash yet.")
+    ui.say(f"Open {server.url}")
+    ui.say("Keep this window open. Ctrl+C stops the server.")
+    if open_browser:
+        webbrowser.open(server.url)
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        ui.say("Stopping ...")
+    finally:
+        server.jobs.stop()
+        server.server_close()

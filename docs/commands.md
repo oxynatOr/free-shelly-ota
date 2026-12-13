@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
@@ -23,6 +23,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
 | Deploy | [`log`](#log) | Show the device's live debug log |
+| Deploy | [`web`](#web) | Flash assistant in the browser (unfinished) |
 | Tools | [`inspect`](#inspect) | Show and verify a ZIP |
 | Tools | [`devkit`](#devkit) | Write a flash image of a package for a dev board and print the `esptool` commands |
 | Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file for `--cafile` |
@@ -406,6 +407,24 @@ Shows the live debug log of a Shelly without sending anything:
 
 `--replay FILE` shows a saved log without a device: a `--log-file` file, or the output of `--log-level raw`, at the level you
 choose: `python ota.py log --replay logs/x.send.log --log-level normal`.
+
+## web
+
+> [!NOTE]
+> Unfinished: the server is there, the page is not. It cannot flash anything from the browser yet.
+
+```
+python ota.py web
+```
+
+Starts a page on `127.0.0.1`, for this PC only, and opens it in the browser. The address ends in a token that is new at every
+start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
+`restore`), one at a time, and the questions of `send` stay questions.
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--port PORT` | no | any free one | Port of the page (the Shelly still downloads from port 8000) |
+| `--no-browser` | no | off | Only print the address |
 
 ---
 
