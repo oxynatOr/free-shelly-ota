@@ -4,7 +4,7 @@ An ESPHome external component for **Shelly Gen1 devices (ESP8266, rBoot layout)*
 because the ESP8266 OTA relies on the `eboot` bootloader and a Shelly Gen1 has rBoot instead. This component receives a new
 firmware over the network, installs it into the app slot and arms rBoot's fallback to the stock firmware.
 
-Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on one real Shelly Plug S (install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** The `Cache_Read_Enable` wrap has run from slot 1 on one real Shelly 2.5, with the reporter's own Arduino firmware, not ESPHome; ESPHome from slot 1, updating from slot 1 and the moved preferences are bench results only. See "What is tested".
+Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on one real Shelly Plug S (install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains). See "What is tested".
 A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (draft).
 
 ## What does not work yet
@@ -14,9 +14,14 @@ starts after about 90 seconds, but ESPHome keeps retrying your WiFi at the same 
 takes the network down again. **`gen1_ota: exclusive_ap: true` fixes this** (needs ESPHome 2026.11 or newer, off by default): while the
 fallback network is up, the WiFi is not tried. On the dev board (D1 mini class, ESPHome 2026.11.3, a WiFi that does not exist) a PC got
 9 % of its pings answered without the option (29 of 325, about 9 minutes) and 94 % with it while the network was open (266 of 283), and
-one `push` through that network installed an image. Not tried on a real device, and the return to a WiFi that comes back was not measured.
-The price: after 5 minutes (15 with a client connected) the network pauses for about 90 seconds to try your WiFi again, so a plug can
-take some minutes longer to come back after a router outage. `captive_portal:` also stops most retries in ESPHome, but it makes the Plug S
+one `push` through that network installed an image. On a real Shelly 2.5 ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7680703473))
+600 pings in 10 minutes had no loss, and the device rejoined a phone hotspot that was switched on again during a pause; a `push` through the
+fallback network and a WiFi that returns while the network is open were not tried.
+The price: after 5 minutes without a client the network pauses for about 90 seconds to try your WiFi again, so a plug can
+take some minutes longer to come back after a router outage. **With a client connected the pause comes after 15 minutes, and then the device
+reboots:** ESPHome's `wifi: reboot_timeout` (15 min by default) is held back only while a client is on an open fallback network. The network
+returns about 90 seconds after the reboot, and a relay with `ALWAYS_OFF` is off then. `reboot_timeout: 0s` under `wifi:` should prevent that
+(read from ESPHome's code, not tested). `captive_portal:` also stops most retries in ESPHome, but it makes the Plug S
 image too large (444,240 bytes, the receiver takes 425,984). Check the WiFi name and password twice before you send an image anyway.
 
 ESPHome's own wireless install needs `gen1_ota: esphome_ota: true` (see "Updating with ESPHome's own tools" below, experimental).
@@ -289,6 +294,13 @@ started, confirmed, wrote flash and restarted; with the stock in slot 1 the same
 cleared) worked from both slots, and one update brought the image back, more than five times. A full flash read afterwards showed `0xFB000-0x103FFF`
 empty: the stock had not written there, which covers the sectors for preferences, EEPROM and RF calibration. Not tried: relays, inputs, meter, ESPHome,
 a stock factory reset.
+
+**ESPHome on the same Shelly 2.5 ([andrewagner86](https://github.com/andrewagner86), [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7680703473), 2026-12-13, stock 1.14.1,
+ESPHome 2026.11.3, `SHSW-25-stock.csv`, powered over UART).** With the stock moved to slot 0 by `flip.zip`, the ESPHome package landed in
+slot 1 and confirmed its boot. `send` from slot 1 -> `OK`, the new image runs from slot 1; `revert` -> the stock boots from slot 0 with its own
+file system and WiFi settings; the package through the stock updater again -> ESPHome in slot 1, and a relay state and a boot counter saved in
+flash were still there. The log showed a few `gen1_ota took a long time for an operation (51 ms / 54 ms)` warnings. Not tried: relays under
+mains, meter values.
 
 ## What is tested
 
