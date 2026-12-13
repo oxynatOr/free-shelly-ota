@@ -54,11 +54,26 @@ nav button.done::before { content: "\2713\00a0"; color: var(--ok); }
 .list button { display: flex; gap: .6rem; text-align: left; align-items: baseline; }
 .list button[aria-pressed=true], .choice[aria-pressed=true] { border-color: var(--accent); border-width: 2px; }
 .list code { font-size: .8rem; color: var(--dim); margin-left: auto; }
-.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; }
+.found code:first-child { margin-left: 0; }
+.list button[aria-pressed=true] { background: color-mix(in srgb, var(--accent) 16%, var(--card)); font-weight: 600; }
+/* how far a model is tried: round marks that differ in shape too, so none looks like a ticked box */
+.state { display: inline-block; flex: none; align-self: center; width: .7rem; height: .7rem; border-radius: 50%; border: 2px solid; }
+.state.s0 { border-color: #16a34a; background: #16a34a; }
+.state.s1 { border-color: #d97706; background: linear-gradient(90deg, #d97706 50%, transparent 50%); }
+.state.s2 { border-color: var(--accent); }
+.state.s3 { border-color: var(--dim); border-style: dotted; }
+.legend { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
+.legend span.item { display: inline-flex; gap: .35rem; align-items: center; }
+.found .list { margin-bottom: .6rem; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .6rem; margin-bottom: 1rem; }
+@media (max-width: 34rem) { .choices { grid-template-columns: 1fr; } }
 .choice { text-align: left; }
 .choice span { display: block; }
-.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 1.4rem; text-align: center; cursor: pointer; }
+.drop { margin: .75rem 0; border: 2px dashed var(--line); border-radius: 12px; padding: 1.4rem; text-align: center; cursor: pointer; }
 .drop.over { border-color: var(--accent); background: var(--soft); }
+details { margin: .75rem 0; }
+summary { cursor: pointer; color: var(--accent); }
+.note { color: var(--warn); font-size: .9rem; }
 .box { border-radius: 10px; padding: .7rem .9rem; margin: .6rem 0; }
 .box.warn { background: var(--warn-bg); color: var(--warn); }
 .box.bad { background: var(--bad-bg); color: var(--bad); }
@@ -102,11 +117,13 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
     <div class="row">
       <input type="text" id="ip0" inputmode="url" aria-label="Shelly IP address">
       <button id="read" type="button">Read my Shelly</button>
+      <button id="search-net0" type="button">Search my network</button>
     </div>
+    <div id="found0" class="found" hidden></div>
     <div id="read-result" class="box ok" hidden></div>
     <div class="row"><input type="search" id="search" placeholder="Search: plug, PlugMG3, Mini 1PM ..." aria-label="Search models"></div>
     <div id="models" class="list"></div>
-    <p class="dim">✅ confirmed on a real device · 🟡 flashed, not everything checked · 🔬 dev board only · ⚪ never flashed</p>
+    <p class="dim legend" id="legend"></p>
     <div id="model-warning" class="box warn" hidden>
       <span id="model-warning-text"></span>
       <label class="row" id="ack-row"><input type="checkbox" id="ack"> I understand, and I have a way to recover it over UART.</label>
@@ -119,29 +136,9 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
   <section class="card" data-step="1" hidden>
     <h2>The package</h2>
     <div class="choices">
-      <button type="button" class="choice" id="mode-bin"><strong>I have .bin files</strong><span class="dim">Built with ESPHome, for example in the add-on</span></button>
-      <button type="button" class="choice" id="mode-zip"><strong>I have a ZIP</strong><span class="dim">A package that <code>build</code> made before</span></button>
-      <button type="button" class="choice" id="mode-compile"><strong>Compile my YAML</strong><span class="dim">ESPHome runs on this PC (Docker or the esphome command)</span></button>
-    </div>
-
-    <div id="official">
-      <div id="not-cached" class="box warn" hidden>Shelly's own package for this model is not on this PC yet. The new package is built on it, so download it first (needs internet).</div>
-      <details id="download-box">
-        <summary>Shelly's package: download</summary>
-        <p class="dim">Shelly's servers use their own certificate authority. Best is a CA file that checks the connection.</p>
-        <div class="row">
-          <input type="text" id="cafile" placeholder="CA file (.pem)" aria-label="CA file">
-          <button type="button" id="cafile-browse">Browse</button>
-          <button type="button" id="make-ca" hidden>Make the CA file from a cached package</button>
-        </div>
-        <label class="row"><input type="checkbox" id="insecure"> No TLS check (insecure): nothing proves the download comes from Shelly.</label>
-        <details>
-          <summary>Older or beta firmware</summary>
-          <label class="row"><input type="checkbox" id="beta"> Beta channel</label>
-          <div class="row"><input type="text" id="from-version" placeholder="Installed Shelly version, e.g. 1.4.4 (only if a build says another layout is needed)" aria-label="Installed version"></div>
-        </details>
-        <div class="row"><button type="button" id="fetch" class="primary">Download Shelly's package</button><span class="dim" id="why-fetch"></span></div>
-      </details>
+      <button type="button" class="choice" id="mode-bin"><strong>I have .bin files</strong><span class="dim">From ESPHome or the add-on</span></button>
+      <button type="button" class="choice" id="mode-zip"><strong>I have a ZIP</strong><span class="dim">Made by <code>build</code> before</span></button>
+      <button type="button" class="choice" id="mode-compile"><strong>Compile my YAML</strong><span class="dim">On this PC</span></button>
     </div>
 
     <div id="compile-options">
@@ -157,10 +154,15 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
         <div class="row"><input type="text" id="skeleton-name" placeholder="File name, e.g. my-plug" aria-label="File name"><button type="button" id="make-skeleton">Create</button></div>
       </details>
       <div id="skeleton-result" class="box ok" hidden></div>
-      <div class="row">
+      <div class="row" id="csv-row">
         <button type="button" id="csv-here">Put the partition CSV next to my YAML</button><span class="dim" id="csv-result"></span>
       </div>
     </div>
+
+    <div id="drop" class="drop" tabindex="0" role="button"><strong id="drop-title"></strong><div class="dim" id="drop-hint">or click to choose</div></div>
+    <input type="file" id="file" hidden multiple>
+    <div id="upload-error" class="box bad" hidden></div>
+    <table id="files"></table>
 
     <details id="addon">
       <summary>Building in the ESPHome add-on or elsewhere?</summary>
@@ -168,21 +170,39 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
       <div id="addon-layouts"></div>
     </details>
 
-    <div id="drop" class="drop" tabindex="0" role="button"><strong id="drop-title"></strong><div class="dim">or click to choose</div></div>
-    <input type="file" id="file" hidden multiple>
-    <div id="upload-error" class="box bad" hidden></div>
-    <table id="files"></table>
     <div id="build-options">
-      <div class="row" id="yaml-row"><input type="text" id="yaml" placeholder="Path of your YAML (optional): checks the config and looks for secrets" aria-label="Path of the YAML"></div>
-      <div class="row"><input type="text" id="tag" placeholder="Label for the file name (optional)" aria-label="Label"></div>
-      <div id="secrets-note" class="box warn">Without the YAML the binaries are <strong>not</strong> checked for your Wi-Fi password or API key. The ZIP can contain them: never share it.</div>
+      <details id="options">
+        <summary>Options</summary>
+        <div class="row" id="yaml-row"><input type="text" id="yaml" placeholder="Path of your YAML: checks the config and looks for secrets" aria-label="Path of the YAML"></div>
+        <div class="row"><input type="text" id="tag" placeholder="Label for the file name" aria-label="Label"></div>
+      </details>
+      <p id="secrets-note" class="note">Not checked for your Wi-Fi password or API key (give your YAML under Options). Never share the ZIP.</p>
       <div class="row">
         <button id="build" type="button" class="primary">Build package</button>
         <button id="replace" type="button" hidden>Replace the existing ZIP</button>
       </div>
     </div>
+
     <table id="summary1"></table>
     <div class="row"><button id="go2" type="button" class="primary">Continue</button><span class="dim" id="why1"></span></div>
+    <div id="official">
+      <div id="get-official">
+        <p><strong>First: get Shelly's package for this model.</strong><br><span class="dim">The new package is built on it. This needs internet, so do it before you join the Shelly's Wi-Fi.</span></p>
+      </div>
+      <div class="row" id="fetch-row"><button type="button" id="fetch" class="primary">Download Shelly's package</button><span class="dim" id="why-fetch"></span></div>
+      <details id="download-box">
+        <summary id="download-title">Download options</summary>
+        <p class="dim">Shelly's servers use their own certificate authority. Best is a CA file that checks the connection.</p>
+        <div class="row">
+          <input type="text" id="cafile" placeholder="CA file (.pem)" aria-label="CA file">
+          <button type="button" id="cafile-browse">Browse</button>
+          <button type="button" id="make-ca" hidden>Make the CA file from a cached package</button>
+        </div>
+        <label class="row"><input type="checkbox" id="insecure"> No TLS check (insecure): nothing proves the download comes from Shelly.</label>
+        <label class="row"><input type="checkbox" id="beta"> Beta channel</label>
+        <div class="row"><input type="text" id="from-version" placeholder="Installed Shelly version, e.g. 1.4.4 (only if a build asks for it)" aria-label="Installed version"></div>
+      </details>
+    </div>
   </section>
 
   <!-- 3 Connect -->
@@ -194,7 +214,9 @@ pre.code { background: var(--bg); border: 1px solid var(--line); border-radius: 
       <input type="text" id="ip2" inputmode="url" aria-label="Shelly IP address">
       <input type="password" id="password" placeholder="Device password, if it has one" aria-label="Device password" autocomplete="off">
       <button id="connect" type="button" class="primary">Connect</button>
+      <button id="search-net2" type="button">Search my network</button>
     </div>
+    <div id="found2" class="found" hidden></div>
     <div id="connect-result" class="box" hidden></div>
     <div class="row"><button id="go3" type="button" class="primary">Continue</button><span class="dim" id="why2"></span></div>
   </section>
@@ -335,7 +357,7 @@ function nextElement() {
   }
   if (S.step === 1) {
     if (S.zip && S.summary) return $("go2");
-    if (S.mode !== "zip" && !cached()) return !$("download-box").open ? $("download-box").querySelector("summary") : $("fetch").disabled ? $("cafile") : $("fetch");
+    if (S.mode !== "zip" && !cached()) return !$("fetch").disabled ? $("fetch") : !$("make-ca").hidden ? $("make-ca") : $("cafile");
     if (S.mode === "compile" && !S.compileYaml.trim()) return $("compile-yaml");
     if (S.mode === "compile" || (S.mode === "bin" && S.factory)) return S.exists ? $("replace") : $("build").disabled ? null : $("build");
     return $("drop");
@@ -369,18 +391,27 @@ function render() {
   if (p && p.page) $("page-anchor").href = "/device-page?name=" + encodeURIComponent(p.page);
 
   for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).setAttribute("aria-pressed", S.mode === mode);
-  $("drop").hidden = S.mode === "compile";
-  $("compile-options").hidden = S.mode !== "compile";
-  $("addon").hidden = S.mode !== "bin";
+  // without Shelly's package nothing can be built: then only the download is shown
+  const need = S.mode !== "zip" && !!p && !p.cached;
+  $("drop").hidden = S.mode === "compile" || need;
+  $("files").hidden = need;
+  $("compile-options").hidden = S.mode !== "compile" || need;
+  $("addon").hidden = S.mode !== "bin" || need;
   $("official").hidden = S.mode === "zip";
-  $("build-options").hidden = S.mode === "zip";
+  $("build-options").hidden = need || !(S.mode === "bin" ? S.factory : S.mode === "compile" && clean(S.compileYaml));
   $("yaml-row").hidden = S.mode !== "bin";
+  $("get-official").hidden = !need;
+  // the button is up front while it is needed, afterwards it moves into the folded part
+  if (need) $("download-box").before($("fetch-row")); else $("download-box").append($("fetch-row"));
+  $("download-title").textContent = need ? "Download options" : "Download Shelly's package again (other version, beta)";
+  $("fetch").classList.toggle("primary", need);
+  $("csv-row").hidden = !clean(S.compileYaml);
   $("drop-title").textContent = S.mode === "bin" ? "Drop your .factory.bin here (the .ota.bin is optional)" : "Drop your ZIP here";
 
-  $("not-cached").hidden = !p || p.cached;
   const tls = !!clean(S.cafile) || $("insecure").checked;
   $("fetch").disabled = !p || !tls || running() || busy;
   $("why-fetch").textContent = tls ? "" : "Give a CA file, or tick the box.";
+  if (need && !tls) $("download-box").open = true;
   $("make-ca").hidden = !!tools.ca_file || !tools.any_cached;
   $("make-ca").disabled = running() || busy;
 
@@ -390,7 +421,7 @@ function render() {
   $("no-runner").hidden = !runnerProblem;
   $("no-runner").textContent = runnerProblem;
   $("skeleton-box").hidden = !(p && p.skeleton);
-  $("csv-here").disabled = !p || !clean(S.compileYaml) || running();
+  $("csv-here").disabled = !p || running();
   renderAddon(p);
 
   const files = [];
@@ -404,6 +435,9 @@ function render() {
   $("build").disabled = (S.mode === "compile" ? !clean(S.compileYaml) || !tools.runner : !S.factory) || running() || busy || !cached();
   $("replace").hidden = !S.exists;
   const sum = S.summary;
+  $("go2").parentElement.hidden = !(S.zip && sum);
+  $("build").classList.toggle("primary", !(S.zip && sum));     // built: Continue is the main action now
+  if (S.exists) $("options").open = true;
   table($("summary1"), S.zip && sum ? [["Package", S.zip.name], ["Shelly base version", sum.version], ["Parts", sum.parts.join(", ")]] : []);
 
   table($("summary4"), sum && p ? [
@@ -416,7 +450,7 @@ function render() {
     $(id).disabled = !!missing(i) || running();
     $("why" + i).textContent = missing(i);
   }
-  for (const id of ["read", "connect", "check", "flash", "restore"]) $(id).disabled = running() || busy;
+  for (const id of ["read", "connect", "check", "flash", "restore", "search-net0", "search-net2"]) $(id).disabled = running() || busy;
   if (!S.checked) $("flash").disabled = true;      // once per passed check
   renderJob();
 
@@ -484,18 +518,36 @@ async function browse(kind, start, pick) {
 }
 const folderOf = path => clean(path).replace(/[\\/][^\\/]*$/, "");
 
+/* the symbol of the device pages -> class and words of its mark */
+const STATES = { "✅": ["s0", "confirmed on a real device"], "🟡": ["s1", "flashed, not everything checked"],
+                 "🔬": ["s2", "dev board only"], "⚪": ["s3", "never flashed"] };
+function mark(state) {
+  const m = el("span", undefined, "state " + STATES[state][0]);
+  m.title = STATES[state][1];
+  m.setAttribute("role", "img");
+  m.setAttribute("aria-label", STATES[state][1]);
+  return m;
+}
+$("legend").append(...Object.keys(STATES).map(state => {
+  const item = el("span", undefined, "item");
+  item.append(mark(state), el("span", STATES[state][1]));
+  return item;
+}));
+
 function renderModels() {
   const q = $("search").value.trim().toLowerCase();
   const order = "✅🟡🔬⚪";
   const hit = profiles.filter(p => !q || (p.name + " " + p.title).toLowerCase().includes(q))
-    .sort((a, b) => (b.name === S.device) - (a.name === S.device) || order.indexOf(a.state) - order.indexOf(b.state) || a.title.localeCompare(b.title));
+    .sort((a, b) => (b.name === S.device) - (a.name === S.device) || a.beta - b.beta || order.indexOf(a.state) - order.indexOf(b.state) || a.title.localeCompare(b.title));
   const list = $("models");
   const scroll = list.scrollTop;
   list.replaceChildren(...hit.map(p => {
     const b = el("button");
     b.type = "button";
     b.setAttribute("aria-pressed", p.name === S.device);
-    b.append(el("span", p.state), el("span", p.title), el("code", p.name));
+    b.append(mark(p.state), el("span", p.title));
+    if (p.beta) b.append(el("span", "only for Shelly's beta firmware", "dim"));
+    b.append(el("code", p.name));
     b.onclick = () => choose(p.name);
     return b;
   }));
@@ -505,7 +557,7 @@ function renderModels() {
 
 function choose(name) {
   if (name !== S.device) Object.assign(S, { device: name, ack: false, zip: null, summary: null, connected: null, checked: false, flashed: false, exists: false });
-  $("download-box").open = !!selected() && !cached();     // needed first: show it
+  $("download-box").open = false;
   save(); render();
 }
 
@@ -522,11 +574,12 @@ async function readModel(quiet) {
   const d = await readDevice(ip, quiet);
   if (d.found) {
     S.ip = ip; $("ip2").value = ip;
-    const names = d.matches.join(", ");
+    const found = "Found " + d.app + " (firmware " + d.ver + "). ";
     box($("read-result"), d.matches.length ? "ok" : "warn",
-        d.matches.length ? "Found " + d.app + " (firmware " + d.ver + "). " + (d.matches.length > 1 ? "Several profiles fit, pick yours: " + names : "It is preselected below, check that it is right.")
-                         : "Found " + d.app + ", but no profile has that name. Pick your model by hand.");
-    if (d.matches.length === 1) choose(d.matches[0]);
+        d.pick ? found + "It is preselected below, check that it is right."
+        : d.matches.length ? found + "Several profiles fit, pick yours: " + d.matches.join(", ")
+        : "Found " + d.app + ", but no profile has that name. Pick your model by hand.");
+    if (d.pick) { $("search").value = ""; choose(d.pick); }
     else if (d.matches.length) $("search").value = d.app;
   } else if (!quiet) box($("read-result"), "warn", "No answer. Pick your model by hand.", d.error);
   save(); render();
@@ -545,6 +598,37 @@ async function connect() {
     box($("connect-result"), "ok", "Connected: " + d.app + ", firmware " + d.ver + ", " + d.id);
   }
   save(); render();
+}
+
+/* the mDNS search of step 1 and 3: only on the button, nothing is picked by itself */
+async function searchNetwork(step) {
+  const out = $("found" + step);
+  out.hidden = false;
+  out.className = "found";
+  out.replaceChildren(el("p", "Searching, a few seconds ...", "dim"));
+  busy = true; render();
+  try {
+    const devices = (await api("/api/search")).devices;
+    const list = el("div", undefined, "list");
+    list.append(...devices.map(d => {
+      const b = el("button");
+      b.type = "button";
+      const what = !d.found ? "no details, try this address" : d.app + ", firmware " + d.ver + (d.auth ? ", password" : "");
+      b.append(el("code", d.ip), el("span", what), el("code", d.found ? d.id : ""));
+      b.onclick = () => useFound(step, d);
+      return b;
+    }));
+    out.replaceChildren(devices.length ? list : el("p", "Nothing found. The search only sees Shelly Gen2 and later with Shelly's firmware in the same network, and a firewall can swallow the answers. You can still type the address.", "dim"));
+  } catch (e) { out.replaceChildren(el("p", "The search failed: " + e.message, "dim")); }
+  busy = false; render();
+}
+
+async function useFound(step, d) {
+  if (running() || busy) return;
+  $("found" + step).hidden = true;
+  $("ip" + step).value = d.ip;
+  if (step === 0) await readModel(false);
+  else await connect();
 }
 
 /* ---- step 2: files ---- */
@@ -661,7 +745,7 @@ async function finished() {
     } else if (!job.cancelled) {
       const text = errorText();
       S.exists = text.includes("already exists");
-      box($("upload-error"), "bad", S.exists ? "A package with this name exists already. Give a label above, or replace it." : "The package was not built.", text);
+      box($("upload-error"), "bad", S.exists ? "A package with this name exists already. Give a label under Options, or replace it." : "The package was not built.", text);
     }
   } else if (job.action === "check") {
     S.checked = ok;
@@ -725,6 +809,8 @@ $("ask").addEventListener("cancel", e => e.preventDefault());      // Esc must n
 
 /* ---- wiring ---- */
 $("read").onclick = () => readModel(false);
+$("search-net0").onclick = () => searchNetwork(0);
+$("search-net2").onclick = () => searchNetwork(2);
 $("search").oninput = () => renderModels();
 $("ack").onchange = e => { S.ack = e.target.checked; save(); render(); };
 $("go1").onclick = () => go(1);

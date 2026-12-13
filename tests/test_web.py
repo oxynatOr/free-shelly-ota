@@ -305,6 +305,12 @@ class DataTests(unittest.TestCase):
         self.assertEqual([r["name"] for r in rows if r["name"] not in webdata.states()], [])
         self.assertIn("✅", {r["state"] for r in rows})
 
+    def test_a_beta_profile_is_never_preselected(self):
+        with mock.patch.object(sender, "device_info", return_value={"app": "PlugMG3", "ver": "2.2.0-beta2"}):
+            d = webdata.read_device("192.168.33.1")
+        self.assertEqual((d["matches"], d["pick"]), (["PlugMG3", "PlugMG3-beta"], "PlugMG3"))
+        self.assertEqual([r["name"] for r in webdata.profiles() if r["beta"]], ["PlugMG3-beta"])
+
     def test_device_pages_only(self):
         self.assertIn(b"Plug M", webdata.device_page("PlugMG3"))
         for name in ("../commands", "..\\commands", "PlugMG3.md", "nope", ""):
@@ -490,6 +496,15 @@ class ServerTests(unittest.TestCase):
         self.jobs.current.cancel.assert_not_called()
         self.jobs.current.cancel.return_value = True
         self.assertEqual(self.call("/api/job/cancel", {"job": 3})[0], 200)
+
+    def test_search(self):
+        devices = [{"ip": "192.168.33.1", "found": False}]
+        with mock.patch.object(webdata, "find_devices", return_value=devices) as find:
+            status, body, _ = self.call("/api/search", {})
+            self.assertEqual((status, json.loads(body)), (200, {"devices": devices}))
+            self.jobs.current = mock.Mock(number=1, done=threading.Event())
+            self.assertEqual(self.call("/api/search", {})[0], 409)          # not while a job runs
+            self.assertEqual(find.call_count, 1)
 
     def test_page_and_logo(self):
         status, body, headers = self.call("/")

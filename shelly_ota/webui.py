@@ -232,6 +232,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/device":
             _address(data)
             return self._json(200, webdata.read_device(data["ip"]))
+        if self.path == "/api/search":
+            if jobs.current is not None and not jobs.current.done.is_set():
+                raise webjob.Busy("A job is running; search when it is done.")
+            return self._json(200, {"devices": webdata.find_devices()})
         if self.path == "/api/tools":
             return self._json(200, webdata.tools())
         if self.path == "/api/esp32":

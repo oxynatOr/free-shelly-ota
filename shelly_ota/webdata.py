@@ -10,9 +10,10 @@ import re
 import shutil
 import string
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import MODULE_DIR, builder, compile as compile_, firmware, lint, pinout, profile, rpc, sender, skeleton
+from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint, pinout, profile, rpc, sender, skeleton
 
 DEVICE_PAGES = MODULE_DIR / "docs" / "devices"
 PARTITIONS = MODULE_DIR / "partitions"
@@ -54,6 +55,7 @@ def profiles() -> list[dict]:
             "cached": firmware.cached_zip(p.package_name, prerelease=p.channel == "beta") is not None,
             "page": page if (DEVICE_PAGES / f"{page}.md").is_file() else None,
             "skeleton": (pinout.PINOUT_DIR / f"{name}.yaml").is_file(),
+            "beta": p.channel == "beta",
         })
     return out
 
@@ -73,13 +75,25 @@ def read_device(address: str) -> dict:
     except (rpc.DeviceUnreachable, OSError, ValueError) as e:
         return {"found": False, "error": str(e)}
     app = str(info.get("app", "?"))
-    matches = []
+    matches, usual = [], []
     for name in profile.list_devices():
         p = profile.load_profile(name)
         if app.lower() in (p.name.lower(), p.update_id.lower()):
             matches.append(name)
+            if p.channel != "beta":          # a -beta profile is a choice to make, never the preselection
+                usual.append(name)
     return {"found": True, "app": app, "ver": str(info.get("ver", "?")), "id": str(info.get("id", "?")),
-            "model": str(info.get("model", "")), "auth": bool(info.get("auth_en")), "matches": matches}
+            "model": str(info.get("model", "")), "auth": bool(info.get("auth_en")), "matches": matches,
+            "pick": usual[0] if len(usual) == 1 else None}
+
+
+def find_devices() -> list[dict]:
+    """What answers the mDNS search, each read like a typed address (read only)."""
+    addresses = discover.search()
+    if not addresses:
+        return []
+    with ThreadPoolExecutor(max_workers=16) as pool:
+        return [{"ip": ip, **device} for ip, device in zip(addresses, pool.map(read_device, addresses))]
 
 
 def kind_of(data: bytes) -> str:
