@@ -6,13 +6,639 @@
 <meta name="color-scheme" content="light dark">
 <title>FreeShellyOTA</title>
 <style>
-  body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 3rem auto; padding: 0 1rem; }
-  img { height: 4rem; }
+:root {
+  --bg: #f1f5f9; --card: #fff; --text: #0f172a; --dim: #5b6b80; --line: #cbd5e1; --accent: #0369a1; --on-accent: #fff;
+  --glow: rgba(3, 105, 161, .55); --warn-bg: #fef3c7; --warn: #92400e; --bad-bg: #fee2e2; --bad: #991b1b;
+  --ok-bg: #dcfce7; --ok: #166534; --soft: #e8eef5;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme=light]) {
+    --bg: #0b1220; --card: #131c2e; --text: #e5edf7; --dim: #93a4bd; --line: #33415c; --accent: #38bdf8; --on-accent: #06202e;
+    --glow: rgba(56, 189, 248, .6); --warn-bg: #3a2c0b; --warn: #fcd34d; --bad-bg: #431818; --bad: #fca5a5;
+    --ok-bg: #0f3320; --ok: #86efac; --soft: #1c2740;
+  }
+}
+:root[data-theme=dark] {
+  --bg: #0b1220; --card: #131c2e; --text: #e5edf7; --dim: #93a4bd; --line: #33415c; --accent: #38bdf8; --on-accent: #06202e;
+  --glow: rgba(56, 189, 248, .6); --warn-bg: #3a2c0b; --warn: #fcd34d; --bad-bg: #431818; --bad: #fca5a5;
+  --ok-bg: #0f3320; --ok: #86efac; --soft: #1c2740;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 46rem; margin: 0 auto; padding: 1rem 1rem 4rem; }
+header { display: flex; align-items: center; gap: .75rem; padding: .5rem 0 1rem; }
+header img { height: 3rem; }
+header h1 { font-size: 1.3rem; margin: 0; flex: 1; }
+h2 { font-size: 1.15rem; margin: 0 0 .5rem; }
+h3 { font-size: 1rem; margin: 1rem 0 .25rem; }
+p { margin: .5rem 0; }
+.dim { color: var(--dim); font-size: .9rem; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem; margin-bottom: 1rem; }
+button, .button { font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--soft);
+  color: var(--text); padding: .5rem .9rem; }
+button:hover:enabled { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, .drop:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 600; }
+button.danger { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+button:disabled { opacity: .45; cursor: not-allowed; }
+input[type=text], input[type=password], input[type=search] { font: inherit; color: var(--text); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; padding: .5rem .7rem; min-width: 0; }
+.row { display: flex; gap: .5rem; flex-wrap: wrap; align-items: center; margin: .5rem 0; }
+.row input[type=text], .row input[type=password], .row input[type=search] { flex: 1 1 12rem; }
+nav { display: flex; gap: .4rem; flex-wrap: wrap; margin-bottom: 1rem; }
+nav button { flex: 1 1 7rem; font-size: .9rem; }
+nav button[aria-current=step] { border-color: var(--accent); border-width: 2px; font-weight: 700; }
+nav button.done::before { content: "\2713\00a0"; color: var(--ok); }
+.list { display: grid; gap: .35rem; max-height: 17rem; overflow: auto; padding: 4px; }
+.list button { display: flex; gap: .6rem; text-align: left; align-items: baseline; }
+.list button[aria-pressed=true], .choice[aria-pressed=true] { border-color: var(--accent); border-width: 2px; }
+.list code { font-size: .8rem; color: var(--dim); margin-left: auto; }
+.choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: .6rem; }
+.choice { text-align: left; }
+.choice span { display: block; }
+.drop { border: 2px dashed var(--line); border-radius: 12px; padding: 1.4rem; text-align: center; cursor: pointer; }
+.drop.over { border-color: var(--accent); background: var(--soft); }
+.box { border-radius: 10px; padding: .7rem .9rem; margin: .6rem 0; }
+.box.warn { background: var(--warn-bg); color: var(--warn); }
+.box.bad { background: var(--bad-bg); color: var(--bad); }
+.box.ok { background: var(--ok-bg); color: var(--ok); }
+.box pre { white-space: pre-wrap; margin: .25rem 0 0; font: .85rem/1.45 ui-monospace, Consolas, monospace; }
+table { border-collapse: collapse; width: 100%; }
+td { border-top: 1px solid var(--line); padding: .35rem .5rem .35rem 0; vertical-align: top; overflow-wrap: anywhere; }
+td:first-child { color: var(--dim); white-space: nowrap; }
+#output { background: #06101f; color: #d6e2f2; border-radius: 10px; padding: .75rem; height: 16rem; overflow: auto;
+  white-space: pre-wrap; overflow-wrap: anywhere; font: .8rem/1.45 ui-monospace, Consolas, monospace; margin: .5rem 0; }
+progress { width: 100%; height: .8rem; accent-color: var(--accent); }
+dialog { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 14px; padding: 1.25rem;
+  width: min(32rem, 92vw); }
+dialog::backdrop { background: rgba(0, 0, 0, .55); }
+a { color: var(--accent); }
+.next { animation: glow 1.8s ease-in-out infinite; }
+@keyframes glow { 0%, 100% { box-shadow: 0 0 0 0 var(--glow); } 50% { box-shadow: 0 0 12px 3px var(--glow); } }
+@media (prefers-reduced-motion: reduce) { .next { animation: none; box-shadow: 0 0 0 3px var(--glow); } }
 </style>
 </head>
 <body>
-<img src="/logo.png" alt="">
-<h1>FreeShellyOTA</h1>
-<p>The flash assistant is not built yet. Use <code>python ota.py -h</code> in a terminal.</p>
+<main>
+  <header>
+    <img src="/logo.png" alt="">
+    <h1>FreeShellyOTA</h1>
+    <button id="theme" type="button" title="Light or dark"></button>
+  </header>
+
+  <div id="fatal" class="box bad" hidden></div>
+  <nav id="steps" aria-label="Steps"></nav>
+
+  <!-- 1 Model -->
+  <section class="card" data-step="0">
+    <h2>Which Shelly?</h2>
+    <p class="dim">Read it from the device (nothing is changed on it), or pick it from the list.</p>
+    <div class="row">
+      <input type="text" id="ip0" inputmode="url" aria-label="Shelly IP address">
+      <button id="read" type="button">Read my Shelly</button>
+    </div>
+    <div id="read-result" class="box ok" hidden></div>
+    <div class="row"><input type="search" id="search" placeholder="Search: plug, PlugMG3, Mini 1PM ..." aria-label="Search models"></div>
+    <div id="models" class="list"></div>
+    <p class="dim">✅ confirmed on a real device · 🟡 flashed, not everything checked · 🔬 dev board only · ⚪ never flashed</p>
+    <div id="model-warning" class="box warn" hidden>
+      <span id="model-warning-text"></span>
+      <label class="row" id="ack-row"><input type="checkbox" id="ack"> I understand, and I have a way to recover it over UART.</label>
+    </div>
+    <p id="page-link" class="dim" hidden><a id="page-anchor" target="_blank" rel="noopener">Open the page of this device</a> (pins, config, way back)</p>
+    <div class="row"><button id="go1" type="button" class="primary">Continue</button><span class="dim" id="why0"></span></div>
+  </section>
+
+  <!-- 2 Package -->
+  <section class="card" data-step="1" hidden>
+    <h2>The package</h2>
+    <div class="choices">
+      <button type="button" class="choice" id="mode-bin"><strong>I have .bin files</strong><span class="dim">Built with ESPHome, for example in the add-on</span></button>
+      <button type="button" class="choice" id="mode-zip"><strong>I have a ZIP</strong><span class="dim">A package that <code>build</code> made before</span></button>
+    </div>
+    <p class="dim">Compiling a YAML is not in this page yet: <code>python ota.py build DEVICE --compile my.yaml</code>.</p>
+    <div id="not-cached" class="box warn" hidden></div>
+    <div id="drop" class="drop" tabindex="0" role="button"><strong id="drop-title"></strong><div class="dim">or click to choose</div></div>
+    <input type="file" id="file" hidden multiple>
+    <div id="upload-error" class="box bad" hidden></div>
+    <table id="files"></table>
+    <div id="bin-options">
+      <div class="row"><input type="text" id="yaml" placeholder="Path of your YAML (optional): checks the config and looks for secrets" aria-label="Path of the YAML"></div>
+      <div class="row"><input type="text" id="tag" placeholder="Label for the file name (optional)" aria-label="Label"></div>
+      <div id="secrets-note" class="box warn">Without the YAML the binaries are <strong>not</strong> checked for your Wi-Fi password or API key. The ZIP can contain them: never share it.</div>
+      <div class="row">
+        <button id="build" type="button" class="primary">Build package</button>
+        <button id="replace" type="button" hidden>Replace the existing ZIP</button>
+      </div>
+    </div>
+    <table id="summary1"></table>
+    <div class="row"><button id="go2" type="button" class="primary">Continue</button><span class="dim" id="why1"></span></div>
+  </section>
+
+  <!-- 3 Connect -->
+  <section class="card" data-step="2" hidden>
+    <h2>Connect to the Shelly</h2>
+    <p>Join the Wi-Fi of the Shelly (<code>Shelly…</code>, the device is then at <code>192.168.33.1</code>), or enter its address in your network. This page stays open while you switch.</p>
+    <p class="dim">In the Shelly's Wi-Fi there is no internet. If Windows offers to leave it, stay, and switch off "connect automatically" for your home Wi-Fi for a moment.</p>
+    <div class="row">
+      <input type="text" id="ip2" inputmode="url" aria-label="Shelly IP address">
+      <input type="password" id="password" placeholder="Device password, if it has one" aria-label="Device password" autocomplete="off">
+      <button id="connect" type="button" class="primary">Connect</button>
+    </div>
+    <div id="connect-result" class="box" hidden></div>
+    <div class="row"><button id="go3" type="button" class="primary">Continue</button><span class="dim" id="why2"></span></div>
+  </section>
+
+  <!-- 4 Check -->
+  <section class="card" data-step="3" hidden>
+    <h2>Check, without sending anything</h2>
+    <p>The check reads the device and asks it to reach this PC.</p>
+    <div class="box warn">Windows may ask about the firewall now. Allow Python, also for <strong>public</strong> networks (the Shelly's Wi-Fi counts as one): TCP 8000 and UDP 9514. Then run the check again.</div>
+    <div class="row"><button id="check" type="button" class="primary">Run check</button></div>
+    <div id="check-result" class="box" hidden></div>
+    <div class="row"><button id="go4" type="button" class="primary">Continue</button><span class="dim" id="why3"></span></div>
+  </section>
+
+  <!-- 5 Flash -->
+  <section class="card" data-step="4" hidden>
+    <h2>Flash</h2>
+    <table id="summary4"></table>
+    <div class="box bad"><strong>No sure way back over the network.</strong> Only UART always brings Shelly's firmware back: have a UART adapter and a flash backup. Do not cut the power while it updates.</div>
+    <div class="row"><button id="flash" type="button" class="primary">Start flashing</button><span class="dim">You type "yes" in the next window.</span></div>
+    <div id="flash-result" class="box" hidden></div>
+    <div id="slot1" class="box warn" hidden>
+      <strong>The device would write to the other slot.</strong>
+      <p>Send Shelly's own firmware once: that puts Shelly's bootloader back and moves the stock firmware over. It erases the settings. Then run the check again.</p>
+      <button id="restore" type="button" class="danger">Send Shelly's firmware (restore)</button>
+    </div>
+  </section>
+
+  <section class="card" id="job" hidden>
+    <div class="row">
+      <strong id="job-title" style="flex:1"></strong>
+      <button id="cancel" type="button">Cancel</button>
+      <button id="save" type="button" title="The log contains the device ID and IP addresses">Save log</button>
+    </div>
+    <progress id="progress" max="100" value="0" hidden></progress>
+    <div id="output" role="log" aria-label="Output"></div>
+  </section>
+
+  <p class="dim">Keep the terminal window of <code>ota.py web</code> open. New and not yet tried on a real device: the same checks as in the terminal apply.</p>
+</main>
+
+<dialog id="ask">
+  <form method="dialog">
+    <h2>The tool asks</h2>
+    <p id="ask-text"></p>
+    <div class="row" id="ask-input-row"><input type="text" id="ask-input" autocomplete="off" autocapitalize="off" aria-label="Your answer"></div>
+    <div class="row" id="ask-buttons"></div>
+  </form>
+</dialog>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const STEPS = ["Model", "Package", "Connect", "Check", "Flash"];
+const DEFAULT_IP = "192.168.33.1";
+const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
+
+let profiles = [];
+const S = { step: 0, device: null, ack: false, ip: DEFAULT_IP, mode: "bin", app: null, factory: null, zip: null,
+            summary: null, yaml: "", tag: "", connected: null, checked: false, flashed: false, exists: false };
+let password = "";          // never stored
+let job = null;             // { number, action, lines, next, question, done, ... }
+let asked = 0;              // the question on screen
+let polling = false;
+let busy = false;           // a request of the page itself (upload, reading a device)
+
+function save() { try { sessionStorage.setItem("fsota", JSON.stringify(S)); } catch (e) {} }
+function restoreState() { try { Object.assign(S, JSON.parse(sessionStorage.getItem("fsota") || "{}")); } catch (e) {} }
+
+async function api(path, data) {
+  const r = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json", "X-Token": token },
+                                body: JSON.stringify(data || {}) });
+  const reply = await r.json();
+  if (!r.ok) throw new Error(reply.error || ("HTTP " + r.status));
+  return reply;
+}
+
+function el(tag, text, cls) {
+  const e = document.createElement(tag);
+  if (text !== undefined) e.textContent = text;     // text only: device and log content is not trusted
+  if (cls) e.className = cls;
+  return e;
+}
+function table(node, rows) {
+  node.replaceChildren(...rows.map(([k, v]) => { const tr = el("tr"); tr.append(el("td", k), el("td", v)); return tr; }));
+}
+function box(node, kind, title, detail) {
+  node.hidden = !title;
+  node.className = "box " + kind;
+  node.replaceChildren(el("strong", title || ""));
+  if (detail) node.append(el("pre", detail));
+}
+function fatal(e) { box($("fatal"), "bad", String(e.message || e)); }
+
+const selected = () => profiles.find(p => p.name === S.device) || null;
+const needsAck = () => selected() && ["🔬", "⚪"].includes(selected().state);
+const running = () => job && !job.done;
+
+/* what each step still needs: "" when it is done */
+function missing(step) {
+  if (step === 0) return !selected() ? "Pick your model first." : needsAck() && !S.ack ? "Tick the box above first." : "";
+  if (step === 1) return S.zip && S.summary ? "" : "There is no package yet.";
+  if (step === 2) return S.connected ? "" : "Connect to the Shelly first.";
+  if (step === 3) return S.checked ? "" : "The check has not passed yet.";
+  return "";
+}
+const reachable = step => [...Array(step).keys()].every(i => !missing(i));
+
+function go(step) {
+  if (!reachable(step) || (running() && step !== S.step)) return;
+  S.step = step; save(); render();
+  window.scrollTo(0, 0);
+}
+
+/* exactly one element glows: the next thing to do */
+function nextElement() {
+  if ($("ask").open) {
+    const ok = $("ask-buttons").querySelector("button");
+    return !$("ask-input-row").hidden && ok && ok.disabled ? $("ask-input") : ok;
+  }
+  if (running() || busy) return null;
+  if (S.step === 0) {
+    if (!selected()) return $("read-result").hidden ? $("read") : $("models");
+    return needsAck() && !S.ack ? $("ack-row") : $("go1");
+  }
+  if (S.step === 1) {
+    if (S.zip && S.summary) return $("go2");
+    if (S.mode === "bin" && S.factory) return S.exists ? $("replace") : $("build").disabled ? null : $("build");
+    return $("drop");
+  }
+  if (S.step === 2) return S.connected ? $("go3") : $("connect");
+  if (S.step === 3) return S.checked ? $("go4") : $("check");
+  return !$("slot1").hidden ? $("restore") : S.flashed ? null : $("flash");
+}
+
+function render() {
+  const nav = $("steps");
+  nav.replaceChildren(...STEPS.map((name, i) => {
+    const b = el("button", (i + 1) + " " + name);
+    b.type = "button";
+    b.disabled = i !== S.step && (!reachable(i) || running());
+    if (!missing(i) && i < S.step) b.className = "done";
+    if (i === S.step) b.setAttribute("aria-current", "step");
+    b.onclick = () => go(i);
+    return b;
+  }));
+  for (const s of document.querySelectorAll("section[data-step]")) s.hidden = Number(s.dataset.step) !== S.step;
+
+  const p = selected();
+  renderModels();
+  $("model-warning").hidden = !needsAck();
+  if (needsAck()) $("model-warning-text").textContent = p.state === "⚪"
+    ? "Nobody has flashed this model yet. The package builds, nothing more is known."
+    : "This model ran only on a development board, not on a real device.";
+  $("ack").checked = S.ack;
+  $("page-link").hidden = !(p && p.page);
+  if (p && p.page) $("page-anchor").href = "/device-page?name=" + encodeURIComponent(p.page);
+
+  $("mode-bin").setAttribute("aria-pressed", S.mode === "bin");
+  $("mode-zip").setAttribute("aria-pressed", S.mode === "zip");
+  $("bin-options").hidden = S.mode !== "bin";
+  $("drop-title").textContent = S.mode === "bin" ? "Drop your .factory.bin here (the .ota.bin is optional)" : "Drop your ZIP here";
+  box($("not-cached"), "warn", p && !p.cached ? "Shelly's own package for this model is not on this PC yet. Fetch it in a terminal (needs internet), then reload this page:" : "",
+      p && !p.cached ? "python ota.py fetch " + p.name + " --insecure" : "");
+  const files = [];
+  if (S.mode === "bin") {
+    if (S.factory) files.push(["Factory image", S.factory.name]);
+    if (S.app) files.push(["App image", S.app.name]);
+  }
+  table($("files"), files);
+  $("secrets-note").hidden = !!S.yaml.trim();
+  $("build").disabled = !S.factory || running() || busy || !(p && p.cached);
+  $("replace").hidden = !S.exists;
+  const sum = S.summary;
+  table($("summary1"), S.zip && sum ? [["Package", S.zip.name], ["Shelly base version", sum.version], ["Parts", sum.parts.join(", ")]] : []);
+
+  table($("summary4"), sum && p ? [
+    ["Device", p.title + " (" + p.name + ")"], ["Address", S.ip], ["Package", S.zip.name],
+    ["Bootloader", sum.replaces_boot === true ? "replaced with ESPHome's" : sum.replaces_boot === false ? "Shelly's stays" : "cannot tell (no official package to compare with)"],
+    ["Settings", sum.wipes ? "erased (Wi-Fi and settings of the device)" : "not erased by this package"],
+  ] : []);
+
+  for (const [i, id] of [[0, "go1"], [1, "go2"], [2, "go3"], [3, "go4"]]) {
+    $(id).disabled = !!missing(i) || running();
+    $("why" + i).textContent = missing(i);
+  }
+  for (const id of ["read", "connect", "check", "flash", "restore"]) $(id).disabled = running() || busy;
+  if (!S.checked) $("flash").disabled = true;      // once per passed check
+  renderJob();
+
+  for (const e of document.querySelectorAll(".next")) e.classList.remove("next");
+  const next = nextElement();
+  if (next) next.classList.add("next");
+}
+
+function renderModels() {
+  const q = $("search").value.trim().toLowerCase();
+  const order = "✅🟡🔬⚪";
+  const hit = profiles.filter(p => !q || (p.name + " " + p.title).toLowerCase().includes(q))
+    .sort((a, b) => (b.name === S.device) - (a.name === S.device) || order.indexOf(a.state) - order.indexOf(b.state) || a.title.localeCompare(b.title));
+  const list = $("models");
+  const scroll = list.scrollTop;
+  list.replaceChildren(...hit.map(p => {
+    const b = el("button");
+    b.type = "button";
+    b.setAttribute("aria-pressed", p.name === S.device);
+    b.append(el("span", p.state), el("span", p.title), el("code", p.name));
+    b.onclick = () => choose(p.name);
+    return b;
+  }));
+  if (!hit.length) list.append(el("p", "No model matches.", "dim"));
+  list.scrollTop = scroll;
+}
+
+function choose(name) {
+  if (name !== S.device) Object.assign(S, { device: name, ack: false, zip: null, summary: null, connected: null, checked: false, flashed: false, exists: false });
+  save(); render();
+}
+
+/* ---- step 1 and 3: reading a device ---- */
+async function readDevice(ip, quiet) {
+  busy = true; render();
+  try { return await api("/api/device", { ip }); }
+  catch (e) { return { found: false, error: e.message }; }
+  finally { busy = false; }
+}
+
+async function readModel(quiet) {
+  const ip = $("ip0").value.trim() || DEFAULT_IP;
+  const d = await readDevice(ip, quiet);
+  if (d.found) {
+    S.ip = ip; $("ip2").value = ip;
+    const names = d.matches.join(", ");
+    box($("read-result"), d.matches.length ? "ok" : "warn",
+        d.matches.length ? "Found " + d.app + " (firmware " + d.ver + "). " + (d.matches.length > 1 ? "Several profiles fit, pick yours: " + names : "It is preselected below, check that it is right.")
+                         : "Found " + d.app + ", but no profile has that name. Pick your model by hand.");
+    if (d.matches.length === 1) choose(d.matches[0]);
+    else if (d.matches.length) $("search").value = d.app;
+  } else if (!quiet) box($("read-result"), "warn", "No answer. Pick your model by hand.", d.error);
+  save(); render();
+}
+
+async function connect() {
+  const ip = $("ip2").value.trim() || DEFAULT_IP;
+  password = $("password").value;
+  const d = await readDevice(ip);
+  S.ip = ip; S.checked = false; S.connected = null;
+  if (!d.found) box($("connect-result"), "bad", "No answer from " + ip + ". Are you in the right Wi-Fi? Battery devices need their button pressed.", d.error);
+  else if (!d.matches.includes(S.device)) box($("connect-result"), "bad", "That is a different device: it reports " + d.app + ", you picked " + S.device + ". Go back to step 1 or check the address.");
+  else if (d.auth && !password) box($("connect-result"), "warn", "This device has a password. Enter it and connect again.");
+  else {
+    S.connected = d;
+    box($("connect-result"), "ok", "Connected: " + d.app + ", firmware " + d.ver + ", " + d.id);
+  }
+  save(); render();
+}
+
+/* ---- step 2: files ---- */
+async function upload(list) {
+  $("upload-error").hidden = true;
+  busy = true; render();
+  try {
+    for (const f of list) {
+      if (f.size > 32 * 1024 * 1024) throw new Error(f.name + " is too large.");
+      const r = await fetch("/api/upload", { method: "POST", body: f,
+        headers: { "Content-Type": "application/octet-stream", "X-Token": token, "X-Filename": encodeURIComponent(f.name) } });
+      const d = await r.json();
+      if (!r.ok) throw new Error(f.name + ": " + (d.error || r.status));
+      if (d.kind === "zip") {
+        S.mode = "zip"; S.zip = null; S.summary = null; S.checked = false;
+        await usePackage(d.path, d.name);
+      } else {
+        S.mode = "bin"; S[d.kind] = d; S.zip = null; S.summary = null; S.checked = false; S.exists = false;
+      }
+    }
+  } catch (e) { box($("upload-error"), "bad", e.message); }
+  busy = false; save(); render();
+}
+
+async function usePackage(path, name) {
+  S.summary = await api("/api/package", { zip: path, device: S.device });
+  S.zip = { path, name };
+}
+
+async function build(replace) {
+  S.exists = false; S.zip = null; S.summary = null; S.checked = false;
+  await start("build", { device: S.device, factory: S.factory.path, app: S.app ? S.app.path : "",
+                         yaml: S.yaml.trim().replace(/^"|"$/g, ""), tag: S.tag.trim(), replace });
+}
+
+/* ---- jobs ---- */
+const TITLES = { build: "Building the package", check: "Check (nothing is sent)", flash: "Flashing", restore: "Sending Shelly's firmware" };
+const sendForm = () => ({ device: S.device, zip: S.zip ? S.zip.path : "", ip: S.ip, password });
+
+async function start(action, form) {
+  try {
+    const state = await api("/api/job/start", { action, form });
+    job = { ...state, lines: [], next: 0 };
+    asked = 0;
+    $("output").textContent = "";
+    $("progress").hidden = true;
+    for (const id of ["check-result", "flash-result", "upload-error", "slot1"]) $(id).hidden = true;
+    render(); poll();
+  } catch (e) {
+    box($(action === "build" ? "upload-error" : action === "check" ? "check-result" : "flash-result"), "bad", e.message);
+  }
+}
+
+async function poll() {
+  if (polling) return;
+  polling = true;
+  try {
+    while (job) {
+      const s = await api("/api/job/state", { since: job.next });
+      if (s.job === null || s.job === undefined) break;
+      if (s.job !== job.number) job = { number: s.job, lines: [], next: 0 };
+      const lines = job.lines.concat(s.lines);
+      job = { ...s, number: s.job, lines };
+      append(s.lines);
+      question(s.question);
+      renderJob();
+      if (s.done) { await finished(); break; }
+      await new Promise(r => setTimeout(r, 500));
+    }
+  } catch (e) { fatal(new Error("The server does not answer any more (" + e.message + "). Is the terminal window still open?")); }
+  polling = false;
+  render();
+}
+
+function append(lines) {
+  if (!lines.length) return;
+  const out = $("output");
+  const atEnd = out.scrollHeight - out.scrollTop - out.clientHeight < 40;
+  out.append(document.createTextNode(lines.join("\n") + "\n"));
+  if (atEnd) out.scrollTop = out.scrollHeight;
+  for (const line of lines) {
+    const m = /^\s*(?:Update|Download)\D{0,12}?(\d{1,3}) ?%/.exec(line);
+    if (m) { $("progress").hidden = false; $("progress").value = Number(m[1]); }
+  }
+}
+
+function renderJob() {
+  $("job").hidden = !job;
+  if (!job) return;
+  $("job-title").textContent = (TITLES[job.action] || job.action) + (job.done ? (job.cancelled ? ": cancelled" : job.returncode === 0 ? ": finished" : ": failed") : " …");
+  $("cancel").hidden = !!job.done || !job.cancellable;
+}
+
+const errorText = () => {
+  const i = job.lines.findIndex(l => /^\s*Error:/.test(l));
+  return i >= 0 ? job.lines.slice(i).join("\n") : job.lines.slice(-6).join("\n");
+};
+
+async function finished() {
+  const ok = job.returncode === 0 && !job.cancelled;
+  if ($("ask").open) $("ask").close();
+  if (job.action === "build") {
+    if (ok && job.result.zip) {
+      try { await usePackage(job.result.zip, job.result.zip.split(/[\\/]/).pop()); }
+      catch (e) { box($("upload-error"), "bad", e.message); }
+    } else if (!job.cancelled) {
+      const text = errorText();
+      S.exists = text.includes("already exists");
+      box($("upload-error"), "bad", S.exists ? "A package with this name exists already. Give a label above, or replace it." : "The package was not built.", text);
+    }
+  } else if (job.action === "check") {
+    S.checked = ok;
+    box($("check-result"), ok ? "ok" : "bad", ok ? "The check passed. Read the NOTE and WARNING lines below before you go on." : job.cancelled ? "Cancelled." : "The check failed. Fix what it says and run it again.", ok || job.cancelled ? "" : errorText());
+  } else if (job.action === "flash") {
+    S.flashed = ok; S.checked = false;
+    if (ok) box($("flash-result"), "ok", "Sent. What now:",
+      "1. Wait a minute, the device installs and reboots.\n2. It comes up with ESPHome: its new name in your network, or ESPHome's own access point.\n3. If it stays silent, disconnect it from power for at least 30 s.");
+    else box($("flash-result"), "bad", job.cancelled ? "Cancelled: the device did not get the whole package. See that it still answers, then run the check again." : "Not flashed, or not confirmed. Read the message, then run the check again:", job.cancelled ? "" : errorText());
+    $("slot1").hidden = !job.lines.join(" ").includes("would write to slot");
+  } else if (job.action === "restore") {
+    S.checked = false; S.connected = null;
+    box($("flash-result"), ok ? "ok" : "bad", ok ? "Shelly's firmware was sent. The device erased its settings, so it may now be in its own Wi-Fi under 192.168.33.1. Connect and check again." : "Restore did not finish.", ok ? "" : errorText());
+  }
+  save();
+}
+
+/* ---- the questions of the tool ---- */
+function question(q) {
+  const dialog = $("ask");
+  if (!q) { if (dialog.open) dialog.close(); return; }
+  if (q.number === asked) return;
+  asked = q.number;
+  $("ask-text").textContent = q.text;
+  const input = $("ask-input"), buttons = $("ask-buttons");
+  input.value = "";
+  const flash = /to flash this device/.test(q.text);
+  const yesNo = !flash && /Type 'yes'/.test(q.text);
+  $("ask-input-row").hidden = yesNo;
+  const button = (label, answer, cls) => {
+    const b = el("button", label, cls);
+    b.type = "button";
+    b.onclick = async () => {
+      dialog.close();
+      try { await api("/api/job/answer", { job: job.number, number: q.number, text: answer() }); }
+      catch (e) { fatal(e); }
+      render();
+    };
+    return b;
+  };
+  if (flash) {
+    const ok = button("Flash", () => input.value, "primary");
+    ok.disabled = true;
+    input.placeholder = "Type yes";
+    input.oninput = () => { ok.disabled = input.value.trim().toLowerCase() !== "yes"; render(); };
+    input.onkeydown = e => { if (e.key === "Enter") { e.preventDefault(); if (!ok.disabled) ok.click(); } };
+    buttons.replaceChildren(ok, button("Do not flash", () => "no"));
+  } else if (yesNo) {
+    buttons.replaceChildren(button("Yes, wait", () => "yes", "primary"), button("No", () => "no"));
+  } else {
+    input.placeholder = "Seconds, or empty for the suggestion";
+    input.oninput = null;
+    input.onkeydown = e => { if (e.key === "Enter") e.preventDefault(); };
+    buttons.replaceChildren(button("Wait", () => input.value, "primary"), button("Skip", () => "s"), button("Cancel", () => "c"));
+  }
+  dialog.showModal();
+  (yesNo ? buttons.querySelector("button") : input).focus();
+  render();
+}
+$("ask").addEventListener("cancel", e => e.preventDefault());      // Esc must not leave the job waiting unseen
+
+/* ---- wiring ---- */
+$("read").onclick = () => readModel(false);
+$("search").oninput = () => renderModels();
+$("ack").onchange = e => { S.ack = e.target.checked; save(); render(); };
+$("go1").onclick = () => go(1);
+$("go2").onclick = () => go(2);
+$("go3").onclick = () => go(3);
+$("go4").onclick = () => go(4);
+$("mode-bin").onclick = () => { if (S.mode !== "bin") { S.mode = "bin"; S.zip = null; S.summary = null; S.checked = false; } save(); render(); };
+$("mode-zip").onclick = () => { if (S.mode !== "zip") { S.mode = "zip"; S.zip = null; S.summary = null; S.checked = false; S.exists = false; } save(); render(); };
+$("drop").onclick = () => $("file").click();
+$("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } };
+$("file").onchange = e => { const list = [...e.target.files]; e.target.value = ""; upload(list); };
+for (const type of ["dragover", "dragenter"]) $("drop").addEventListener(type, e => { e.preventDefault(); $("drop").classList.add("over"); });
+$("drop").addEventListener("dragleave", () => $("drop").classList.remove("over"));
+$("drop").addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); if (!running()) upload([...e.dataTransfer.files]); });
+for (const type of ["dragover", "drop"]) window.addEventListener(type, e => e.preventDefault());   // a missed drop must not open the file
+$("yaml").oninput = e => { S.yaml = e.target.value; save(); render(); };
+$("tag").oninput = e => { S.tag = e.target.value; S.exists = false; save(); render(); };
+$("build").onclick = () => build(false);
+$("replace").onclick = () => build(true);
+$("connect").onclick = connect;
+$("check").onclick = () => { S.checked = false; start("check", sendForm()); };
+$("flash").onclick = () => { S.flashed = false; start("flash", sendForm()); };
+$("restore").onclick = () => start("restore", { device: S.device, ip: S.ip, password });
+$("cancel").onclick = async () => {
+  if ((job.action === "flash" || job.action === "restore") && !confirm("Stop now? The device has not got the whole package yet.")) return;
+  try { await api("/api/job/cancel", { job: job.number }); } catch (e) {}
+};
+$("save").onclick = () => {
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([job.lines.join("\n") + "\n"], { type: "text/plain" }));
+  a.download = "free-shelly-ota-" + job.action + ".log";
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+window.addEventListener("beforeunload", e => {
+  if (running() && (job.action === "flash" || job.action === "restore")) { e.preventDefault(); e.returnValue = ""; }
+});
+
+const dark = () => (document.documentElement.dataset.theme || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")) === "dark";
+function themeLabel() { $("theme").textContent = dark() ? "☀ Light" : "☾ Dark"; }
+$("theme").onclick = () => {
+  document.documentElement.dataset.theme = dark() ? "light" : "dark";
+  try { localStorage.setItem("fsota-theme", document.documentElement.dataset.theme); } catch (e) {}
+  themeLabel();
+};
+try { const t = localStorage.getItem("fsota-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+themeLabel();
+
+async function init() {
+  restoreState();
+  $("ip0").value = $("ip2").value = S.ip;
+  $("yaml").value = S.yaml; $("tag").value = S.tag;
+  try {
+    profiles = (await api("/api/profiles")).profiles;
+  } catch (e) { fatal(new Error(e.message + " Open the address that ota.py printed, with the part after #.")); return; }
+  S.connected = null; S.checked = false;     // a reload: connect and check again
+  const s = await api("/api/job/state", { since: 0 });
+  if (s.job && !s.done) {      // a job is still running: show it again
+    job = { ...s, number: s.job, lines: [] , next: 0 };
+    S.step = s.action === "build" ? 1 : s.action === "check" ? 3 : 4;
+    poll();
+  } else while (S.step > 0 && !reachable(S.step)) S.step--;
+  render();
+  if (!job && !S.device) readModel(true);
+}
+init();
+</script>
 </body>
 </html>

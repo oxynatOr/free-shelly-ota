@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
 from needs_fw import base_zip, needs_fw  # noqa: E402
-from shelly_ota import profile, sender, ui, webjob, webui  # noqa: E402
+from shelly_ota import profile, sender, ui, webdata, webjob, webui  # noqa: E402
 from test_bootswap import make_factory, with_digest  # noqa: E402
 from test_builder import fake_app  # noqa: E402
 from test_sender import FakeShelly  # noqa: E402
@@ -182,22 +182,10 @@ class JobTests(unittest.TestCase):
         jobs.stop()
         self.assertTrue(second.done.is_set())
 
-    def package(self) -> Path:
-        """A small made-up DuoBulbG3 package, so that this test needs no official firmware."""
-        app = b"not a real app " * 100
-        part = {"src": "app.bin", "size": len(app), "cs_sha256": hashlib.sha256(app).hexdigest()}
-        manifest = {"name": profile.load_profile("DuoBulbG3").package_name, "version": "0.0.0-test", "build_id": "test",
-                    "parts": {"app": part}}
-        path = self.tmp / "t.zip"
-        with zipfile.ZipFile(path, "w") as z:
-            z.writestr("manifest.json", json.dumps(manifest))
-            z.writestr("app.bin", app)
-        return path
-
     def test_send_asks_through_the_job_and_flashes_only_after_yes(self):
         shelly = FakeShelly(ver="2.2.0")
         self.addCleanup(shelly.addCleanup)
-        package = self.package()
+        package = made_up_package(self.tmp)
         for answer, sent in (("no", 0), ("yes", 1)):
             job = webjob.Job(1, "flash", ["send", "DuoBulbG3", str(package), f"--ip={shelly.addr}", "--port=0",
                                           "--log-port=0", "--timeout=20", "--host=127.0.0.1"])
@@ -292,6 +280,71 @@ class SendHookTests(unittest.TestCase):
         self.assertEqual(kwargs["password"], "from-the-page")
 
 
+def made_up_package(folder: Path, device: str = "DuoBulbG3", parts=("app",)) -> Path:
+    """A small made-up package, so that a test needs no official firmware."""
+    app = b"not a real app " * 100
+    manifest = {"name": profile.load_profile(device).package_name, "version": "0.0.0-test", "build_id": "test",
+                "parts": {name: {"src": name + ".bin", "size": len(app), "cs_sha256": hashlib.sha256(app).hexdigest()}
+                          for name in parts}}
+    path = folder / "t.zip"
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("manifest.json", json.dumps(manifest))
+        for name in parts:
+            z.writestr(name + ".bin", app)
+    return path
+
+
+class DataTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+
+    def test_every_profile_has_its_state(self):
+        rows = webdata.profiles()
+        self.assertEqual([r["name"] for r in rows], profile.list_devices())
+        self.assertEqual([r["name"] for r in rows if r["name"] not in webdata.states()], [])
+        self.assertIn("✅", {r["state"] for r in rows})
+
+    def test_device_pages_only(self):
+        self.assertIn(b"Plug M", webdata.device_page("PlugMG3"))
+        for name in ("../commands", "..\\commands", "PlugMG3.md", "nope", ""):
+            self.assertIsNone(webdata.device_page(name), name)
+
+    def test_files_are_told_apart_by_content(self):
+        app = fake_app(100_000)
+        for data, kind in ((app, "app"), (b"\xe9" + bytes(0x20000), "factory"),
+                           (b"\xff" * 0x1000 + b"\xe9" + bytes(0x20000), "factory"),      # classic ESP32
+                           (made_up_package(self.tmp).read_bytes(), "zip")):
+            self.assertEqual(webdata.kind_of(data), kind)
+        for data in (b"", b"hello", b"\xe9" + bytes(100), bytes(0x20000)):
+            with self.assertRaises(ValueError):
+                webdata.kind_of(data)
+
+    def test_file_names_stay_in_their_folder(self):
+        for name, kind, want in (("a b.factory.bin", "factory", "a_b.factory.bin"), ("..\\..\\x.bin", "app", "x.bin"),
+                                 ("../../.hidden.zip", "zip", "hidden.zip"), ("--yes.bin", "app", "yes.bin"),
+                                 (".bin", "app", "upload.bin")):
+            self.assertEqual(webdata.safe_name(name, kind), want, name)
+        with self.assertRaises(ValueError):
+            webdata.safe_name("x.bin", "zip")
+
+    def test_read_device(self):
+        shelly = FakeShelly(app="PlugMG3")
+        self.addCleanup(shelly.addCleanup)
+        found = webdata.read_device(shelly.addr)
+        self.assertTrue(found["found"])
+        self.assertIn("PlugMG3", found["matches"])
+        self.assertEqual(shelly.updates, [])
+        self.assertFalse(webdata.read_device("127.0.0.1:9")["found"])
+
+    def test_package_summary(self):
+        with mock.patch.object(sender, "official_zip_for", return_value=None):
+            summary = webdata.package_summary(made_up_package(self.tmp, parts=("app", "nvs")), "DuoBulbG3")
+        self.assertEqual((summary["wipes"], summary["replaces_boot"], summary["parts"]), (True, None, ["app", "nvs"]))
+        with self.assertRaises(ota.builder.OtaError):
+            webdata.package_summary(made_up_package(self.tmp), "PlugMG3")          # another model's package
+
+
 class ServerTests(unittest.TestCase):
     def setUp(self):
         self.jobs = mock.Mock(spec=webjob.Jobs)
@@ -355,6 +408,38 @@ class ServerTests(unittest.TestCase):
         self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
         self.assertEqual(self.call("/logo.png")[0], 200)
         self.assertEqual(self.call("/../ota.py")[0], 404)
+
+    def upload(self, data: bytes, name: str, token=None):
+        headers = {"X-Token": self.server.token if token is None else token, "X-Filename": name,
+                   "Content-Type": "application/octet-stream"}
+        request = urllib.request.Request(f"http://127.0.0.1:{self.server.port}/api/upload", data=data, headers=headers)
+        try:
+            with urllib.request.urlopen(request, timeout=10) as r:
+                return r.status, json.loads(r.read())
+        except urllib.error.HTTPError as e:
+            return e.code, json.loads(e.read())
+
+    def test_upload(self):
+        status, first = self.upload(fake_app(100_000), "firmware.ota.bin")        # larger than a JSON request may be
+        self.assertEqual((status, first["kind"], first["name"]), (200, "app", "firmware.ota.bin"))
+        status, second = self.upload(fake_app(100_000), "firmware.ota.bin")
+        self.assertNotEqual(first["path"], second["path"])
+        self.assertTrue(Path(first["path"]).is_relative_to(self.server.uploads))
+        self.assertEqual(self.upload(b"hello", "x.bin")[0], 400)
+        self.assertEqual(self.upload(b"hello", "x.bin", token="wrong")[0], 403)
+
+    def test_uploads_are_removed_with_the_server(self):
+        server = webui.Server(0, jobs=self.jobs)
+        server.store("a.ota.bin", fake_app(1000))
+        server.server_close()
+        self.assertFalse(server.uploads.exists())
+
+    def test_every_element_the_script_uses_is_on_the_page(self):
+        page = webui.PAGE.read_text(encoding="utf-8")
+        ids = set(re.findall(r'\bid="([\w-]+)"', page))
+        used = set(re.findall(r'\$\("([\w-]+)"\)', page))
+        self.assertEqual(used - ids - {"why"}, set())
+        self.assertNotIn("innerHTML", page)          # names from a device or a log are shown as text only
 
     def test_page_loads_nothing_from_elsewhere(self):
         page = webui.PAGE.read_text(encoding="utf-8")

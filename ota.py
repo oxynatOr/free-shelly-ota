@@ -44,7 +44,7 @@ COMMANDS = [
         ("restore", "send the cached official firmware back to a Shelly"),
         ("ble", "Bluetooth: give a device without Wi-Fi (e.g. Zigbee firmware) its Wi-Fi"),
         ("log", "show the live debug log of a Shelly"),
-        ("web", "flash assistant in the browser (unfinished)"),
+        ("web", "flash assistant in the browser"),
     ]),
     ("Tools", [
         ("inspect", "show and verify an OTA ZIP"),

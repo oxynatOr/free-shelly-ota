@@ -12,14 +12,19 @@ import http.server
 import json
 import re
 import secrets
+import shutil
+import tempfile
+import urllib.parse
 import webbrowser
+import zipfile
 from pathlib import Path
 
-from . import MODULE_DIR, builder, profile, ui, webjob
+from . import MODULE_DIR, builder, profile, ui, webdata, webjob
 
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
 LOGO = MODULE_DIR / "docs" / "assets" / "logo.png"
 MAX_BODY = 64 * 1024
+MAX_UPLOAD = 32 * 1024 * 1024
 ADDRESS = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?")
 SECURITY_HEADERS = (
     ("Cache-Control", "no-store"),
@@ -98,6 +103,19 @@ class Server(http.server.ThreadingHTTPServer):
         self.jobs = jobs or webjob.Jobs()
         self.port = self.server_address[1]
         self.hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
+        self.uploads = Path(tempfile.mkdtemp(prefix="free-shelly-ota-web-"))
+
+    def server_close(self):
+        super().server_close()
+        shutil.rmtree(getattr(self, "uploads", ""), ignore_errors=True)    # not there if the port was taken
+
+    def store(self, name: str, data: bytes) -> dict:
+        """An uploaded file, in a folder of its own, so that two files of one name do not meet."""
+        kind = webdata.kind_of(data)
+        name = webdata.safe_name(name, kind)
+        path = Path(tempfile.mkdtemp(dir=self.uploads)) / name
+        path.write_bytes(data)
+        return {"kind": kind, "name": name, "path": str(path), "size": len(data)}
 
     @property
     def url(self) -> str:
@@ -135,40 +153,62 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
         if not self._own_host():
             return
-        if self.path == "/":
+        url = urllib.parse.urlsplit(self.path)
+        if url.path == "/device-page":
+            page = webdata.device_page(urllib.parse.parse_qs(url.query).get("name", [""])[0])
+            if page is None:
+                return self._fail(404, "Not found.")
+            self._send(200, page, "text/plain; charset=utf-8")
+        elif self.path == "/":
             self._send(200, PAGE.read_bytes(), "text/html; charset=utf-8")
         elif self.path == "/logo.png" and LOGO.is_file():
             self._send(200, LOGO.read_bytes(), "image/png")
         else:
             self._fail(404, "Not found.")
 
+    def _token_ok(self) -> bool:
+        return hmac.compare_digest((self.headers.get("X-Token") or "").encode(), self.server.token.encode())
+
     def do_POST(self):
         try:
             length = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             length = -1
-        if not 0 <= length <= MAX_BODY:
+        upload = self.path == "/api/upload" and self.headers.get("Host") in self.server.hosts and self._token_ok()
+        if not 0 <= length <= (MAX_UPLOAD if upload else MAX_BODY):
             return self._fail(413, "Request too large.")
         # read before refusing: Windows resets a connection that is closed with data still unread, and the answer is lost
         body = self.rfile.read(length)
         if not self._own_host():
             return
-        if not hmac.compare_digest((self.headers.get("X-Token") or "").encode(), self.server.token.encode()):
+        if not self._token_ok():
             return self._fail(403, "Wrong or missing token: open the address that ota.py printed.")
         try:
+            if upload:
+                if self.headers.get_content_type() != "application/octet-stream":
+                    return self._fail(400, "Send the file as it is.")
+                name = urllib.parse.unquote(self.headers.get("X-Filename") or "")
+                return self._json(200, self.server.store(name, body))
             data = json.loads(body or b"{}")
             if self.headers.get_content_type() != "application/json" or not isinstance(data, dict):
                 return self._fail(400, "Send a JSON object.")
             self._api(data)
         except webjob.Busy as e:
             self._fail(409, str(e))
-        except (BadRequest, ValueError, TypeError) as e:
+        except (BadRequest, ValueError, TypeError, builder.OtaError, zipfile.BadZipFile) as e:
             self._fail(400, str(e))
         except OSError as e:
             self._fail(500, str(e))
 
     def _api(self, data: dict) -> None:
         jobs = self.server.jobs
+        if self.path == "/api/profiles":
+            return self._json(200, {"profiles": webdata.profiles()})
+        if self.path == "/api/device":
+            _address(data)
+            return self._json(200, webdata.read_device(data["ip"]))
+        if self.path == "/api/package":
+            return self._json(200, webdata.package_summary(Path(_file(data, "zip", ".zip")), _device(data)))
         if self.path == "/api/job/start":
             action = str(data.get("action"))
             form = data.get("form")
@@ -198,7 +238,7 @@ def run(port: int = 0, open_browser: bool = True) -> None:
         server = Server(port)
     except OSError as e:
         raise builder.OtaError(f"Cannot start the web page on port {port}: {e}. Try another --port.") from e
-    ui.say("NOTE: the flash assistant is unfinished: the page cannot flash yet.")
+    ui.say("NOTE: the flash assistant is new and has not flashed a real device yet. The warnings of `send` apply.")
     ui.say(f"Open {server.url}")
     ui.say("Keep this window open. Ctrl+C stops the server.")
     if open_browser:

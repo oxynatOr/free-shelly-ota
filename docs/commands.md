@@ -23,7 +23,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
 | Deploy | [`log`](#log) | Show the device's live debug log |
-| Deploy | [`web`](#web) | Flash assistant in the browser (unfinished) |
+| Deploy | [`web`](#web) | Flash assistant in the browser |
 | Tools | [`inspect`](#inspect) | Show and verify a ZIP |
 | Tools | [`devkit`](#devkit) | Write a flash image of a package for a dev board and print the `esptool` commands |
 | Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file for `--cafile` |
@@ -411,13 +411,14 @@ choose: `python ota.py log --replay logs/x.send.log --log-level normal`.
 ## web
 
 > [!NOTE]
-> Unfinished: the server is there, the page is not. It cannot flash anything from the browser yet.
+> New, and not yet tried on a real device (only against a simulated one). The warnings of [`send`](#send) apply.
 
 ```
 python ota.py web
 ```
 
-Starts a page on `127.0.0.1`, for this PC only, and opens it in the browser. The address ends in a token that is new at every
+Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: pick the model (or read it
+from the device), give it your `.factory.bin` (or a ZIP), connect, check, flash. The address ends in a token that is new at every
 start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
 `restore`), one at a time, and the questions of `send` stay questions.
 
@@ -425,6 +426,9 @@ start; keep the window open, Ctrl+C stops the server. The page runs the same com
 | --- | --- | --- | --- |
 | `--port PORT` | no | any free one | Port of the page (the Shelly still downloads from port 8000) |
 | `--no-browser` | no | off | Only print the address |
+
+Not in the page yet: compiling a YAML, downloading Shelly's package (`fetch` it first), finding devices in the network.
+`--force`, `--ignore-slot`, `--yes` and `--slot-swap` are not available there on purpose.
 
 ---
 
