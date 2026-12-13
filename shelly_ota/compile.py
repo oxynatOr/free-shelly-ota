@@ -16,7 +16,7 @@ from .builder import OtaError
 
 RUNNERS = ("auto", "esphome", "docker")
 # A fixed version, not "latest": the same YAML should give the same build next month.
-DEFAULT_IMAGE = "ghcr.io/esphome/esphome:2026.10.0"
+DEFAULT_IMAGE = "ghcr.io/esphome/esphome:2026.11.3"
 
 # ESPHome keeps its toolchain (ESP-IDF, compilers, ccache, a few GB) and the build files in a data directory, by default
 # next to the YAML. On a Windows bind mount that is very slow and repeated for every folder, so Docker gets a named volume
