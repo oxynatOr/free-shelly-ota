@@ -246,7 +246,7 @@ button, both LEDs, the meter with limits, daily energy and the temperature, and 
 two small tests worked. Fill `secrets.yaml` (`wifi_ssid`, `wifi_password`, `ap_password`, `api_key`, `gen1_ota_password`), build it like the test
 images (compile `/config/plugs.yaml`, firmware in `/cache/data/build/shelly-plug-s/.pioenvs/shelly-plug-s/firmware.bin`, convert, `send`). The
 image is about 400 kB; the receiver accepts up to 425,984 bytes. The LED, meter and temperature parts are from the ESPHome device page and not
-yet tried on a plug in this project; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board only, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
+yet tried on a plug in this project; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
 
 ## Open points
 

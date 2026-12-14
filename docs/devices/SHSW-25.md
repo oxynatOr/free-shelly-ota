@@ -85,7 +85,7 @@ gen1_ota:
 - The flash header must say 2 MB, otherwise `gen1_ota` refuses updates (`ERR flashsize`) and only UART helps.
 - With ESPHome 2026.11 or newer, add `exclusive_ap: true` under `gen1_ota:`, so that the fallback network stays usable when the Wi-Fi
   fails, and `reboot_timeout: 0s` under `wifi:`. Without the second line the device reboots after 15 minutes when a client is on that
-  network (the line itself is not tested), see [what does not work yet](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1#what-does-not-work-yet).
+  network (the line was tested on a real 1PM, not on a 2.5), see [what does not work yet](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1#what-does-not-work-yet).
 
 ## Results
 
@@ -106,7 +106,7 @@ Reported by [andrewagner86](https://github.com/andrewagner86), who also found th
 ## Still open
 
 - Relays under mains, inputs, button, LED, meter and temperature (the reported unit was powered over a UART adapter).
-- A `push` through the fallback network, and a Wi-Fi that returns while that network is open.
+- A `push` through the fallback network on a 2.5 (it worked on a real 1PM), and a Wi-Fi that returns while that network is open.
 - A factory reset of the stock, and whether it writes into the area ESPHome uses.
 
 ## Way back
