@@ -184,5 +184,36 @@ class DownloadProgressTests(unittest.TestCase):
         self.assertFalse([line for line in self.lines("") if line.startswith("Download ")])
 
 
+class PackageForTheDeviceTests(unittest.TestCase):
+    """An older firmware may have the earlier flash layout: the page then needs and downloads that layout's package."""
+
+    def state(self, version, cached_sizes=()):
+        def found(wanted, version=None, prerelease=False):
+            return Path("x.zip") if wanted.app_slot_size in cached_sizes else None
+
+        with mock.patch.object(webdata.firmware, "zip_for_layout", found), \
+                mock.patch.object(webdata.firmware, "cached_zip", lambda *a, **k: Path("x.zip")):
+            return webdata.package_state(profile.load_profile("RGBCCTBulbG3"), version)
+
+    def test_old_firmware_needs_the_old_layout(self):
+        old, new = (v.app_slot_size for v in profile.load_profile("RGBCCTBulbG3").variants())
+        self.assertEqual(self.state("1.8.99-rgbcctbulbg3prod3", [new]), (False, "1.8.99"))
+        self.assertEqual(self.state("1.8.99", [old]), (True, "1.8.99"))
+
+    def test_new_firmware_takes_the_newest_package(self):
+        old, new = (v.app_slot_size for v in profile.load_profile("RGBCCTBulbG3").variants())
+        self.assertEqual(self.state("2.2.1", [old]), (False, None))
+        self.assertEqual(self.state("2.2.1", [new]), (True, None))
+
+    def test_without_a_version_any_package_counts(self):
+        self.assertEqual(self.state(""), (True, None))
+        self.assertEqual(self.state("?"), (True, None))
+
+    def test_only_the_chosen_model_is_looked_at(self):
+        rows = {r["name"]: r for r in webdata.profiles("RGBCCTBulbG3", "1.8.99")}
+        self.assertEqual(rows["RGBCCTBulbG3"]["from_version"], "1.8.99")
+        self.assertIsNone(rows["DuoBulbG3"]["from_version"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -95,17 +95,36 @@ def yaml_secrets(path: Path) -> list[tuple[str, str]]:
     return out
 
 
-def profiles() -> list[dict]:
+def package_state(p, version: str = "") -> tuple[bool, str | None]:
+    """Whether Shelly's package needed for this profile is cached, and the version to ask the update API with.
+
+    A device on older firmware may have an earlier flash layout: it needs the package of that layout, which the update
+    API serves to a device that reports its version. Without a readable version any cached package counts."""
+    prerelease = p.channel == "beta"
+    variants = p.variants()
+    core = re.match(r"\d+(\.\d+){1,3}(-beta\d+)?", version)
+    if len(variants) == 1 or not core:
+        return firmware.cached_zip(p.package_name, prerelease=prerelease) is not None, None
+    installed = core.group()
+    mine = [v for i, v in enumerate(variants) if i == 0 or sender._has_layout(installed, v.layout_from or v.layout_since)][-1]
+    cached = firmware.zip_for_layout(mine, prerelease=prerelease) is not None
+    return cached, installed if mine != variants[-1] else None
+
+
+def profiles(device: str = "", version: str = "") -> list[dict]:
+    """`device`, `version`: the chosen profile and the firmware its Shelly reports, if the page knows it."""
     known = states()
     out = []
     for name in profile.list_devices():
         p = profile.load_profile(name)
         page = name if (DEVICE_PAGES / f"{name}.md").is_file() else p.package_name
+        cached, from_version = package_state(p, version if name == device else "")
         out.append({
             "name": name,
             "title": p.display_name,
             "state": known.get(name, "\u26aa"),          # a profile without its own row (e.g. -beta): nothing is claimed
-            "cached": firmware.cached_zip(p.package_name, prerelease=p.channel == "beta") is not None,
+            "cached": cached,
+            "from_version": from_version,
             "page": page if (DEVICE_PAGES / f"{page}.md").is_file() else None,
             "skeleton": (pinout.PINOUT_DIR / f"{name}.yaml").is_file(),
             "beta": p.channel == "beta",

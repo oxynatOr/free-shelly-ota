@@ -463,7 +463,7 @@ let profiles = [];
 /* after: what is watched once the Shelly has the package ({phase, id, name, ip, confirmed, tries}) */
 const S = { step: -1, device: null, ack: false, ip: DEFAULT_IP, mode: "bin", cat: "All", app: null, factory: null, zip: null,
             summary: null, yaml: "", compileYaml: "", folder: "", skeletonName: "", tag: "", cafile: "", connected: null,
-            checked: false, exists: false, fix: null, port: "", checkWarnings: [], after: null };
+            checked: false, exists: false, fix: null, port: "", checkWarnings: [], after: null, ver: "" };
 let password = "";          // never stored
 let typed = "";             // the "yes" on the last step
 let locked = false;         // the device on step 3 wants its password
@@ -522,6 +522,13 @@ const running = () => job && !job.done;
 const flashing = () => running() && job.action === "flash";
 const watching = () => !!S.after && (S.after.phase === "restart" || S.after.phase === "search");
 const cached = () => !!(selected() && selected().cached);
+/* the firmware of the chosen Shelly, once it was read: it decides which of Shelly's packages fits */
+function deviceVersion() {
+  const d = S.connected || seen.find(d => d.found && d.matches.includes(S.device));
+  if (d) S.ver = d.ver;
+  return S.ver;
+}
+let asksFor = "";           // the model and firmware the list of profiles was made for
 const clean = v => v.trim().replace(/^"|"$/g, "");
 
 /* what each step still needs: "" when it is done */
@@ -616,7 +623,8 @@ function renderRail() {
 }
 
 function chip() {
-  if (S.after) return { found: [true, "ESPHome found"], lost: [false, "Not seen yet"] }[S.after.phase] || [false, "Shelly is restarting"];
+  if (S.after) return { found: [true, "ESPHome found"], lost: [false, "Not seen yet"], search: [false, "Looking for ESPHome"] }[S.after.phase]
+    || [false, "Shelly is restarting"];
   if (S.connected) return [true, "Shelly connected"];
   if (seen.some(d => d.found)) return [true, "Shelly found"];
   return [false, "No Shelly yet"];
@@ -637,6 +645,8 @@ function render() {
   $("chip-text").textContent = text;
 
   const p = selected();
+  const asks = S.device ? S.device + "|" + deviceVersion() : "";
+  if (profiles.length && asks !== asksFor) { asksFor = asks; refresh(); }
   renderDevice(p);
   renderPackage(p);
   renderConnect(p);
@@ -699,7 +709,7 @@ function renderModels() {
 function choose(name) {
   if (name !== S.device) {                      // what was said about the other model no longer counts
     for (const id of ["connect-result", "check-result", "flash-result", "fix-error", "upload-error"]) $(id).hidden = true;
-    Object.assign(S, { device: name, ack: false, zip: null, summary: null, connected: null, checked: false, exists: false, fix: null });
+    Object.assign(S, { device: name, ver: "", ack: false, zip: null, summary: null, connected: null, checked: false, exists: false, fix: null });
     $("download-box").open = false;
   }
   save(); render();
@@ -755,7 +765,10 @@ function renderPackage(p) {
   for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).setAttribute("aria-pressed", S.mode === mode);
   // without Shelly's package nothing can be built: then only the download is shown
   const need = S.mode !== "zip" && !!p && !p.cached;
-  $("lead1").textContent = S.mode === "zip" ? "A package you built before." : need ? "One download first, then your ESPHome build."
+  const older = S.mode !== "zip" && !!p && p.from_version;
+  $("lead1").textContent = S.mode === "zip" ? "A package you built before."
+    : need ? (older ? "Your Shelly's firmware " + older + " has an older flash layout: first the package that fits it, then your ESPHome build."
+                    : "One download first, then your ESPHome build.")
     : "Shelly's own package for this model is already on your PC.";
   $("drop").hidden = S.mode === "compile" || need;
   $("files").hidden = need;
@@ -842,7 +855,8 @@ function download(name, text) {
 }
 
 async function refresh() {          // after a download: what is cached now
-  try { profiles = (await api("/api/profiles")).profiles; tools = await api("/api/tools"); } catch (e) { fatal(e); }
+  try { profiles = (await api("/api/profiles", { device: S.device, version: deviceVersion() })).profiles; tools = await api("/api/tools"); }
+  catch (e) { fatal(e); }
   if (tools.ca_file && !S.cafile) { S.cafile = tools.ca_file; $("cafile").value = S.cafile; }
   render();
 }
@@ -930,10 +944,12 @@ function renderFlash(p) {
   }));
 
   const found = a && a.phase === "found", lost = a && a.phase === "lost";
-  $("flash-title").textContent = found ? "Your Shelly runs on ESPHome now" : lost ? (a.confirmed ? "Flashed, but not seen yet" : "Sent, but not seen yet") : "Flashing…";
+  $("flash-title").textContent = found ? "Your Shelly runs on ESPHome now" : lost ? (a.confirmed ? "Flashed, but not seen yet" : "Sent, but not seen yet")
+    : !a ? "Flashing…" : a.phase === "search" ? "Waiting for ESPHome…" : "Restarting…";
   $("flash-lead").textContent = found ? (a.confirmed ? "Confirmed by the Shelly, and found again in your network." : "Found again in your network.")
     : lost ? (a.confirmed ? "The Shelly confirmed the update. It has not shown up in this network." : "The Shelly has the package but did not confirm the update, and it has not shown up in this network.")
-    : a ? "The Shelly has the package. Once it stops answering, this PC can leave its Wi-Fi."
+    : a ? (a.phase === "search" ? "The Shelly restarted. This PC can leave its Wi-Fi now."
+                                : "The Shelly has the package. Once it stops answering, this PC can leave its Wi-Fi.")
     : "Keep the Shelly powered and this PC in its Wi-Fi.";
   $("flash-cancel").hidden = !(flashing() && job.cancellable);
   $("stop-search").hidden = !watching();
@@ -1250,7 +1266,9 @@ async function finished() {
     } else if (!job.cancelled) {
       const text = errorText();
       S.exists = text.includes("already exists");
-      note($("upload-error"), "bad", S.exists ? "A package with this name exists already. Give a label under Options, or replace it." : "The package was not built.", text);
+      note($("upload-error"), "bad", S.exists ? "A package with this name exists already. Give a label under Options, or replace it."
+        : text.includes("with this flash layout") ? "Your ESPHome build is made for another flash layout than Shelly's package. Check the partition table of your build."
+        : "The package was not built.", text);
     }
   } else if (job.action === "check") {
     S.checked = ok;
@@ -1421,7 +1439,8 @@ $("insecure").onchange = render;
 $("addon").ontoggle = () => render();
 $("download-box").ontoggle = () => render();
 $("fetch").onclick = () => start("fetch", { device: S.device, cafile: clean(S.cafile), insecure: !clean(S.cafile) && $("insecure").checked,
-                                            beta: $("beta").checked, from_version: $("from-version").value.trim() });
+                                            beta: $("beta").checked,
+                                            from_version: $("from-version").value.trim() || (!$("beta").checked && selected().from_version) || "" });
 $("make-ca").onclick = () => start("ca", {});
 $("cafile-browse").onclick = () => browse("pem", folderOf(S.cafile), p => setField("cafile", "cafile", p));
 $("yaml-browse").onclick = () => browse("yaml", folderOf(S.compileYaml), p => setField("compile-yaml", "compileYaml", p));

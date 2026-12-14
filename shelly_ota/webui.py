@@ -263,7 +263,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
     def _api(self, data: dict) -> None:
         jobs = self.server.jobs
         if self.path == "/api/profiles":
-            return self._json(200, {"profiles": webdata.profiles()})
+            return self._json(200, {"profiles": webdata.profiles(str(data.get("device") or ""), str(data.get("version") or ""))})
         if self.path == "/api/device":
             _address(data)
             found = webdata.read_device(data["ip"])
