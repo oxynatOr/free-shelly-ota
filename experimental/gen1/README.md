@@ -203,7 +203,8 @@ set to 0 once over UART, see PLUGS-TEST.md.
 ### First installation
 
 The short way, from the repository root: `python ota.py gen1 build <MODEL> --compile your.yaml` gets the official
-package, compiles your config and writes the package for Shelly's updater, and `ota.py gen1 send` hands it to the device ([docs/commands.md#gen1](../../docs/commands.md#gen1)).
+package, compiles your config and writes the package for Shelly's updater, `ota.py gen1 send` hands it to the device, and later `gen1 push` and `gen1 restore`
+update it and lead back to the stock firmware ([docs/commands.md#gen1](../../docs/commands.md#gen1)).
 What follows is what it does, and the other ways.
 
 The device has to end up with the **stock firmware in the other slot** (the fallback) and ESPHome in one of the two. Two ways:
