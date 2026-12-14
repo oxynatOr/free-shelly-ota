@@ -18,7 +18,7 @@ import zipfile
 import textwrap
 from pathlib import Path
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, devicegen, devkit, firmware, lint, logview, logwatch,
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, firmware, lint, logview, logwatch,
                         pinout, profile, rpc, secrets_check, sender, ui)
 from shelly_ota.logview import Level
 
@@ -46,6 +46,7 @@ COMMANDS = [
     ]),
     ("Tools", [
         ("inspect", "show and verify an OTA ZIP"),
+        ("calib", "read the meter's factory calibration from a flash dump"),
         ("devkit", "write a flash image of a package for a dev board"),
         ("ca", "take Shelly's root CA out of a package, for --cafile"),
         ("list", "show devices and cached firmware"),
@@ -277,6 +278,16 @@ def cmd_partition_csv(args) -> None:
         ui.say(f"Wrote {args.output}")
     else:
         print(text, end="")
+
+
+def cmd_calib(args) -> None:
+    found = calib.find_calibration(args.dump.read_bytes())
+    if not found:
+        raise builder.OtaError(f"No factory calibration in {args.dump}: not every device has one, and a dump without the "
+                               "'shelly' partition lacks it.")
+    if len(found) > 1:
+        print(f"NOTE: {len(found)} different calibrations in this file; showing the first.", file=sys.stderr)
+    print(calib.report(found[0]), end="")
 
 
 def cmd_config(args) -> None:
@@ -841,6 +852,12 @@ def build_parser() -> argparse.ArgumentParser:
     y.add_argument("--force", action="store_true", help="overwrite an existing output file")
     y.set_defaults(func=cmd_config)
 
+    cl = _command(sub, "calib", usage="ota.py calib DUMP",
+                  epilog=_epilog("calib flash-backup.bin", "calib", "Reads the file only. Prints nothing but the calibration."))
+    cl.add_argument("dump", metavar="DUMP", type=Path,
+                    help="full flash dump, dump of the 'shelly' partition, or a saved log with the calibration JSON")
+    cl.set_defaults(func=cmd_calib)
+
     dk = _command(sub, "devkit", usage="ota.py devkit DEVICE [options]",
                   epilog=_epilog("devkit PlusUni", "devkit",
                                  "Writes out/<Device>-devkit-<version>.bin and prints the esptool commands. It flashes nothing itself."))
@@ -995,7 +1012,7 @@ def main() -> None:
     args = build_parser().parse_args()
     ui.configure(args.color)
     quiet = getattr(args, "quiet", False) or getattr(args, "log_level", None) == "quiet"
-    if not quiet and not (args.func in (cmd_partition_csv, cmd_config) and not args.output):   # these print data to stdout
+    if not quiet and not (args.func in (cmd_partition_csv, cmd_config, cmd_calib) and not getattr(args, "output", None)):   # these print data to stdout
         ui.say(f"free-shelly-ota {buildinfo.current().short()}")
     try:
         args.func(args)

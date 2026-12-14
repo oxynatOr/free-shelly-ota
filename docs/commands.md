@@ -317,6 +317,27 @@ names them.
 Shows and verifies a ZIP (manifest, part hashes, credential warnings): `python ota.py inspect out/<file>.zip`. `--device DEVICE` also shows how full
 the app slot is.
 
+## calib
+
+Reads the factory calibration of the energy meter and prints it as ESPHome `bl0942` references: `python ota.py calib flash-backup.bin`.
+The file can be a full flash dump (the backup of [Recovery over UART](recovery-uart.md)), a dump of the `shelly` partition alone, or a
+saved log with the calibration JSON ([Plug S Gen3](devices/PlugSG3.md#notes-for-this-device) shows how to print it). Only the
+calibration is read and printed.
+
+> [!WARNING]
+> A flash dump holds your Wi-Fi password and the device's keys: do not share it.
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `DUMP` | yes | | The file to read |
+
+The conversion (10^11 / scale) was found by [pdvalck](https://github.com/pdvalck)
+([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) and is checked on the Plug S Gen3 and Plug M Gen3 only. For another
+meter chip the printed values are not valid.
+
+The Gen4 flash dumps checked so far (1PM Mini Gen4 and Power Strip 4 Gen4) hold no factory calibration, so the command finds nothing
+there. Whether that is true of every Gen4 device is not known.
+
 ## devkit
 
 Writes a flash image of a package, to play the whole update through on a dev board ([Test the update on a dev board](devkit.md)):
