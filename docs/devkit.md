@@ -39,6 +39,7 @@ The chip family must match and the flash must hold the whole partition table of 
 | `PlusPMMini` | Plus PM Mini | ESP32-C3 | 4 MiB | ESP32-C3 board with 4 MB |
 | `PlusPlugUK` | Plus Plug UK | ESP32 | 4 MiB | classic ESP32 board, 4 MB |
 | `PlusRGBWPM` | Plus RGBW PM | ESP32 | 4 MiB | classic ESP32 board, 4 MB |
+| `PlusWallDimmer` | Plus Wall Dimmer | ESP32 | 4 MiB | classic ESP32 board, 4 MB |
 | `Pro1` | Pro 1 | ESP32 | 8 MiB | classic ESP32 board with 8 MB |
 | `Pro1PM` | Pro 1PM | ESP32 | 8 MiB | classic ESP32 board with 8 MB |
 | `Pro2` | Pro 2 | ESP32 | 8 MiB | classic ESP32 board with 8 MB |

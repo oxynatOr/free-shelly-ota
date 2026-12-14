@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
@@ -19,6 +19,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Prepare | [`partition-csv`](#partition-csv) | Write the stock partition table as ESPHome `partitions:` CSV (`-o FILE`) |
 | Prepare | [`config`](#config) | Write an ESPHome config skeleton from the known pins (`-o FILE`) |
 | Build | [`build`](#build) | Replace the app part, check the image, write the ZIP to `out/` |
+| Gen1 (experimental) | [`gen1`](#gen1) | Shelly Gen1 (ESP8266): build a package for Shelly's own updater and send it |
 | Deploy | [`send`](#send) | Check the device, serve the ZIP, trigger the update |
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
@@ -141,6 +142,67 @@ The config is checked first (before the compile, which takes minutes), then comp
 - **The `esphome` command** keeps its own cache (`~/.cache/esphome`) and writes the build files next to the YAML. Under WSL keep the YAML in the Linux home (`~/...`), not on `/mnt/c` or `/mnt/i`, which is slow.
 - **Image.** The Docker image has a fixed ESPHome version, not `latest`, so the same YAML gives the same build next month. `--image NAME:TAG` takes another one. The `esphome` command is whatever version you installed; for two comparable packages use the same version for both.
 - **Not with `APP.bin`.** Either give the binary or `--compile`; `--runner` and `--image` need `--compile`.
+
+## gen1
+
+For a Shelly Gen1 (ESP8266). **Experimental:** have a UART adapter and a flash backup, and read
+[experimental/gen1](../experimental/gen1/README.md) first. Gen1 has no profile: a model is its ID, the `type` of
+`http://<device>/shelly` (`SHPLG-S`, `SHSW-1`, ...).
+
+```
+python ota.py gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml
+```
+
+| Command | What it does |
+| --- | --- |
+| `gen1 fetch MODEL` | Download the official 1.14.0 package to `fw/gen1/`. Shelly serves it over plain HTTP, so it is only kept if its SHA-256 is the one the tool knows for this model |
+| `gen1 build MODEL --compile YAML` | Check the config, compile it, convert the app for rBoot, put it into the official package and write `out/<MODEL>-gen1-<name>-<date>.zip` |
+| `gen1 send MODEL ZIP` | Send it to a Shelly that runs the stock firmware and say what starts |
+
+`build` stops if the config has no `gen1_ota:`, no `wifi:` with `ap:`, or the partition table of another model: such a
+device could not be updated or reached again. A compiled `firmware.bin` goes in with
+`gen1 build MODEL firmware.bin --esphome-yaml YAML`.
+
+| Option | Meaning |
+| --- | --- |
+| `--runner`, `--image` | How to run ESPHome, as for [`build`](#compile) |
+| `--official ZIP` | Use this file instead of the cached one; its SHA-256 has to match |
+| `--write-boot` | Also write Shelly's rBoot to 0x0, for a device that ran other firmware. A power loss at that moment needs UART |
+| `-o ZIP`, `--force` | Output name; replace an existing one |
+| `--secrets FILE` | `secrets.yaml` to compare the image with |
+
+Real devices have run this route for `SHSW-1`, `SHSW-PM`, `SHSW-25` and `SHPLG-S`; for every other model `build` warns.
+The Shelly H&T Gen1 is not covered ([its page](devices/SHHT-1.md)).
+
+### Send
+
+```
+python ota.py gen1 send SHPLG-S out/SHPLG-S-gen1-<name>-<date>.zip --ip <device IP>
+```
+
+The default address is `192.168.33.1`, the Shelly's own network. `send` asks `/shelly` first and stops if the device is
+another model or the package was built for another one. It then serves the ZIP, calls Shelly's updater and watches what
+starts (`--wait`, 180 s):
+
+| Result | Meaning |
+| --- | --- |
+| `Done: ESPHome is running at ...` | `gen1_ota` answered on port 8267 and still did 15 s later |
+| `The stock firmware answers again` | ESPHome did not start and rBoot fell back, or the update was not written |
+| `Not confirmed` | Neither answered this PC |
+
+ESPHome does not take over the Shelly's Wi-Fi settings, so it can show up somewhere else. `send` looks at the device's
+address, at `192.168.4.1` (ESPHome's own network) and at `<name>.local`; `--esphome-host` names another one. If you sent
+from the Shelly's own network, that network is gone afterwards: your PC has to get back to your network, or join the one
+of `wifi: ap:`, within the wait.
+
+| Option | Meaning |
+| --- | --- |
+| `--user`, `--password` | For a device with a login |
+| `--dry-run` | Check device and package, send nothing |
+| `--yes` | Do not ask before flashing |
+| `--host`, `--port` | This PC's address and web server port |
+
+The package holds your Wi-Fi password and the update password: do not share it.
 
 ## send
 
@@ -328,6 +390,27 @@ names them.
 
 Shows and verifies a ZIP (manifest, part hashes, credential warnings): `python ota.py inspect out/<file>.zip`. `--device DEVICE` also shows how full
 the app slot is.
+
+## calib
+
+Reads the factory calibration of the energy meter and prints it as ESPHome `bl0942` references: `python ota.py calib flash-backup.bin`.
+The file can be a full flash dump (the backup of [Recovery over UART](recovery-uart.md)), a dump of the `shelly` partition alone, or a
+saved log with the calibration JSON ([Plug S Gen3](devices/PlugSG3.md#notes-for-this-device) shows how to print it). Only the
+calibration is read and printed.
+
+> [!WARNING]
+> A flash dump holds your Wi-Fi password and the device's keys: do not share it.
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `DUMP` | yes | | The file to read |
+
+The conversion (10^11 / scale) was found by [pdvalck](https://github.com/pdvalck)
+([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) and is checked on the Plug S Gen3 and Plug M Gen3 only. For another
+meter chip the printed values are not valid.
+
+The Gen4 flash dumps checked so far (1PM Mini Gen4 and Power Strip 4 Gen4) hold no factory calibration, so the command finds nothing
+there. Whether that is true of every Gen4 device is not known.
 
 ## devkit
 

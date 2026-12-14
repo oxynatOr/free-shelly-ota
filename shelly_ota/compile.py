@@ -16,7 +16,7 @@ from .builder import OtaError
 
 RUNNERS = ("auto", "esphome", "docker")
 # A fixed version, not "latest": the same YAML should give the same build next month.
-DEFAULT_IMAGE = "ghcr.io/esphome/esphome:2026.10.0"
+DEFAULT_IMAGE = "ghcr.io/esphome/esphome:2026.11.3"
 
 # ESPHome keeps its toolchain (ESP-IDF, compilers, ccache, a few GB) and the build files in a data directory, by default
 # next to the YAML. On a Windows bind mount that is very slow and repeated for every folder, so Docker gets a named volume
@@ -30,6 +30,8 @@ _PREPARE = "mkdir -p /cache/data /cache/idf /cache/home"
 _COPY_BACK = (f'd=$(ls -dt {_DATA}/build/*/build | head -n 1) && n=$(basename "$(dirname "$d")") && '
               't="$1/.esphome/build/$n/build" && mkdir -p "$t" && '
               'cp -p "$d/firmware.ota.bin" "$d/firmware.factory.bin" "$t/"')
+_COPY_BACK_8266 = (f'd="{_DATA}/build/$2/.pioenvs/$2" && t="$1/.esphome/build/$2/.pioenvs/$2" && mkdir -p "$t" && '
+                   'cp -p "$d/firmware.bin" "$t/"')
 
 OTA_BIN = "firmware.ota.bin"
 FACTORY_BIN = "firmware.factory.bin"
@@ -138,14 +140,14 @@ def prepare_volume_command(image: str = DEFAULT_IMAGE, *, uid_gid: tuple[int, in
 
 
 def copy_back_command(yaml: Path, image: str = DEFAULT_IMAGE, *, posix: bool | None = None,
-                      uid_gid: tuple[int, int] | None = None) -> list[str]:
+                      uid_gid: tuple[int, int] | None = None, script: str = _COPY_BACK) -> list[str]:
     """Docker only: copy the newest build's two binaries from the volume to <yaml folder>/.esphome/build/<name>/build/."""
     root, _, folder = _in_container(yaml)
     if posix is None:
         posix = os.name == "posix"
     if uid_gid is None and posix:
         uid_gid = (os.getuid(), os.getgid())  # type: ignore[attr-defined]
-    return _docker_base(root, posix, uid_gid) + ["--entrypoint", "sh", image, "-c", _COPY_BACK, "sh", folder]
+    return _docker_base(root, posix, uid_gid) + ["--entrypoint", "sh", image, "-c", script, "sh", folder]
 
 
 def find_binaries(yaml_dir: Path, since: float = 0.0) -> Compiled:
@@ -218,8 +220,13 @@ def _why(done: "subprocess.CompletedProcess") -> list[str]:
 
 def compile_yaml(yaml: Path, runner: str = "auto", image: str = DEFAULT_IMAGE,
                  run: Callable[..., "subprocess.CompletedProcess"] = subprocess.run,
-                 which: Callable[[str], str | None] = shutil.which) -> Compiled:
-    """Compile the YAML (output goes straight to the terminal) and return the two binaries."""
+                 which: Callable[[str], str | None] = shutil.which,
+                 esp8266_name: str | None = None) -> Compiled:
+    """Compile the YAML (output goes straight to the terminal) and return the two binaries.
+
+    esp8266_name: the config is for an ESP8266 and `esphome.name` is this: the only binary is then firmware.bin, returned
+    as `ota` (and as `factory`, there is no factory image).
+    """
     yaml = Path(yaml)
     if not yaml.is_file():
         raise CompileError(f"YAML file not found: {yaml}")
@@ -236,10 +243,18 @@ def compile_yaml(yaml: Path, runner: str = "auto", image: str = DEFAULT_IMAGE,
         raise CompileError(f"The compile failed (exit code {done.returncode}). The messages above say why.")
     if chosen == "docker":
         back = copy_back_command(yaml, image)
+        if esp8266_name:
+            back = copy_back_command(yaml, image, script=_COPY_BACK_8266) + [esp8266_name]
         try:
             done = run(back, check=False)
         except OSError as e:
             raise CompileError(f"Could not start docker: {e}") from e
         if done.returncode != 0:
-            raise CompileError("The compile worked, but copying firmware.ota.bin out of the Docker volume failed.")
+            raise CompileError("The compile worked, but copying the firmware out of the Docker volume failed.")
+    if esp8266_name:
+        # A compile with nothing to do leaves the file as it was, so the build's own name says which one it is
+        built = yaml.resolve().parent / ".esphome" / "build" / esp8266_name / ".pioenvs" / esp8266_name / "firmware.bin"
+        if not built.is_file():
+            raise CompileError(f"The compile ended, but {built} is not there.")
+        return Compiled(built, built)
     return find_binaries(yaml.resolve().parent, since=started)

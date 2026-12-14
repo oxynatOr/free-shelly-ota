@@ -3,7 +3,7 @@
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
 ![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
-![State of the 2.2.0 layout: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State of the 2.2.0 layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -30,7 +30,8 @@ Like the H&T Gen3 and the Mini 1PM Gen3, the official package keeps its partitio
 | A second device in the wall, stock 2.0.1, after one `restore` (same reporter) | ✅ ESPHome's bootloader written (`update? 1`); switch, relay and the API-loss fallback work |
 | Relay, button, switch input, LED with a lamp as load | ✅ pins checked on the hardware |
 | NTC | 🟡 not calibrated ([Notes](#notes-for-this-device)) |
-| The 2.2.0 layout, one unit | 🟡 partly checked, the relay switched only after a power cycle ([henne49](https://github.com/henne49), [#156](https://github.com/oxynatOr/free-shelly-ota/issues/156), [2.2.0 layout](#220-layout)) |
+| The 2.2.0 layout, from stock 2.2.0 with `--esphome-factory`, then a later ESPHome OTA | ✅ runs on two real units: one built with the reporter's own `Mini1G3-v2` ([henne49](https://github.com/henne49), [#156](https://github.com/oxynatOr/free-shelly-ota/issues/156)), one with the `layouts:` entry of `Mini1G3` itself, with three encrypted ESPHome OTAs afterwards ([jooonaaassssss](https://github.com/jooonaaassssss), [#190](https://github.com/oxynatOr/free-shelly-ota/issues/190), 2026-12-09); the relay was checked only after a power cycle ([2.2.0 layout](#220-layout)) |
+| Bluetooth: `esp32_ble` with a lock bridge (Nuki Smart Lock 2.0), encrypted API | 🟡 pairing, lock and unlock work, a few hours without a reboot; the long run is still to come ([#190](https://github.com/oxynatOr/free-shelly-ota/issues/190))|
 
 ## Before you start
 
@@ -130,6 +131,8 @@ In the `--watch` log look for these lines, in this order:
 
 - **Slot 1?** `send` refuses; run `restore Mini1G3` first. On one device it kept Wi-Fi and settings.
 - **Weak Wi-Fi?** A download that takes longer than 300 s needs `--timeout 1200`.
+- **Stock schedules?** Shelly's firmware may run a schedule job that calls `Shelly.Update` (check with `Schedule.List`, one unit had two that ran every night). Disable them before the flash, or the firmware can change under you ([#190](https://github.com/oxynatOr/free-shelly-ota/issues/190)).
+- **`--host`:** the dry run stops with "The device cannot reach this PC" when `--host` names a network interface that is gone; give the address of the interface the device really reaches.
 - **NTC:** use `b_constant: 3950`, not the 3350 of the ESPHome device page. The reading stays uncalibrated.
 
 <details>
@@ -152,8 +155,8 @@ In the `--watch` log look for these lines, in this order:
 > nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!IMPORTANT]
-> **The relay switched only after a power cycle** on the one unit with this layout. Disconnect the device from mains for at least
-> 30 seconds after the first boot.
+> **The relay switched only after a power cycle** on the first unit with this layout; the second unit was tested only after a power cycle, so it is
+> not known whether it was needed there. Disconnect the device from mains for at least 30 seconds after the first boot.
 
 Shelly's stable `2.2.0` for this device has a **different flash layout**. The `Mini1G3` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
@@ -179,9 +182,11 @@ To use the 2.2.0 layout:
 3. **Then** `python ota.py build Mini1G3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send Mini1G3`.
 
 <details>
-<summary>Partly checked (2026-11-27, one unit, <code>S3SW-001X8EU</code>, thanks to <a href="https://github.com/henne49">henne49</a>, <a href="https://github.com/oxynatOr/free-shelly-ota/issues/156">#156</a>)</summary>
+<summary>Confirmed on two units (2026-11-27 and 2026-12-09, <code>S3SW-001X8EU</code>, thanks to <a href="https://github.com/henne49">henne49</a>, <a href="https://github.com/oxynatOr/free-shelly-ota/issues/156">#156</a> and <a href="https://github.com/jooonaaassssss">jooonaaassssss</a>, <a href="https://github.com/oxynatOr/free-shelly-ota/issues/190">#190</a>)</summary>
 
-**Partly checked (2026-11-27, one unit, `S3SW-001X8EU`, thanks to [henne49](https://github.com/henne49),
+**Second unit (2026-12-09, `S3SW-001X8EU`, thanks to [jooonaaassssss](https://github.com/jooonaaassssss), [#190](https://github.com/oxynatOr/free-shelly-ota/issues/190)):** from stock `2.2.0` (`20261109-150253`) over OTA with `--esphome-factory`, built with the `layouts:` entry of `Mini1G3` itself (revision 4, `Mini1G3-stock-2.2.0.csv`). `send --dry-run` read the update target slot (0), the device reached the PC, and the flash ran with `The bootloader will be replaced (current 010002ff, minimum 010009ff)`; the refused eFuse writes were logged as noted [here](../background.md#efuse). ESPHome 2026.11.2 joined Wi-Fi right after the update (running from `app_0`), before any power cycle. After mains had been cut for 30 s, relay (GPIO7), switch input (GPIO10, short and long press) and status LED (GPIO0, inverted) worked; the relay was not tried before the power cycle. Three encrypted ESPHome OTAs followed, the last one switched from a password to `encryption: {}`. With `esp32_ble` and a Nuki bridge ([ESPHome_nuki_lock](https://github.com/uriyacovy/ESPHome_nuki_lock)) pairing, lock and unlock work; the heap figures will follow the long run.
+
+**First unit (2026-11-27, `S3SW-001X8EU`, thanks to [henne49](https://github.com/henne49),
 [#156](https://github.com/oxynatOr/free-shelly-ota/issues/156)):** from stock `2.2.0` over OTA with `--esphome-factory`
 (ESPHome 2026.11.1), without UART. The device confirmed the update, ESPHome started without a power cycle, joined Wi-Fi and was
 adopted by Home Assistant. A later encrypted ESPHome OTA took effect, so ESPHome's bootloader is in place. Switch input and
@@ -190,7 +195,7 @@ status LED work. **The relay switched only after a power cycle** (see below). Th
 - After the update the relay (GPIO7) did not switch the load; after the device had been disconnected from power it did.
   Disconnect it from mains for at least 30 seconds after the first boot ([help](../troubleshooting.md#esphome-does-not-start-after-the-update)).
 - The package was built with the reporter's own profile `Mini1G3-v2` ([#154](https://github.com/oxynatOr/free-shelly-ota/issues/154)),
-  same official 2.2.0 package and table; the `layouts:` entry of `Mini1G3` itself has not run on the real device.
+  same official 2.2.0 package and table; the `layouts:` entry of `Mini1G3` itself ran on the second unit.
 - `send` could not read the update target slot (no UDP datagram arrived at first) and warned; the `Boot: ... update?` line
   was not captured either. Allow incoming UDP on port 9514 so that the slot is checked before the flash.
 - Two eFuse write errors (code 5636) were logged during the update, as on the [Mini 1PM Gen3](Mini1PMG3.md#221-layout).

@@ -79,10 +79,12 @@ ota:
 
 These flash settings match the official AZ image header. The reported
 ESPHome 2026.6.5 toolchain needed an image re-export because its exporter
-omitted chip revision arguments. The optional [export recipe and toolchain
-checks](../research/plugaz.md#image-export-for-the-reported-toolchain) are
-kept separately. No re-export is needed if `build` accepts the headers;
-do not bypass its bootloader header check.
+omitted chip revision arguments. A current ESPHome does not need that: in
+2026.10.0 and 2026.11.3 the native ESP-IDF toolchain is the default and sets the
+revision ([Troubleshooting](../troubleshooting.md#build-refuses-to-replace-the-bootloader)).
+If you have to stay on the older toolchain, there is an
+[export recipe with its checks](../research/plugaz.md#image-export-for-the-reported-toolchain).
+Do not bypass the bootloader header check of `build`.
 
 ## Pins
 

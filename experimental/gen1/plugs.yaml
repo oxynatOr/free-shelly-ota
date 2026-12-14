@@ -16,9 +16,10 @@
 # other slot, and `python tools/gen1_ota.py revert --host <ip>` boots it again.
 #
 # Install and update: see PLUGS-TEST.md (first install through Shelly's updater with a package from tools/make_stock_pkg.py, later
-# updates with tools/gen1_ota.py send). Keep the `wifi: ap:` block, but do not rely on it: if the WiFi fails, the plug
-# starts its own network after about 90 seconds, yet on the ESP8266 it is only up between the WiFi retries and was reachable in about one
-# of six tries on the bench. Check the WiFi name and password twice; if they are wrong, UART and the backup are the safe way back.
+# updates with tools/gen1_ota.py send). Keep the `wifi: ap:` block: if the WiFi fails, the plug starts its own network after about
+# 90 seconds. On the ESP8266 the WiFi retries take that network down again and again; `exclusive_ap: true` under `gen1_ota:` (ESPHome
+# 2026.11 or newer, see the README) stops that, measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug. Check the WiFi name and password twice either way; if
+# they are wrong and the network does not help, UART and the backup are the safe way back.
 # While the WiFi works, the own network is not open: send and revert then go to the plug's address in your own network.
 # Never connect a UART adapter to a plug that is on mains.
 #
@@ -71,7 +72,7 @@ logger:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
-  # own network if the WiFi is not reachable (flaky on the ESP8266 while the WiFi retries, see the header)
+  # own network if the WiFi is not reachable (see the header and exclusive_ap below)
   ap:
     ssid: ${name}
     password: !secret ap_password
@@ -91,6 +92,8 @@ time:
 gen1_ota:
   password: !secret gen1_ota_password
   partitions: SHPLG-S-stock.csv
+  # exclusive_ap: true   # keeps the fallback network usable; needs ESPHome 2026.11 or newer
+  #                      # with it, also set `reboot_timeout: 0s` under `wifi:` (see the README)
 
 # blue LED: ESPHome's status LED (blinks while WiFi or the API have a problem)
 status_led:

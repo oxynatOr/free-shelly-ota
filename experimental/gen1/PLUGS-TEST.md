@@ -1,6 +1,6 @@
 # Shelly Plug S (Gen1, SHPLG-S): first test, draft
 
-> **For testers only. This is not a supported way to flash a Plug S.** It has run on one real Plug S so far (first start only), and there is no Gen1 profile or
+> **For testers only. This is not a supported way to flash a Plug S.** It has run on two real Plug S so far, and there is no Gen1 profile or
 > `ota.py` command. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
 > It switches mains power: open the case only with the plug unplugged. Do not try it on a device you cannot recover over UART.
 >
@@ -15,6 +15,8 @@ ESPHome zip -> flip zip -> ESPHome zip: the stock moved to slot 1 (`Booting rom 
 GPIO15 relay and GPIO13 button configured, `gen1_ota` listening on 8267). The rBoot config sector (0x7000) afterwards reads current rom 0,
 previous rom 1, unconfirmed flag 0, attempts 0, roms 0x8000 / 0x108000 (boot confirmed). Relay and button were not exercised (no hardware
 on the pins).
+A second real plug (2026-12-14, [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741)) ran
+ESPHome from slot 0 after its bootloader was replaced, with relay, `send`, `revert` and installing again.
 
 The one-update case (stock already running from slot 1) was rehearsed on the D1 mini on 2026-11-10: after `flip.zip` the stock ran from slot 1, one
 `esphome.zip` landed in slot 0 and started (AP `plugs-test`, relay and button configured, `gen1_ota` listening). The image and packages for that run
@@ -81,8 +83,8 @@ restarts and may be unreachable for a short time. `<pc-ip>` is the address of yo
   `http://<plug-ip>/ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 0, starts, and a WiFi network `plugs-test` appears. Done.
 - **If the plug runs from slot 0** (config byte 3 is `00`) and the image was built from the branch since the `Cache_Read_Enable` wrap
   (December 2026): one update is enough. `http://<plug-ip>/ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 1, starts from
-  there, and `plugs-test` appears. Afterwards byte 3 of the config is `01`. (Tested on the dev board with the Shelly 1 and the Plug S layout, not on a
-  real plug yet; if it does not start, the plug falls back to the stock firmware and you can use the three updates below.)
+  there, and `plugs-test` appears. Afterwards byte 3 of the config is `01`. (Tested on the dev board with the Shelly 1 and the Plug S layout and on a real
+  Shelly 1, 1PM and 2.5, not on a real Plug S yet; if it does not start, the plug falls back to the stock firmware and you can use the three updates below.)
 - **If the plug runs from slot 0** and the image is older (built without the wrap): three updates, in this order.
   1. `.../ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 1, does not start, the plug falls back to the stock firmware. Expected.
   2. `.../ota?url=http://<pc-ip>:8000/flip.zip` -> the stock firmware moves to slot 1.
@@ -101,6 +103,11 @@ post the serial log (115200 baud).
 ## If something goes wrong
 
 - The stock firmware stays in the other slot; a failed ESPHome boot falls back to it by itself.
+- If the stock comes back a few seconds after every ESPHome package, and the plug ran another firmware before (Tasmota,
+  tasmota-to-mgos): its bootloader may not be Shelly's. Build the package with
+  `python tools/make_stock_pkg.py <stock-dir> --image out/plugs-test-slot.bin --write-boot --out out/esphome.zip`. The stock then
+  writes Shelly's `rboot.bin` too. **Keep the power on during that update:** it rewrites sector 0, and a loss then needs UART.
+  Worked on one plug ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741)).
 - If the plug does not come back at all: UART, write `backup.bin` back (`esptool write-flash 0 backup.bin`).
 - If ESPHome runs and you want the stock firmware back without UART: see "Second update and the way back" below.
 
@@ -237,20 +244,20 @@ Then compare with your reference on a few loads; `reset` puts the scales back to
 
 ## The complete configuration
 
-ESPHome's own wireless install (the dashboard's "Install wirelessly", `esphome upload`) does not work on a Gen1 yet: it needs the `eboot` bootloader, and
-the plug keeps rBoot. Build the image in ESPHome (or the Docker command above), then send it with `tools/gen1_ota.py send`. A prototype for the dashboard's
-wireless install exists on the bench, but it is not in this repository yet and has not run on a real Gen1.
+ESPHome's own wireless install (the dashboard's "Install wirelessly", `esphome upload`) needs `gen1_ota: esphome_ota: true` (experimental, see
+[the README](README.md#updating-with-esphomes-own-tools-esphome_ota-experimental)); it has not been tried on a Plug S. Without it, build the image in
+ESPHome (or the Docker command above), then send it with `tools/gen1_ota.py send`.
 
 `plugs.yaml` is the configuration meant for daily use: your WiFi (with the plug's own network `shelly-plug-s` as fallback), the API, relay,
 button, both LEDs, the meter with limits, daily energy and the temperature, and `gen1_ota` for updates. Use it after the first install and the
 two small tests worked. Fill `secrets.yaml` (`wifi_ssid`, `wifi_password`, `ap_password`, `api_key`, `gen1_ota_password`), build it like the test
 images (compile `/config/plugs.yaml`, firmware in `/cache/data/build/shelly-plug-s/.pioenvs/shelly-plug-s/firmware.bin`, convert, `send`). The
-image is about 400 kB; the receiver accepts up to 425,984 bytes. The LED, meter and temperature parts are from the ESPHome device page and not
-yet tried on a plug in this project; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block, but do not rely on it: On the ESP8266 the plug's own network is NOT a reliable way in while the WiFi fails: ESPHome 2026.10.0 starts it after about 90 seconds, but keeps retrying your WiFi at the same time and restarts the radio every few seconds, which takes the network down again. On the bench it was reachable in about one of six tries. So check the WiFi name and password twice before you send an image; if they are wrong, the safe way back is UART and the backup.
+image is about 400 kB; the receiver accepts up to 425,984 bytes. The LED, meter and temperature parts are from the ESPHome device page; LEDs and meter wiring
+worked on one plug, the temperature was read on a second one; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
 
 ## Open points
 
 - One real Plug S (short case) reported the first start, the config afterwards, restarts after power cuts and the relay, a second update (`send`) and `revert`. The three-update case is untested there. Installing again after `revert` failed there because of byte 9 (see below); after the one-time UART fix it worked there. `revert` with the fixed image and installing again without UART worked there too (2026-11-13).
-- The `boot` part is never replaced (the stock updater marks it `update: false`).
+- The `boot` part is not replaced (the stock package marks it `update: false`), unless the package is built with `--write-boot`.
 - Power loss at other moments of the copy, repeated updates.
-- Relay (`GPIO15`, read from the firmware) and button (`GPIO13`, device page) are confirmed on one real plug, including the relay level (a lamp on the plug lights when the relay is on). The LED pins (red `GPIO0`, blue `GPIO2`) and the meter pins (`GPIO12`, `GPIO5`, `GPIO14`) are confirmed on the same plug (2026-11-13); the meter was calibrated on this plug against a Shelly Plus Plug S V2 (2026-11-23) and the NTC temperature is not tried.
+- Relay (`GPIO15`, read from the firmware) and button (`GPIO13`, device page) are confirmed on one real plug, including the relay level (a lamp on the plug lights when the relay is on). The LED pins (red `GPIO0`, blue `GPIO2`) and the meter pins (`GPIO12`, `GPIO5`, `GPIO14`) are confirmed on the same plug (2026-11-13); the meter was calibrated on this plug against a Shelly Plus Plug S V2 (2026-11-23). The NTC temperature read a plausible 33.5 °C on a second plug, not checked against a thermometer.

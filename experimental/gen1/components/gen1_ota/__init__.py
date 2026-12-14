@@ -42,6 +42,7 @@ CONF_CONFIRM_AFTER = "confirm_after"
 CONF_PARTITIONS = "partitions"
 CONF_ESPHOME_OTA = "esphome_ota"
 CONF_OWN_PROTOCOL = "own_protocol"
+CONF_EXCLUSIVE_AP = "exclusive_ap"
 PARTITIONS_DIR = Path(__file__).parent / "partitions"
 
 
@@ -73,6 +74,13 @@ def _check_options(config):
     return config
 
 
+def _exclusive_ap(value):
+    value = cv.boolean(value)
+    if value:
+        cv.require_esphome_version(2026, 11, 0)(value)  # older versions would ignore the define without a word
+    return value
+
+
 def _final_validate(config):
     ota = [c for c in fv.full_config.get().get(CONF_OTA, []) if c.get(CONF_PLATFORM) == "esphome"]
     if ota and not config[CONF_ESPHOME_OTA]:
@@ -97,6 +105,7 @@ CONFIG_SCHEMA = cv.All(
             cv.Optional(CONF_PASSWORD): cv.All(cv.string_strict, cv.Length(min=8)),
             cv.Optional(CONF_ESPHOME_OTA, default=False): cv.boolean,
             cv.Optional(CONF_OWN_PROTOCOL, default=True): cv.boolean,
+            cv.Optional(CONF_EXCLUSIVE_AP, default=False): _exclusive_ap,
             cv.Optional(CONF_PORT, default=8267): cv.port,
             cv.Optional(CONF_CONFIRM_AFTER, default="10s"): cv.positive_time_period_milliseconds,
             cv.Optional(CONF_PARTITIONS, default="SHSW-1-stock.csv"): _load_partitions,
@@ -135,6 +144,11 @@ async def to_code(config):
     cg.add_platformio_option("board_build.ldscript", "gen1_slot.ld")
     if config[CONF_ESPHOME_OTA]:
         _use_esphome_ota_backend()
+    if config[CONF_EXCLUSIVE_AP]:
+        # While the fallback AP is up, ESPHome stops trying the configured networks (its mode for radios that cannot do
+        # both). On the ESP8266 the retries otherwise take the AP down every few seconds. The AP pauses after 5 minutes
+        # (15 with a client) so the networks are tried again.
+        cg.add_define("USE_WIFI_AP_EXCLUSIVE")
 
 
 def _use_esphome_ota_backend():
