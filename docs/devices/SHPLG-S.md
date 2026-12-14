@@ -54,7 +54,7 @@ Collected from the [ESPHome device page](https://devices.esphome.io/devices/shel
 
 ## Try it
 
-Start with [PLUGS-TEST.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/PLUGS-TEST.md) (test image `example-plugs-test.yaml`, 325,904 B, built 2026-12-07; then meter, calibration and the complete configuration).
+Follow [INSTALL.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/INSTALL.md) with the test config `example-plugs-test.yaml`. Meter, calibration and the complete configuration are in [PLUGS-TEST.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/PLUGS-TEST.md).
 
 > [!IMPORTANT]
 > **Did the plug run other firmware before** (for example Tasmota)? Its bootloader may not be Shelly's, see

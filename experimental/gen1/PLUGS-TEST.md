@@ -1,7 +1,7 @@
 # Shelly Plug S (Gen1, SHPLG-S): first test, draft
 
-> **For testers only. This is not a supported way to flash a Plug S.** It has run on two real Plug S so far, and there is no Gen1 profile or
-> `ota.py` command. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
+> **For testers only. This is not a supported way to flash a Plug S.** It has run on two real Plug S so far, and the `ota.py gen1` commands have only
+> run on a dev board. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
 > It switches mains power: open the case only with the plug unplugged. Do not try it on a device you cannot recover over UART.
 >
 > **Never connect a UART adapter to a plug that is connected to mains.** The ground of the plug's electronics can be at mains potential, and
@@ -20,7 +20,7 @@ ESPHome from slot 0 after its bootloader was replaced, with relay, `send`, `reve
 
 The one-update case (stock already running from slot 1) was rehearsed on the D1 mini on 2026-11-10: after `flip.zip` the stock ran from slot 1, one
 `esphome.zip` landed in slot 0 and started (AP `plugs-test`, relay and button configured, `gen1_ota` listening). The image and packages for that run
-were built with the commands of this guide in a clean folder. The rBoot config afterwards read the same as in the three-update run:
+were built with the single tools in a clean folder. The rBoot config afterwards read the same as in the three-update run:
 current rom 0, previous rom 1, unconfirmed flag 0, attempts 0 (boot confirmed), byte 9 is `01`.
 
 ## What the test image does
@@ -31,67 +31,18 @@ current rom 0, previous rom 1, unconfirmed flag 0, attempts 0 (boot confirmed), 
 - Button on GPIO13 toggles the relay. GPIO13 comes from the ESPHome device page for the Plug S (its configuration is credited to a named tester) and worked on a real Plug S.
 - Left out on purpose: LEDs (GPIO0/GPIO2) and power meter (GPIO12/5/14). They are documented on the same device page, but nobody has tried them on a plug in this project yet.
 
-## What you need
+## Install
 
-- A 3.3 V UART adapter and the plug opened with **mains disconnected** (TX = GPIO1, RX = GPIO3, GND, GPIO0 to GND only for flash mode).
-- `esptool` (for the backup and the config read).
-- Python 3 (the tools in `tools/` use the standard library only).
-- Docker, to build the image the same way it was built on the bench. (A local ESPHome 2026.10.0 install works too, then use `esphome compile`.)
-- The plug and the PC in the same WiFi, and a firewall that lets the plug reach the PC on port 8000.
-- Shelly's official firmware zip for the Plug S, which you download yourself: `http://firmware.shelly.cloud/gen1/SHPLG-S.zip`. Extract it to a
-  folder (`<stock-dir>` below). These are Shelly's files, they are not part of this project and must not be posted.
+Follow [INSTALL.md](INSTALL.md) with `SHPLG-S` and `example-plugs-test.yaml`. Before you start, two things for the plug:
 
-## Before you start
+- Read the rBoot config (read-only): `esptool read-flash 0x7000 0x1000 cfg.bin`, then
+  `python -c "print(open('cfg.bin','rb').read(16).hex(' '))"`. Expected: byte 0 is `e1`, byte 3 is the slot that runs now
+  (0 or 1), byte 7 and 8 are `00`. If it looks different, stop and post it.
+- Check that `http://<plug-ip>/shelly` shows `20230913-113421/v1.14.0-gcb84623` in `fw`. If not, update the plug with the
+  normal Shelly update first: the route is only tested with the v1.14.0 updater.
 
-1. Full flash backup: `esptool read-flash 0 0x200000 backup.bin`. Keep it private, it contains your settings.
-2. Read the rBoot config (read-only): `esptool read-flash 0x7000 0x1000 cfg.bin`, then
-   `python -c "print(open('cfg.bin','rb').read(16).hex(' '))"`. Expected: byte 0 is `e1`, byte 3 is the slot that runs now (0 or 1), byte 7 and 8 are `00`.
-   If it looks different, stop and post it.
-3. Check that the plug runs **v1.14.0**: `http://<plug-ip>/shelly` shows `20230913-113421/v1.14.0-gcb84623` in `fw`. If not, update it with the normal Shelly update first.
-   The sequence is only tested with the v1.14.0 updater.
-
-## Build the image and the packages
-
-Run these in this folder (`experimental/gen1/`). In PowerShell; in cmd use `%cd%` instead of `${PWD}`.
-
-1. `copy secrets.yaml.example secrets.yaml` and set `gen1_ota_password` (8 characters or more). That is the only secret the test image needs.
-2. Compile (the first run downloads the toolchain and takes several minutes, later runs take seconds; ESPHome writes a `.esphome` folder next to the config, so the folder is mounted writable):
-   ```
-   docker run --rm -v "${PWD}:/config" -v esphome-gen1:/cache -e ESPHOME_DATA_DIR=/cache/data -e HOME=/cache/home ghcr.io/esphome/esphome:2026.10.0 compile /config/example-plugs-test.yaml
-   mkdir out
-   docker run --rm -v "${PWD}/out:/out" -v esphome-gen1:/cache --entrypoint sh ghcr.io/esphome/esphome:2026.10.0 -c "cp /cache/data/build/plugs-test/.pioenvs/plugs-test/firmware.bin /out/firmware.bin"
-   ```
-3. Convert it to an rBoot image and check it:
-   ```
-   python tools/gen1_ota.py convert --partitions SHPLG-S-stock.csv out/firmware.bin out/plugs-test-slot.bin
-   python tools/gen1_ota.py check --partitions SHPLG-S-stock.csv out/plugs-test-slot.bin
-   ```
-   `check` has to print `ok`.
-4. Build the packages for Shelly's updater (stored zips):
-   ```
-   python tools/make_stock_pkg.py <stock-dir> --image out/plugs-test-slot.bin --out out/esphome.zip
-   python tools/make_stock_pkg.py <stock-dir> --flip --out out/flip.zip
-   ```
-5. Serve them from the folder with the zips: `cd out`, then `python -m http.server 8000`. Allow port 8000 in the firewall for the plug.
-
-## Update through the stock updater
-
-Open each URL in a browser or with curl; the answer is `{"status":"updating",...}`. Wait about a minute after each one. The plug
-restarts and may be unreachable for a short time. `<pc-ip>` is the address of your PC in the WiFi.
-
-- **If the plug runs from slot 1** (config byte 3 is `01`): one update is enough.
-  `http://<plug-ip>/ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 0, starts, and a WiFi network `plugs-test` appears. Done.
-- **If the plug runs from slot 0** (config byte 3 is `00`) and the image was built from the branch since the `Cache_Read_Enable` wrap
-  (December 2026): one update is enough. `http://<plug-ip>/ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 1, starts from
-  there, and `plugs-test` appears. Afterwards byte 3 of the config is `01`. (Tested on the dev board with the Shelly 1 and the Plug S layout and on a real
-  Shelly 1, 1PM and 2.5, not on a real Plug S yet; if it does not start, the plug falls back to the stock firmware and you can use the three updates below.)
-- **If the plug runs from slot 0** and the image is older (built without the wrap): three updates, in this order.
-  1. `.../ota?url=http://<pc-ip>:8000/esphome.zip` -> the image lands in slot 1, does not start, the plug falls back to the stock firmware. Expected.
-  2. `.../ota?url=http://<pc-ip>:8000/flip.zip` -> the stock firmware moves to slot 1.
-  3. `.../ota?url=http://<pc-ip>:8000/esphome.zip` again -> lands in slot 0, starts, `plugs-test` appears.
-
-If `plugs-test` does not appear after the last update, or the plug does not answer after the first one: stop, do not repeat in a loop, and
-post the serial log (115200 baud).
+One update is enough, from either slot. If the network `plugs-test` does not appear, or the plug does not answer: stop, do
+not repeat in a loop, and post the serial log (115200 baud).
 
 ## Report
 
@@ -100,48 +51,11 @@ post the serial log (115200 baud).
 - Whether the relay clicks when you press the button, and whether the button needs another pin.
 - The rBoot config again (`esptool read-flash 0x7000 0x1000 cfg.bin`, first 16 bytes): afterwards byte 3 is `00` (ESPHome in slot 0, byte 6 `01`) or `01` (ESPHome in slot 1, byte 6 `00`), bytes 7 and 8 `00`.
 
-## If something goes wrong
+## If something goes wrong, and the way back
 
-- The stock firmware stays in the other slot; a failed ESPHome boot falls back to it by itself.
-- If the stock comes back a few seconds after every ESPHome package, and the plug ran another firmware before (Tasmota,
-  tasmota-to-mgos): its bootloader may not be Shelly's. Build the package with
-  `python tools/make_stock_pkg.py <stock-dir> --image out/plugs-test-slot.bin --write-boot --out out/esphome.zip`. The stock then
-  writes Shelly's `rboot.bin` too. **Keep the power on during that update:** it rewrites sector 0, and a loss then needs UART.
-  Worked on one plug ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741)).
-- If the plug does not come back at all: UART, write `backup.bin` back (`esptool write-flash 0 backup.bin`).
-- If ESPHome runs and you want the stock firmware back without UART: see "Second update and the way back" below.
-
-## Second update and the way back (optional, after the first test worked)
-
-Only with the UART adapter ready and your backup safe. `send` and `revert` worked on one real plug (2026-11-11); putting ESPHome back through the stock updater afterwards did not work there: `revert` of the first image left byte 9 of the rBoot config at 1, and then the stock does not write a new package (see "The stock does not install after `revert`" below). Images built after 2026-11-12 clear it. After the one-time UART fix it worked on that plug (2026-11-13).
-
-What you need:
-
-- **Your PC in the plug's own network.** The test image does not know your WiFi. It runs its own network `plugs-test` (WPA2, password
-  `change-me-please` from the example config), and the plug is at `192.168.4.1`. The tools talk to port 8267 there. While your PC is in
-  that network, a PC with one WiFi adapter has no internet and no other WiFi: build the image first, then join `plugs-test`. A second
-  adapter or a cable for the other network avoids this.
-- **The same password as in the running image.** The plug accepts a command only with the `gen1_ota_password` that was in `secrets.yaml`
-  when the running image was built. Give it to the tool through the environment (PowerShell: `$env:G1OT_PASSWORD = "..."`; Linux and macOS:
-  `export G1OT_PASSWORD=...`) or with `--password-file`. A wrong password gives `ERR auth` after one second, the plug keeps running.
-- **An image that knows `revert`.** The first test image has none. Build a new one from the current branch (same commands as in "Build the
-  image and the packages", same password) and `send` it first.
-
-Steps:
-
-1. Send the newer image (this is the first update from ESPHome to ESPHome on a real plug):
-   `python tools/gen1_ota.py send --partitions SHPLG-S-stock.csv out/plugs-test-slot.bin --host 192.168.4.1`. The answer has to be `OK`. The
-   plug restarts and is gone for about 40 seconds; your PC may drop the network, join `plugs-test` again.
-2. Way back to the stock firmware: `python tools/gen1_ota.py revert --host 192.168.4.1`. The answer has to be `OK`. The plug restarts as a
-   Shelly again, with the settings it had before ESPHome, in your normal WiFi (if it was not set up, in its own network `shellyplug-s-...`).
-   Check `http://<plug-ip>/shelly`.
-3. Put ESPHome back (optional): the update URL of "Update through the stock updater" with `esphome.zip`; the stock runs from the other slot now, so
-   one update is enough.
-
-Good to know: `revert` refuses (`ERR stock`) if the other slot holds no valid image. It works from either slot; `send` answers `ERR state` only when the
-plug runs from slot 1 and the layout has no staging area for it (the Plug S layout has one).
-After a `revert` there is no automatic fallback to ESPHome (the stock treats a set flag as a fresh update and drops it, see the README), so
-if the stock does not come up, the way back is UART and your backup.
+See [INSTALL.md](INSTALL.md#if-something-goes-wrong). A second update is `python ota.py gen1 push`, the way back to the
+stock firmware `python ota.py gen1 restore` ([INSTALL.md](INSTALL.md#6-update)). `push`, `revert` and installing again
+have worked on one real plug with the single tools (2026-11-13).
 
 ## The stock does not install after `revert`
 
@@ -168,9 +82,9 @@ Do not do it while the plug runs ESPHome from slot 0 and you do not know why; as
 from the ESPHome device page for the Plug S, which credits a named tester for the configuration. Nobody has tried them on a plug in this project yet. The readings are not calibrated, they only show whether the meter is
 wired the way the device page says. On a real plug (2026-11-13) both LEDs and the meter pins worked; a 41 W lamp read 250.2 V, 0.24 A and 48.5 W (reference from another plug: 41 W, about 239 V), so the values needed calibration (done on 2026-11-23, see below). The image ran on the dev board (it starts and configures all of it); no signal was on the pins there.
 
-- Build it like the first image, with `example-plugs-meter.yaml` instead (the Docker command compiles `/config/example-plugs-meter.yaml`, the
-  firmware is in `/cache/data/build/plugs-meter/.pioenvs/plugs-meter/firmware.bin`), same password, and `send` it as a second update. Its own
-  network is called `plugs-meter` (same password `change-me-please`), join that one afterwards.
+- Send it as a second update, with your PC in the network `plugs-test`:
+  `python ota.py gen1 push SHPLG-S --compile experimental/gen1/example-plugs-meter.yaml`. Its own network is called
+  `plugs-meter` (same password `change-me-please`), join that one afterwards.
 - **Case closed, plug in the wall, no UART.** Join the network `plugs-meter` and read the values as JSON from `192.168.4.1` (user `admin`,
   password = your `gen1_ota_password`): `curl -u admin:PASSWORD http://192.168.4.1/sensor/Power`, also `/sensor/Voltage`, `/sensor/Current`,
   `/sensor/Energy`, `/switch/Relay` and `/binary_sensor/Button`. The names are case sensitive (capital first letter). The values update every
@@ -245,13 +159,13 @@ Then compare with your reference on a few loads; `reset` puts the scales back to
 ## The complete configuration
 
 ESPHome's own wireless install (the dashboard's "Install wirelessly", `esphome upload`) needs `gen1_ota: esphome_ota: true` (experimental, see
-[the README](README.md#updating-with-esphomes-own-tools-esphome_ota-experimental)); it has not been tried on a Plug S. Without it, build the image in
-ESPHome (or the Docker command above), then send it with `tools/gen1_ota.py send`.
+[the README](README.md#updating-with-esphomes-own-tools-esphome_ota-experimental)); it has not been tried on a Plug S. Without it, use
+`python ota.py gen1 push`.
 
 `plugs.yaml` is the configuration meant for daily use: your WiFi (with the plug's own network `shelly-plug-s` as fallback), the API, relay,
 button, both LEDs, the meter with limits, daily energy and the temperature, and `gen1_ota` for updates. Use it after the first install and the
 two small tests worked. Fill `secrets.yaml` (`wifi_ssid`, `wifi_password`, `ap_password`, `api_key`, `gen1_ota_password`), build it like the test
-images (compile `/config/plugs.yaml`, firmware in `/cache/data/build/shelly-plug-s/.pioenvs/shelly-plug-s/firmware.bin`, convert, `send`). The
+images, then `python ota.py gen1 push SHPLG-S --compile experimental/gen1/plugs.yaml`. The
 image is about 400 kB; the receiver accepts up to 425,984 bytes. The LED, meter and temperature parts are from the ESPHome device page; LEDs and meter wiring
 worked on one plug, the temperature was read on a second one; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
 

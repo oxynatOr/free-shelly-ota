@@ -134,7 +134,7 @@ The config is checked first (before the compile, which takes minutes), then comp
 ## gen1
 
 For a Shelly Gen1 (ESP8266). **Experimental:** have a UART adapter and a flash backup, and read
-[experimental/gen1](../experimental/gen1/README.md) first. Gen1 has no profile: a model is its ID, the `type` of
+[experimental/gen1/INSTALL.md](../experimental/gen1/INSTALL.md), the whole way step by step, first. Gen1 has no profile: a model is its ID, the `type` of
 `http://<device>/shelly` (`SHPLG-S`, `SHSW-1`, ...).
 
 ```
