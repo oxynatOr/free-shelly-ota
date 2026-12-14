@@ -8,10 +8,13 @@ import contextlib
 import hashlib
 import io
 import json
+import socket
 import struct
 import sys
 import tempfile
+import threading
 import unittest
+import urllib.request
 import zipfile
 from pathlib import Path
 from unittest import mock
@@ -146,6 +149,133 @@ class BuildTests(unittest.TestCase):
     def test_other_file_is_refused(self):
         with self.assertRaisesRegex(OtaError, "not an ESP8266"):
             gen1.rboot_image("SHPLG-S", b"\0" * 0x2000)
+
+
+class SendTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "SHPLG-S-gen1-plug-20261214.zip"
+        self.write()
+        self.said, self.requests = [], []
+
+    def write(self, name="shelly-plug-s", image=b"image", listed=None):
+        fw = {"src": "fw.bin", "size": len(image), "cs_sha1": hashlib.sha1(listed or image).hexdigest()}
+        manifest = {"name": name, "platform": "esp8266", "build_id": "gen1-ota/abc", "parts": {"fw": fw}}
+        with zipfile.ZipFile(self.path, "w") as z:
+            z.writestr("manifest.json", json.dumps(manifest))
+            z.writestr("fw.bin", image)
+
+    def stock(self, kind="SHPLG-S", auth=False):
+        """A stock firmware that downloads what /ota names."""
+        def get(ip, path, user=None, password=None, timeout=10):
+            self.requests.append(path)
+            if path == "/shelly":
+                return {"type": kind, "auth": auth, "fw": "v1.14.0"}
+            url = path.split("url=", 1)[1]
+            threading.Thread(target=lambda: urllib.request.urlopen(url).read(), daemon=True).start()
+            return {"status": "updating"}
+        return get
+
+    def send(self, get, state=("esphome", "192.168.4.1"), is_open=lambda *a: False, **kw):
+        with mock.patch.object(gen1, "wait_for_result", return_value=state):
+            gen1.send("SHPLG-S", self.path, "127.0.0.1", host="127.0.0.1", port=0, get=get, is_open=is_open,
+                      say=self.said.append, **{"assume_yes": True, **kw})
+
+    def test_sends_and_reports_esphome(self):
+        self.send(self.stock())
+        self.assertTrue(self.requests[1].startswith("/ota?url=http://127.0.0.1:"))
+        self.assertIn("ESPHome is running at 192.168.4.1", self.said[-1])
+
+    def test_stock_again_and_no_answer_are_errors(self):
+        with self.assertRaisesRegex(OtaError, "stock firmware answers again"):
+            self.send(self.stock(), state=("stock", "127.0.0.1"))
+        with self.assertRaisesRegex(OtaError, "Not confirmed"):
+            self.send(self.stock(), state=("unknown", ""))
+
+    def test_nothing_is_sent_to_another_model(self):
+        with self.assertRaisesRegex(OtaError, "not a SHPLG-S"):
+            self.send(self.stock(kind="SHSW-1"))
+        self.assertEqual(self.requests, ["/shelly"])
+
+    def test_dry_run_password_and_no(self):
+        self.send(self.stock(), dry_run=True)
+        with self.assertRaisesRegex(OtaError, "--password"):
+            self.send(self.stock(auth=True))
+        with self.assertRaisesRegex(OtaError, "Cancelled"):
+            self.send(self.stock(), assume_yes=False, ask=lambda q: "n")
+        self.assertEqual(self.requests, ["/shelly"] * 3)
+
+    def test_a_device_that_runs_esphome(self):
+        def get(*a, **kw):
+            raise OSError("404")
+        with self.assertRaisesRegex(OtaError, "already runs ESPHome"):
+            self.send(get, is_open=lambda *a: True)
+
+    def test_package_checks(self):
+        self.write(name="switch1")
+        with self.assertRaisesRegex(OtaError, "for SHSW-1, not for SHPLG-S"):
+            gen1.read_package("SHPLG-S", self.path)
+        self.write(listed=b"other")
+        with self.assertRaisesRegex(OtaError, "damaged"):
+            gen1.read_package("SHPLG-S", self.path)
+        self.path.write_bytes(b"not a zip")
+        with self.assertRaisesRegex(OtaError, "not a Gen1 package"):
+            gen1.read_package("SHPLG-S", self.path)
+
+    def test_every_model_has_its_manifest_name(self):
+        self.assertEqual(sorted(gen1.MANIFEST_NAMES.values()), sorted(gen1.MODELS))
+
+    def test_where_esphome_is_looked_for(self):
+        self.assertEqual(gen1.esphome_hosts(self.path, "10.0.0.2", None), ["10.0.0.2", "192.168.4.1", "plug.local"])
+        self.assertEqual(gen1.esphome_hosts(self.path, "10.0.0.2", "there"), ["there"])
+
+
+class WaitTests(unittest.TestCase):
+    def wait(self, stock, esphome=lambda t: False, seconds=180):
+        """stock(t) / esphome(t): does it answer at second t?"""
+        now = [0.0]
+
+        def get(*a, **kw):
+            if not stock(now[0]):
+                raise OSError("gone")
+            return {}
+
+        def pause(s):
+            now[0] += s
+        return gen1.wait_for_result("ip", ["ip"], seconds, get=get, is_open=lambda h, p: esphome(now[0]),
+                                    clock=lambda: now[0], sleep=pause)
+
+    def test_esphome_that_stays(self):
+        self.assertEqual(self.wait(lambda t: t < 20, lambda t: t > 30), ("esphome", "ip"))
+
+    def test_esphome_that_falls_over(self):
+        self.assertEqual(self.wait(lambda t: t > 60, lambda t: 30 < t < 40), ("stock", "ip"))
+
+    def test_stock_while_it_writes_does_not_count(self):
+        self.assertEqual(self.wait(lambda t: True, lambda t: t > 40), ("esphome", "ip"))
+        self.assertEqual(self.wait(lambda t: True), ("stock", "ip"))
+
+    def test_nothing_answers(self):
+        self.assertEqual(self.wait(lambda t: False), ("unknown", ""))
+
+
+class GreetingTests(unittest.TestCase):
+    def answers(self, greeting):
+        with socket.socket() as server:
+            server.bind(("127.0.0.1", 0))
+            server.listen()
+
+            def serve():
+                client = server.accept()[0]
+                client.sendall(greeting)
+                client.close()
+            threading.Thread(target=serve, daemon=True).start()
+            return gen1.esphome_answers("127.0.0.1", server.getsockname()[1])
+
+    def test_only_the_greeting_counts(self):
+        self.assertTrue(self.answers(b"n" * 16))
+        self.assertFalse(self.answers(b"short"))
 
 
 class CommandTests(unittest.TestCase):

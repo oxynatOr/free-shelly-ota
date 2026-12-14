@@ -19,7 +19,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Prepare | [`partition-csv`](#partition-csv) | Write the stock partition table as ESPHome `partitions:` CSV (`-o FILE`) |
 | Prepare | [`config`](#config) | Write an ESPHome config skeleton from the known pins (`-o FILE`) |
 | Build | [`build`](#build) | Replace the app part, check the image, write the ZIP to `out/` |
-| Gen1 (experimental) | [`gen1`](#gen1) | Shelly Gen1 (ESP8266): get the official package and build one for Shelly's own updater |
+| Gen1 (experimental) | [`gen1`](#gen1) | Shelly Gen1 (ESP8266): build a package for Shelly's own updater and send it |
 | Deploy | [`send`](#send) | Check the device, serve the ZIP, trigger the update |
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
@@ -145,6 +145,7 @@ python ota.py gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml
 | --- | --- |
 | `gen1 fetch MODEL` | Download the official 1.14.0 package to `fw/gen1/`. Shelly serves it over plain HTTP, so it is only kept if its SHA-256 is the one the tool knows for this model |
 | `gen1 build MODEL --compile YAML` | Check the config, compile it, convert the app for rBoot, put it into the official package and write `out/<MODEL>-gen1-<name>-<date>.zip` |
+| `gen1 send MODEL ZIP` | Send it to a Shelly that runs the stock firmware and say what starts |
 
 `build` stops if the config has no `gen1_ota:`, no `wifi:` with `ap:`, or the partition table of another model: such a
 device could not be updated or reached again. A compiled `firmware.bin` goes in with
@@ -161,14 +162,35 @@ device could not be updated or reached again. A compiled `firmware.bin` goes in 
 Real devices have run this route for `SHSW-1`, `SHSW-PM`, `SHSW-25` and `SHPLG-S`; for every other model `build` warns.
 The Shelly H&T Gen1 is not covered ([its page](devices/SHHT-1.md)).
 
-Sending is not part of `ota.py` yet. Serve the folder of the package and call Shelly's updater:
+### Send
 
 ```
-python -m http.server 8000 --directory out
+python ota.py gen1 send SHPLG-S out/SHPLG-S-gen1-<name>-<date>.zip --ip <device IP>
 ```
 
-Then open `http://<device>/ota?url=http://<this PC>:8000/<file>.zip`. The package holds your Wi-Fi password and the
-update password: do not share it, and stop the server afterwards.
+The default address is `192.168.33.1`, the Shelly's own network. `send` asks `/shelly` first and stops if the device is
+another model or the package was built for another one. It then serves the ZIP, calls Shelly's updater and watches what
+starts (`--wait`, 180 s):
+
+| Result | Meaning |
+| --- | --- |
+| `Done: ESPHome is running at ...` | `gen1_ota` answered on port 8267 and still did 15 s later |
+| `The stock firmware answers again` | ESPHome did not start and rBoot fell back, or the update was not written |
+| `Not confirmed` | Neither answered this PC |
+
+ESPHome does not take over the Shelly's Wi-Fi settings, so it can show up somewhere else. `send` looks at the device's
+address, at `192.168.4.1` (ESPHome's own network) and at `<name>.local`; `--esphome-host` names another one. If you sent
+from the Shelly's own network, that network is gone afterwards: your PC has to get back to your network, or join the one
+of `wifi: ap:`, within the wait.
+
+| Option | Meaning |
+| --- | --- |
+| `--user`, `--password` | For a device with a login |
+| `--dry-run` | Check device and package, send nothing |
+| `--yes` | Do not ask before flashing |
+| `--host`, `--port` | This PC's address and web server port |
+
+The package holds your Wi-Fi password and the update password: do not share it.
 
 ## send
 

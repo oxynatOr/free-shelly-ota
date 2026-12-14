@@ -39,7 +39,7 @@ COMMANDS = [
         ("build", "build an OTA ZIP from your app image"),
     ]),
     ("Gen1 (experimental)", [
-        ("gen1", "Shelly Gen1 (ESP8266): get the official ZIP, build a package for Shelly's updater"),
+        ("gen1", "Shelly Gen1 (ESP8266): build a package for Shelly's updater and send it"),
     ]),
     ("Deploy", [
         ("send", "send a ZIP to a Shelly (it downloads from this PC)"),
@@ -618,8 +618,13 @@ def cmd_gen1_build(args) -> None:
     if args.write_boot:
         ui.say("WARNING: this package rewrites the bootloader at 0x0. Keep the power on during the update; a loss then "
                "needs UART.")
-    ui.say("Send it: serve the folder of the ZIP over HTTP and open http://<device>/ota?url=http://<this PC>:8000/<ZIP> "
-           "(docs/commands.md#gen1).")
+    ui.say(f"Send it:\n  python ota.py gen1 send {name} {output} --ip <device IP>")
+
+
+def cmd_gen1_send(args) -> None:
+    gen1.send(gen1.model(args.model), args.zip, args.ip, host=args.host, port=args.port, user=args.user,
+              password=args.password, esphome_host=args.esphome_host, timeout=args.timeout, wait=args.wait,
+              assume_yes=args.yes, dry_run=args.dry_run, say=ui.say)
 
 
 def cmd_send(args) -> None:
@@ -975,10 +980,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--from-version", metavar="VER", help="with --download: ask the update API as a device running VER would")
     b.set_defaults(func=cmd_build)
 
-    g1 = _command(sub, "gen1", usage="ota.py gen1 {fetch,build} MODEL [options]",
+    g1 = _command(sub, "gen1", usage="ota.py gen1 {fetch,build,send} MODEL [options]",
                   epilog=_epilog("gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml", "gen1",
                                  "MODEL is the 'type' of http://<device>/shelly. Experimental."))
-    g1sub = g1.add_subparsers(dest="gen1_cmd", required=True, metavar="{fetch,build}", parser_class=argparse.ArgumentParser)
+    g1sub = g1.add_subparsers(dest="gen1_cmd", required=True, metavar="{fetch,build,send}", parser_class=argparse.ArgumentParser)
     gf = g1sub.add_parser("fetch", help="get the official Gen1 ZIP (checked against a fixed SHA-256)",
                           usage="ota.py gen1 fetch MODEL")
     gf.add_argument("model", metavar="MODEL")
@@ -1002,6 +1007,25 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("-o", "--output", type=Path, metavar="ZIP", help="output file (default: out/<auto name>)")
     g.add_argument("--force", action="store_true", help="replace the automatically named output if it exists")
     gb.set_defaults(func=cmd_gen1_build)
+    gs = g1sub.add_parser("send", help="send a package to a Shelly that runs the stock firmware",
+                          usage="ota.py gen1 send MODEL ZIP [options]")
+    gs.add_argument("model", metavar="MODEL")
+    gs.add_argument("zip", type=Path, metavar="ZIP", help="the package made by gen1 build")
+    g = gs.add_argument_group("the Shelly")
+    g.add_argument("--ip", default=sender.DEFAULT_IP, metavar="IP", help="Shelly address (default: %(default)s)")
+    g.add_argument("--user", default="admin", help="login, if the device has a password (default: %(default)s)")
+    g.add_argument("--password", metavar="PW", help="device password")
+    g.add_argument("--esphome-host", metavar="HOST",
+                   help="where ESPHome will be (default: the same address, 192.168.4.1 and <name>.local)")
+    g = gs.add_argument_group(PC_GROUP)
+    g.add_argument("--host", metavar="IP", help="this PC's address as seen by the Shelly (default: auto)")
+    g.add_argument("--port", type=int, default=8000, help="web server port the Shelly downloads from (default: %(default)s)")
+    g = gs.add_argument_group("what to do")
+    g.add_argument("--dry-run", action="store_true", help="check the device and the package, send nothing")
+    g.add_argument("--yes", action="store_true", help="do not ask before flashing")
+    g.add_argument("--timeout", type=float, default=300, metavar="SEC", help="wait for the download (default: %(default)s)")
+    g.add_argument("--wait", type=float, default=180, metavar="SEC", help="wait for what starts afterwards (default: %(default)s)")
+    gs.set_defaults(func=cmd_gen1_send)
 
     t = _command(sub, "send", usage="ota.py send DEVICE ZIP [options]", parents=[dev, snd, lvl],
                  epilog=_epilog("send DuoBulbG3 out/DuoBulbG3-app-<date>.zip --ip 192.168.1.50 --dry-run", "send"))
