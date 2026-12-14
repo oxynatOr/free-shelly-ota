@@ -21,6 +21,12 @@ establish hardware behavior.
 
 ## Image export for the reported toolchain
 
+Only needed with the old PlatformIO toolchain. [Jonathan Swoboda (swoboda1337)](https://github.com/swoboda1337)
+of ESPHome pointed out in [devices.esphome.io#2084](https://github.com/esphome/devices.esphome.io/issues/2084) that the
+native ESP-IDF toolchain sets the revision. Checked here: it is the default in ESPHome 2026.10.0 and 2026.11.3, and
+ESP32-C3 bootloaders built with it (2026.10.0-dev, no revision setting) have revisions 0.3 to 1.99, as Shelly's do.
+The AZ config itself was not rebuilt that way.
+
 The reported build used ESPHome 2026.6.5, ESP-IDF 5.5.4, PlatformIO
 platform 55.03.39 and esptool 5.3.0. That PlatformIO exporter omitted chip
 revision arguments even though the compiled SDK configuration requires

@@ -4,5 +4,6 @@ parts:
   - {type: relay, gpio: 4, status: confirmed}
   - {type: button, gpio: 18, pullup: true, inverted: true, status: confirmed}
   - {type: bl0942, rx: 6, tx: 7, baud: 9600, status: confirmed, note: "UART1"}
+  - {type: bl0942_cf, gpio: 10, status: not_confirmed, name: "BL0942 CF1 pin", note: "Read from stock 2.2.0: input with pull-up, falling edge, used for zero-cross"}
   - {type: ntc, gpio: 3, status: confirmed}
   - {type: led_strip, gpio: 5, chipset: WS2812, count: 4, status: confirmed}

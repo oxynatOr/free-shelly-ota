@@ -26,6 +26,7 @@
 | --- | --- |
 | Minimal ESPHome config via `send --esphome-factory` | ✅ runs ([oxynatOr](https://github.com/oxynatOr)) |
 | Full config of the ESPHome device page (relay, metering, LED) | ✅ runs on real plugs ([oxynatOr](https://github.com/oxynatOr)) |
+| Layout before 2.2.0, `send --esphome-factory` from stock 1.7.3 (ESPHome 2026.6.5) | ✅ runs ([hegjon](https://github.com/hegjon), [devices.esphome.io#2084](https://github.com/esphome/devices.esphome.io/issues/2084)); the bootloader had to be exported again ([why](../troubleshooting.md#build-refuses-to-replace-the-bootloader)). Voltage about 11 % low with the default `voltage_reference` |
 | 2.2.0 layout, `send --esphome-factory` from stock 2.2.0 | ✅ runs on two plugs ([pdvalck](https://github.com/pdvalck), 2026-12-13, [#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) |
 | 2.2.0 layout, later ESPHome OTA | ✅ several, unencrypted, on both plugs (same report) |
 | 2.2.0 layout, relay, metering, LED, Wi-Fi | ✅ work; relay only after a power cycle, voltage reads about 20 V low (same report) |
@@ -135,6 +136,7 @@ ota:
 | Relay | GPIO4 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 | Button (pull-up, inverted) | GPIO18 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 | BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| BL0942 CF1 pin | GPIO10. Read from stock 2.2.0: input with pull-up, falling edge, used for zero-cross | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
 | Internal temperature (NTC) | GPIO3 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 | LED: addressable (WS2812, 4 pixels) | GPIO5 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 
@@ -146,6 +148,11 @@ ota:
 
 > **Source:** the owner's config on the ESPHome device page, which the owner runs on real plugs. The firmware agrees: it sets up UART1 with
 > RX 6 / TX 7, a button on GPIO18 and an RMT LED on GPIO5 with 4 pixels.
+
+> **CF1 (GPIO10):** read from the stock 2.2.0 app, not tried on a plug ([pdvalck](https://github.com/pdvalck) suspected the pin from
+> the PCB). The stock writes `OT_FUNX = 2`, which the [BL0942 datasheet](https://evelta.com/content/datasheets/359-BL0942-SSOP10L.pdf)
+> gives as the voltage zero-crossing on CF1. By the datasheet, `OT_FUNX = 1` would make it an overcurrent alarm instead; the pin does
+> one of the two, and the ESPHome `bl0942` component sets neither.
 
 ## Flash it
 
