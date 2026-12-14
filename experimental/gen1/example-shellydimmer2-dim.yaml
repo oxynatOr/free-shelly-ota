@@ -1,4 +1,6 @@
 # Dimming image for the Shelly Dimmer 2 (Gen1, SHDM-2). NOT tried by anyone here. Mains device: read the device page first.
+# Too large for the slot with ESPHome 2026.11.3 (432,736 of 425,984 bytes), fits with 2026.10.0 (416,480): build it with
+# `ota.py gen1 build ... --image ghcr.io/esphome/esphome:2026.10.0`.
 esphome:
   name: shellydimmer2-dim
 

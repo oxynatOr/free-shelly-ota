@@ -52,6 +52,16 @@ def _variants(value: str, base64_key: bool = False) -> list[bytes]:
     return out
 
 
+def config_value(config_text: str, yaml_path: Path, section: str, key: str) -> str | None:
+    """section.key of a config, `!secret` looked up in the secrets.yaml next to yaml_path; None if it cannot be told."""
+    cfg = yaml.load(config_text, Loader=_Loader)
+    value = cfg.get(section) if isinstance(cfg, dict) else None
+    value = value.get(key) if isinstance(value, dict) else None
+    if isinstance(value, _SecretRef):
+        value = _read_secrets(yaml_path.parent / "secrets.yaml").get(value.name)
+    return str(value) if isinstance(value, (str, int)) else None
+
+
 def collect(yaml_path: Path | None, secrets_file: Path | None = None) -> tuple[dict[str, list[bytes]], str | None]:
     """Return ({name: [byte patterns]}, problem). problem is set when nothing could be collected."""
     if secrets_file is None and yaml_path is not None:

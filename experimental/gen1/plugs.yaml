@@ -15,16 +15,16 @@
 # `gen1_ota` instead; the partition table name tells it where the slots are. Nothing here replaces the stock firmware: it stays in the
 # other slot, and `python tools/gen1_ota.py revert --host <ip>` boots it again.
 #
-# Install and update: see PLUGS-TEST.md (first install through Shelly's updater with a package from tools/make_stock_pkg.py, later
-# updates with tools/gen1_ota.py send). Keep the `wifi: ap:` block: if the WiFi fails, the plug starts its own network after about
+# Install and update: see INSTALL.md (`ota.py gen1 build` and `send` for the first install, `gen1 push` for later updates). Keep the `wifi: ap:` block: if the WiFi fails, the plug starts its own network after about
 # 90 seconds. On the ESP8266 the WiFi retries take that network down again and again; `exclusive_ap: true` under `gen1_ota:` (ESPHome
 # 2026.11 or newer, see the README) stops that, measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug. Check the WiFi name and password twice either way; if
 # they are wrong and the network does not help, UART and the backup are the safe way back.
 # While the WiFi works, the own network is not open: send and revert then go to the plug's address in your own network.
 # Never connect a UART adapter to a plug that is on mains.
 #
-# Tested with ESPHome 2026.10.0 only (Arduino core 3.1.2, SDK 2.2.1); the component hooks into that SDK, so build with that version
-# (the Docker image ghcr.io/esphome/esphome:2026.10.0, see PLUGS-TEST.md). The image is about 400 kB, the receiver takes up to 425,984.
+# Tested with ESPHome 2026.10.0 (dev board) and 2026.11.3 (a real Plug S: install through the stock updater, send and revert, issue #195).
+# 2026.11.3 is what `ota.py gen1 build` compiles with. `gen1_ota` hooks into the SDK of the ESP8266 core, so after a newer ESPHome
+# release try `send` and `revert` with UART access before you rely on it. The image is about 400 kB, the receiver takes up to 425,984.
 #
 # Secrets (see secrets.yaml.example): wifi_ssid, wifi_password, ap_password, api_key, gen1_ota_password.
 substitutions:

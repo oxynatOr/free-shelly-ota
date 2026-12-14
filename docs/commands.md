@@ -19,7 +19,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Prepare | [`partition-csv`](#partition-csv) | Write the stock partition table as ESPHome `partitions:` CSV (`-o FILE`) |
 | Prepare | [`config`](#config) | Write an ESPHome config skeleton from the known pins (`-o FILE`) |
 | Build | [`build`](#build) | Replace the app part, check the image, write the ZIP to `out/` |
-| Gen1 (experimental) | [`gen1`](#gen1) | Shelly Gen1 (ESP8266): build a package for Shelly's own updater and send it |
+| Gen1 (experimental) | [`gen1`](#gen1) | Shelly Gen1 (ESP8266): install ESPHome, update it, go back to the stock firmware |
 | Deploy | [`send`](#send) | Check the device, serve the ZIP, trigger the update |
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
@@ -146,7 +146,7 @@ The config is checked first (before the compile, which takes minutes), then comp
 ## gen1
 
 For a Shelly Gen1 (ESP8266). **Experimental:** have a UART adapter and a flash backup, and read
-[experimental/gen1](../experimental/gen1/README.md) first. Gen1 has no profile: a model is its ID, the `type` of
+[experimental/gen1/INSTALL.md](../experimental/gen1/INSTALL.md), the whole way step by step, first. Gen1 has no profile: a model is its ID, the `type` of
 `http://<device>/shelly` (`SHPLG-S`, `SHSW-1`, ...).
 
 ```
@@ -158,6 +158,8 @@ python ota.py gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml
 | `gen1 fetch MODEL` | Download the official 1.14.0 package to `fw/gen1/`. Shelly serves it over plain HTTP, so it is only kept if its SHA-256 is the one the tool knows for this model |
 | `gen1 build MODEL --compile YAML` | Check the config, compile it, convert the app for rBoot, put it into the official package and write `out/<MODEL>-gen1-<name>-<date>.zip` |
 | `gen1 send MODEL ZIP` | Send it to a Shelly that runs the stock firmware and say what starts |
+| `gen1 push MODEL --compile YAML` | Update a device that already runs ESPHome with `gen1_ota` |
+| `gen1 restore` | Leave ESPHome and start the stock firmware again |
 
 `build` stops if the config has no `gen1_ota:`, no `wifi:` with `ap:`, or the partition table of another model: such a
 device could not be updated or reached again. A compiled `firmware.bin` goes in with
@@ -203,6 +205,26 @@ of `wifi: ap:`, within the wait.
 | `--host`, `--port` | This PC's address and web server port |
 
 The package holds your Wi-Fi password and the update password: do not share it.
+
+### Update and way back
+
+For a device that runs ESPHome with `gen1_ota`:
+
+```
+python ota.py gen1 push SHPLG-S --compile plug.yaml --ip <device IP or name>.local
+python ota.py gen1 restore --esphome-yaml plug.yaml --ip <device IP or name>.local
+```
+
+`push` makes the same config check as `build`, compiles, sends the app to port 8267 and waits for the device to come
+back. The device does not report a version, so `Done: ESPHome is running` does not prove that your change is in; check
+that yourself. A device cannot tell its model either: give the right `MODEL`.
+
+`restore` makes `gen1_ota` start the stock firmware in the other slot and waits for it, at the same address or on the
+Shelly's own network (`192.168.33.1`). ESPHome stays in its slot; `gen1 send` installs again.
+
+The password is taken from `--password-file`, else `G1OT_PASSWORD`, else the config, else asked. It is the one of the
+image that runs now, not of a new config. Both commands default to `192.168.4.1` (ESPHome's own network), take `--yes`
+and `--wait SEC`, and need the device to have run ESPHome for a few seconds.
 
 ## send
 

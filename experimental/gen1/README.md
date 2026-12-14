@@ -5,8 +5,8 @@ because the ESP8266 OTA relies on the `eboot` bootloader and a Shelly Gen1 has r
 firmware over the network, installs it into the app slot and arms rBoot's fallback to the stock firmware.
 
 Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on two real Shelly Plug S (the first: install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains); the same on one real Shelly 1 and one real Shelly 1PM, also powered over UART. See "What is tested".
-A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (draft).
-For other models there is a shared [testing guide](TESTING.md); new device pages follow [the template](DEVICE-PAGE-TEMPLATE.md).
+**To install, update or go back, follow [INSTALL.md](INSTALL.md).** To test a model, see the [testing guide](TESTING.md)
+(Plug S: [PLUGS-TEST.md](PLUGS-TEST.md)); new device pages follow [the template](DEVICE-PAGE-TEMPLATE.md).
 
 ## What does not work yet
 
@@ -203,7 +203,8 @@ set to 0 once over UART, see PLUGS-TEST.md.
 ### First installation
 
 The short way, from the repository root: `python ota.py gen1 build <MODEL> --compile your.yaml` gets the official
-package, compiles your config and writes the package for Shelly's updater, and `ota.py gen1 send` hands it to the device ([docs/commands.md#gen1](../../docs/commands.md#gen1)).
+package, compiles your config and writes the package for Shelly's updater, `ota.py gen1 send` hands it to the device, and later `gen1 push` and `gen1 restore`
+update it and lead back to the stock firmware ([docs/commands.md#gen1](../../docs/commands.md#gen1)).
 What follows is what it does, and the other ways.
 
 The device has to end up with the **stock firmware in the other slot** (the fallback) and ESPHome in one of the two. Two ways:
