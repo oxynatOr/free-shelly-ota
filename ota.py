@@ -18,7 +18,7 @@ import zipfile
 import textwrap
 from pathlib import Path
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, firmware, lint, logview, logwatch,
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, firmware, gen1, lint, logview, logwatch,
                         pinout, profile, rpc, secrets_check, sender, ui)
 from shelly_ota.logview import Level
 
@@ -37,6 +37,9 @@ COMMANDS = [
     ]),
     ("Build", [
         ("build", "build an OTA ZIP from your app image"),
+    ]),
+    ("Gen1 (experimental)", [
+        ("gen1", "Shelly Gen1 (ESP8266): get the official ZIP, build a package for Shelly's updater"),
     ]),
     ("Deploy", [
         ("send", "send a ZIP to a Shelly (it downloads from this PC)"),
@@ -580,6 +583,56 @@ def _send(args, zip_path: Path, log_name: str | None = None, restoring: bool = F
             logfile.close()
 
 
+def cmd_gen1_fetch(args) -> None:
+    path = gen1.fetch(gen1.model(args.model), say=ui.say)
+    ui.say(f"Official firmware: {path}")
+
+
+def cmd_gen1_build(args) -> None:
+    name = gen1.model(args.model)
+    yaml = args.compile or args.esphome_yaml
+    if bool(args.app) == bool(args.compile):
+        raise builder.OtaError("Give either APP.bin (with --esphome-yaml) or --compile YAML.")
+    if not yaml:
+        raise builder.OtaError("Give --esphome-yaml with APP.bin: without the config nobody can tell whether the device "
+                               "stays reachable after the install.")
+    if not args.compile and (args.runner != "auto" or args.image):
+        raise builder.OtaError("--runner and --image only go with --compile.")
+    ui.say(f"{gen1.MODELS[name][0]} ({name}). Gen1 support is experimental: have a UART adapter and a flash backup.")
+    if name not in gen1.ON_HARDWARE:
+        ui.say(f"WARNING: no real {name} has run ESPHome on this route yet.")
+    image_name = args.image or compile_.DEFAULT_IMAGE
+    ui.say("Reading the config with ESPHome ...")
+    cfg = lint.load_config(compile_.resolve_config(yaml, args.runner, image_name))
+    problems, warnings = gen1.check_config(cfg, name, yaml.resolve().parent)
+    if problems:
+        raise builder.OtaError("ESPHome config check failed:\n  - " + "\n  - ".join(problems))
+    ui.say(f"ESPHome config check OK ({yaml.name})")
+    for w in warnings:
+        ui.say(f"  WARNING: {w}")
+    config_name = gen1.esphome_name(cfg)
+    output = args.output or MODULE_DIR / "out" / gen1.default_output_name(name, config_name)
+    if output.exists() and args.output is None and not args.force:
+        raise builder.OtaError(f"{output} already exists. Use -o ZIP for another name, or --force to replace it.")
+    official = args.official or gen1.fetch(name, say=ui.say)
+    app = args.app
+    if args.compile:
+        ui.say(f"Compiling {yaml.name} ...")
+        app = compile_.compile_yaml(yaml, args.runner, image_name, esp8266_name=config_name).ota
+    image = gen1.rboot_image(name, Path(app).read_bytes())
+    secrets, problem = secrets_check.collect(yaml, args.secrets)
+    found = [] if problem else secrets_check.scan(image, secrets)
+    build_id = gen1.build_package(name, image, official, output, write_boot=args.write_boot)
+    ui.say(f"Done: {output} (build id {build_id}, image {len(image)} of {gen1.layout(name).max_image} bytes)")
+    if found:
+        ui.say(f"WARNING: credentials in the image ({', '.join(found)}). Do not share this file.")
+    if args.write_boot:
+        ui.say("WARNING: this package rewrites the bootloader at 0x0. Keep the power on during the update; a loss then "
+               "needs UART.")
+    ui.say("Send it: serve the folder of the ZIP over HTTP and open http://<device>/ota?url=http://<this PC>:8000/<ZIP> "
+           "(docs/commands.md#gen1).")
+
+
 def cmd_send(args) -> None:
     _send(args, args.zip)
 
@@ -938,6 +991,34 @@ def build_parser() -> argparse.ArgumentParser:
                    help="beta: use the newest cached beta (with --download: ask for the beta); default: %(default)s")
     g.add_argument("--from-version", metavar="VER", help="with --download: ask the update API as a device running VER would")
     b.set_defaults(func=cmd_build)
+
+    g1 = _command(sub, "gen1", usage="ota.py gen1 {fetch,build} MODEL [options]",
+                  epilog=_epilog("gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml", "gen1",
+                                 "MODEL is the 'type' of http://<device>/shelly. Experimental."))
+    g1sub = g1.add_subparsers(dest="gen1_cmd", required=True, metavar="{fetch,build}", parser_class=argparse.ArgumentParser)
+    gf = g1sub.add_parser("fetch", help="get the official Gen1 ZIP (checked against a fixed SHA-256)",
+                          usage="ota.py gen1 fetch MODEL")
+    gf.add_argument("model", metavar="MODEL")
+    gf.set_defaults(func=cmd_gen1_fetch)
+    gb = g1sub.add_parser("build", help="build a package for Shelly's own updater",
+                          usage="ota.py gen1 build MODEL (APP.bin --esphome-yaml YAML | --compile YAML) [options]")
+    gb.add_argument("model", metavar="MODEL")
+    gb.add_argument("app", type=Path, nargs="?", metavar="APP.bin", help="ESPHome's firmware.bin; or use --compile")
+    g = gb.add_argument_group("config")
+    g.add_argument("--compile", type=Path, metavar="YAML", help="compile this ESPHome config first")
+    g.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="with APP.bin: the config it was built from")
+    g.add_argument("--runner", choices=compile_.RUNNERS, default="auto",
+                   help="how to run ESPHome; auto = the esphome command, else Docker (default: %(default)s)")
+    g.add_argument("--image", metavar="NAME:TAG", help=f"with Docker: the ESPHome image (default: {compile_.DEFAULT_IMAGE})")
+    g.add_argument("--secrets", type=Path, metavar="FILE", help="secrets.yaml to compare the image with")
+    g = gb.add_argument_group("package")
+    g.add_argument("--official", type=Path, metavar="ZIP",
+                   help="the official ZIP (default: cached, else downloaded); its SHA-256 has to match")
+    g.add_argument("--write-boot", action="store_true",
+                   help="also write Shelly's bootloader, for a device that ran other firmware (rewrites sector 0)")
+    g.add_argument("-o", "--output", type=Path, metavar="ZIP", help="output file (default: out/<auto name>)")
+    g.add_argument("--force", action="store_true", help="replace the automatically named output if it exists")
+    gb.set_defaults(func=cmd_gen1_build)
 
     t = _command(sub, "send", usage="ota.py send DEVICE ZIP [options]", parents=[dev, snd, lvl],
                  epilog=_epilog("send DuoBulbG3 out/DuoBulbG3-app-<date>.zip --ip 192.168.1.50 --dry-run", "send"))

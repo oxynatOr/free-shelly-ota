@@ -6,6 +6,7 @@ firmware over the network, installs it into the app slot and arms rBoot's fallba
 
 Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on two real Shelly Plug S (the first: install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains); the same on one real Shelly 1 and one real Shelly 1PM, also powered over UART. See "What is tested".
 A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (draft).
+For other models there is a shared [testing guide](TESTING.md); new device pages follow [the template](DEVICE-PAGE-TEMPLATE.md).
 
 ## What does not work yet
 
@@ -88,7 +89,7 @@ component then answers `ERR layout` and never confirms its boot), so use the CSV
 
 Limits: the preferences, EEPROM and RF calibration must stay in the first MB of the flash (an ESPHome limit), and a slot above
 1 MB (the Plug 2) needs the SDK cache mapping. Since the wrap of `Cache_Read_Enable` (see "Slot 0 and slot 1") an image runs from slot 1
-at `0x108000` on the dev board; a slot at `0x100000` (the Plug 2) has not been tried. `convert --partitions` can still set the SDK cache byte
+at `0x108000` on the dev board; a slot at `0x100000` (the Plug 2) ran on the dev board with it as well (2026-12-14). `convert --partitions` can still set the SDK cache byte
 for the second MB; that is the older, experimental way and does not cover every call.
 
 ## Flash layout of the Shelly 1 (2 MB, rBoot "big flash"; the `shelly1` preset)
@@ -201,6 +202,10 @@ set to 0 once over UART, see PLUGS-TEST.md.
 
 ### First installation
 
+The short way, from the repository root: `python ota.py gen1 build <MODEL> --compile your.yaml` gets the official
+package, compiles your config and writes the package for Shelly's updater ([docs/commands.md#gen1](../../docs/commands.md#gen1)).
+What follows is what it does, and the other ways.
+
 The device has to end up with the **stock firmware in the other slot** (the fallback) and ESPHome in one of the two. Two ways:
 
 1. **Over the stock updater, no serial adapter.** A factory device runs the stock from slot 0, so an ESPHome package lands in slot 1.
@@ -294,10 +299,10 @@ affected. The sectors `0xFB000-0xFD000` were already used before (EEPROM, RF cal
 `0xFD000` is new, it is free in the manifests and the stock's SDK keeps its parameters at the end of a 2 MB flash.
 
 **Not done yet / open:**
-- The SDK takes the flash size from the header at address 0. With "unknown" there (the stock's rBoot on some devices, as on the dev board)
+- The SDK takes the flash size from the header at address 0. With "unknown" there (as in the package's `rboot.bin`, if it is flashed without `-fs`)
   it assumes 512 kB and the update is refused (`ERR flashsize`). Since the preferences moved (below) the SDK parameters must also lie above
   ESPHome's own sectors, so a **2 MB header is required**; a 1 MB header is refused as well.
-- The Plug 2 (slot at `0x100000`) has not run slot 1.
+- The Plug 2 (slots at `0x100000` / `0x200000`) has run both on the dev board (2026-12-14), not on a real device.
 
 **Bench 2026-12-06 (D1 mini, ESPHome 2026.10.0).** With the wrap: (1) Shelly 1 stock in slot 0, one ESPHome package through the stock updater ->
 ESPHome in slot 1 runs and confirms (config: current 1, previous 0, flag 0, byte 9 = 1 set by the stock); `send` to the image in slot 1 -> `OK`; `revert`
@@ -358,6 +363,11 @@ On the D1 mini with the Shelly 1 layout (2 MB header, 4 MB chip), ESPHome 2026.1
 | `revert` with the unconfirmed flag set | the stock tries to take over the old file system and reverts to ESPHome (`Update failed, reverting to ROM 0`): this is why the flag stays 0 |
 
 Host side: `python -m pytest tests` (conversion, image check, protocol against a simulated device).
+
+**Can a device out of the box have the wrong size there?** Not one whose stock runs (dev board, 2026-12-07, Shelly 1 stock): with the
+package's unfilled header ("unknown") and with a 1 MB header the stock restarts in a loop (about 11 times a second, `rf_cal[0] !=0x05`), with
+a 2 MB header it boots. The package's `rboot.bin` holds a placeholder that is filled in when the device is flashed. So the refusal concerns boards
+flashed by hand, not a Shelly that was installed over its own updater.
 
 **Flash size in the boot header.** The SDK takes the flash size from the header at address 0. On a bench image whose header says
 "unknown" it assumed 512 kB and read its parameters from 0x7C000, inside the staging area: the app crashed in the Wi-Fi start after

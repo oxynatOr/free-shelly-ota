@@ -1,0 +1,68 @@
+# Test image for the Shelly Plug US (Gen1, SHPLG-U1): relay, button, two LEDs, raw meter pulses. Pins from the ESPHome device page, not tried on a real plug.
+esphome:
+  name: shellyplugus-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shellyplugus-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHPLG-U1-stock.csv
+
+switch:
+  - platform: gpio
+    id: relay
+    name: "Relay"
+    pin: GPIO4
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "Red LED"
+    pin:
+      number: GPIO0
+      inverted: true
+    restore_mode: ALWAYS_OFF
+  - platform: gpio
+    name: "Blue LED"
+    pin:
+      number: GPIO2
+      inverted: true
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Button"
+    pin:
+      number: GPIO13
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on_off: 50ms
+    on_press:
+      - switch.toggle: relay
+
+sensor:
+  - platform: pulse_counter
+    name: "Meter pulses"
+    pin: GPIO5
+    update_interval: 10s
