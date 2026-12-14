@@ -26,6 +26,7 @@
 | --- | --- |
 | Minimal ESPHome config via `send --esphome-factory` | ✅ runs ([oxynatOr](https://github.com/oxynatOr)) |
 | Full config of the ESPHome device page (relay, metering, LED) | ✅ runs on real plugs ([oxynatOr](https://github.com/oxynatOr)) |
+| Layout before 2.2.0, `send --esphome-factory` from stock 1.7.3 (ESPHome 2026.6.5) | ✅ runs ([hegjon](https://github.com/hegjon), [devices.esphome.io#2084](https://github.com/esphome/devices.esphome.io/issues/2084)); the bootloader had to be exported again ([why](../troubleshooting.md#build-refuses-to-replace-the-bootloader)). Voltage about 11 % low with the default `voltage_reference` |
 | 2.2.0 layout, `send --esphome-factory` from stock 2.2.0 | ✅ runs on two plugs ([pdvalck](https://github.com/pdvalck), 2026-12-13, [#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) |
 | 2.2.0 layout, later ESPHome OTA | ✅ several, unencrypted, on both plugs (same report) |
 | 2.2.0 layout, relay, metering, LED, Wi-Fi | ✅ work; relay only after a power cycle, voltage reads about 20 V low (same report) |

@@ -64,6 +64,7 @@ values and a `Fix:` line. Seen so far:
 | --- | --- |
 | Flash frequency 40 MHz instead of 80 MHz | Classic ESP32: `CONFIG_ESPTOOLPY_FLASHFREQ_80M: "y"` under `sdkconfig_options`. ESP32-C6: `board_build.f_flash: 80000000L` under `platformio_options`. |
 | `minimum_chip_revision` / `sram1_as_iram` | Remove them from the config for the package. They are fine for builds you only update with ESPHome OTA. |
+| Minimum revision 0 instead of 3 (ESP32-C3), although the config does not lower it | ESPHome built with its PlatformIO toolchain, whose image export leaves the revision out (seen with 2026.6.5). Update ESPHome: in 2026.10.0 and 2026.11.3 the native ESP-IDF toolchain is the default and sets it. Remove `toolchain: platformio` under `esp32:` if you have it. `build --compile --runner docker` uses a current ESPHome even if your `esphome` command is older. |
 | Partition table differs | Use the CSV of the layout your device has (`partitions/<Profile>-stock.csv`, or `<Profile>-stock-<version>.csv` for Shelly 2.2.x, see the device page) and its `CONFIG_PARTITION_TABLE_OFFSET`. |
 | `.factory.bin` from another build | Build `APP.bin` and the factory image from the same compile. |
 
