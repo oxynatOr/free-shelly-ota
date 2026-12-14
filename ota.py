@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import getpass
 import json
 import os
 import shutil
@@ -39,7 +40,7 @@ COMMANDS = [
         ("build", "build an OTA ZIP from your app image"),
     ]),
     ("Gen1 (experimental)", [
-        ("gen1", "Shelly Gen1 (ESP8266): build a package for Shelly's updater and send it"),
+        ("gen1", "Shelly Gen1 (ESP8266): install ESPHome, update it, go back to stock"),
     ]),
     ("Deploy", [
         ("send", "send a ZIP to a Shelly (it downloads from this PC)"),
@@ -588,8 +589,32 @@ def cmd_gen1_fetch(args) -> None:
     ui.say(f"Official firmware: {path}")
 
 
-def cmd_gen1_build(args) -> None:
-    name = gen1.model(args.model)
+def _gen1_config(args, name: str, yaml: Path) -> tuple[str, dict]:
+    """The config as ESPHome resolves it (text and parsed), after the Gen1 checks."""
+    ui.say(f"{gen1.MODELS[name][0]} ({name}). Gen1 support is experimental: have a UART adapter and a flash backup.")
+    if name not in gen1.ON_HARDWARE:
+        ui.say(f"WARNING: no real {name} has run ESPHome on this route yet.")
+    ui.say("Reading the config with ESPHome ...")
+    text = compile_.resolve_config(yaml, args.runner, args.image or compile_.DEFAULT_IMAGE)
+    cfg = lint.load_config(text)
+    problems, warnings = gen1.check_config(cfg, name, yaml.resolve().parent)
+    if problems:
+        raise builder.OtaError("ESPHome config check failed:\n  - " + "\n  - ".join(problems))
+    ui.say(f"ESPHome config check OK ({yaml.name})")
+    for w in warnings:
+        ui.say(f"  WARNING: {w}")
+    return text, cfg
+
+
+def _gen1_image(args, name: str, yaml: Path, config_name: str) -> bytes:
+    app = args.app
+    if args.compile:
+        ui.say(f"Compiling {yaml.name} ...")
+        app = compile_.compile_yaml(yaml, args.runner, args.image or compile_.DEFAULT_IMAGE, esp8266_name=config_name).ota
+    return gen1.rboot_image(name, Path(app).read_bytes())
+
+
+def _gen1_yaml(args) -> Path:
     yaml = args.compile or args.esphome_yaml
     if bool(args.app) == bool(args.compile):
         raise builder.OtaError("Give either APP.bin (with --esphome-yaml) or --compile YAML.")
@@ -598,28 +623,50 @@ def cmd_gen1_build(args) -> None:
                                "stays reachable after the install.")
     if not args.compile and (args.runner != "auto" or args.image):
         raise builder.OtaError("--runner and --image only go with --compile.")
-    ui.say(f"{gen1.MODELS[name][0]} ({name}). Gen1 support is experimental: have a UART adapter and a flash backup.")
-    if name not in gen1.ON_HARDWARE:
-        ui.say(f"WARNING: no real {name} has run ESPHome on this route yet.")
-    image_name = args.image or compile_.DEFAULT_IMAGE
-    ui.say("Reading the config with ESPHome ...")
-    cfg = lint.load_config(compile_.resolve_config(yaml, args.runner, image_name))
-    problems, warnings = gen1.check_config(cfg, name, yaml.resolve().parent)
-    if problems:
-        raise builder.OtaError("ESPHome config check failed:\n  - " + "\n  - ".join(problems))
-    ui.say(f"ESPHome config check OK ({yaml.name})")
-    for w in warnings:
-        ui.say(f"  WARNING: {w}")
+    return yaml
+
+
+def _gen1_password(args, yaml: Path | None, config_text: str | None = None) -> bytes:
+    """--password-file, G1OT_PASSWORD, the config's gen1_ota.password, else asked."""
+    if args.password_file:
+        return args.password_file.read_bytes().strip()
+    if os.environ.get("G1OT_PASSWORD"):
+        return os.environ["G1OT_PASSWORD"].encode()
+    if config_text and yaml:
+        found = secrets_check.config_value(config_text, yaml, "gen1_ota", "password")
+        if found:
+            return found.encode()
+    return getpass.getpass("gen1_ota password of the running device: ").encode()
+
+
+def cmd_gen1_push(args) -> None:
+    name = gen1.model(args.model)
+    yaml = _gen1_yaml(args)
+    text, cfg = _gen1_config(args, name, yaml)
+    config_name = gen1.esphome_name(cfg)
+    image = _gen1_image(args, name, yaml, config_name)
+    hosts = [args.ip, gen1.AP_IP, f"{config_name}.local"]
+    gen1.push(image, args.ip, _gen1_password(args, yaml, text), hosts=list(dict.fromkeys(hosts)), wait=args.wait,
+              assume_yes=args.yes, say=ui.say)
+
+
+def cmd_gen1_restore(args) -> None:
+    text = None
+    if args.esphome_yaml:
+        text = compile_.resolve_config(args.esphome_yaml, args.runner, args.image or compile_.DEFAULT_IMAGE)
+    gen1.restore(args.ip, _gen1_password(args, args.esphome_yaml, text), wait=args.wait, assume_yes=args.yes, say=ui.say)
+
+
+def cmd_gen1_build(args) -> None:
+    name = gen1.model(args.model)
+    yaml = _gen1_yaml(args)
+    _, cfg = _gen1_config(args, name, yaml)
     config_name = gen1.esphome_name(cfg)
     output = args.output or MODULE_DIR / "out" / gen1.default_output_name(name, config_name)
     if output.exists() and args.output is None and not args.force:
         raise builder.OtaError(f"{output} already exists. Use -o ZIP for another name, or --force to replace it.")
     official = args.official or gen1.fetch(name, say=ui.say)
-    app = args.app
-    if args.compile:
-        ui.say(f"Compiling {yaml.name} ...")
-        app = compile_.compile_yaml(yaml, args.runner, image_name, esp8266_name=config_name).ota
-    image = gen1.rboot_image(name, Path(app).read_bytes())
+    image = _gen1_image(args, name, yaml, config_name)
     secrets, problem = secrets_check.collect(yaml, args.secrets)
     found = [] if problem else secrets_check.scan(image, secrets)
     build_id = gen1.build_package(name, image, official, output, write_boot=args.write_boot)
@@ -997,10 +1044,10 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--from-version", metavar="VER", help="with --download: ask the update API as a device running VER would")
     b.set_defaults(func=cmd_build)
 
-    g1 = _command(sub, "gen1", usage="ota.py gen1 {fetch,build,send} MODEL [options]",
+    g1 = _command(sub, "gen1", usage="ota.py gen1 {fetch,build,send,push,restore} [options]",
                   epilog=_epilog("gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml", "gen1",
                                  "MODEL is the 'type' of http://<device>/shelly. Experimental."))
-    g1sub = g1.add_subparsers(dest="gen1_cmd", required=True, metavar="{fetch,build,send}", parser_class=argparse.ArgumentParser)
+    g1sub = g1.add_subparsers(dest="gen1_cmd", required=True, metavar="{fetch,build,send,push,restore}", parser_class=argparse.ArgumentParser)
     gf = g1sub.add_parser("fetch", help="get the official Gen1 ZIP (checked against a fixed SHA-256)",
                           usage="ota.py gen1 fetch MODEL")
     gf.add_argument("model", metavar="MODEL")
@@ -1043,6 +1090,29 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--timeout", type=float, default=300, metavar="SEC", help="wait for the download (default: %(default)s)")
     g.add_argument("--wait", type=float, default=180, metavar="SEC", help="wait for what starts afterwards (default: %(default)s)")
     gs.set_defaults(func=cmd_gen1_send)
+    gp = g1sub.add_parser("push", help="update a device that runs ESPHome with gen1_ota",
+                          usage="ota.py gen1 push MODEL (APP.bin --esphome-yaml YAML | --compile YAML) [options]")
+    gp.add_argument("model", metavar="MODEL")
+    gp.add_argument("app", type=Path, nargs="?", metavar="APP.bin", help="ESPHome's firmware.bin; or use --compile")
+    gp.add_argument("--compile", type=Path, metavar="YAML", help="compile this ESPHome config first")
+    gp.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="with APP.bin: the config it was built from")
+    gp.set_defaults(func=cmd_gen1_push)
+    gr = g1sub.add_parser("restore", help="leave ESPHome: start the stock firmware again",
+                          usage="ota.py gen1 restore [options]")
+    gr.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="take the password from this config")
+    gr.set_defaults(func=cmd_gen1_restore)
+    for q in (gp, gr):
+        g = q.add_argument_group("the device")
+        g.add_argument("--ip", default=gen1.AP_IP, metavar="HOST", help="its address or name (default: %(default)s)")
+        g.add_argument("--password-file", type=Path, metavar="FILE",
+                       help="gen1_ota password (else G1OT_PASSWORD, the config, or asked)")
+        g = q.add_argument_group("what to do")
+        g.add_argument("--yes", action="store_true", help="do not ask before")
+        g.add_argument("--wait", type=float, default=120, metavar="SEC", help="wait for the device (default: %(default)s)")
+        g = q.add_argument_group("ESPHome")
+        g.add_argument("--runner", choices=compile_.RUNNERS, default="auto",
+                       help="how to run ESPHome; auto = the esphome command, else Docker (default: %(default)s)")
+        g.add_argument("--image", metavar="NAME:TAG", help=f"with Docker (default: {compile_.DEFAULT_IMAGE})")
 
     t = _command(sub, "send", usage="ota.py send DEVICE ZIP [options]", parents=[dev, snd, lvl],
                  epilog=_epilog("send DuoBulbG3 out/DuoBulbG3-app-<date>.zip --ip 192.168.1.50 --dry-run", "send"))

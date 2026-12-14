@@ -252,6 +252,20 @@ class WaitTests(unittest.TestCase):
     def test_esphome_that_falls_over(self):
         self.assertEqual(self.wait(lambda t: t > 60, lambda t: 30 < t < 40), ("stock", "ip"))
 
+    def test_the_stock_may_come_back_on_its_own_network(self):
+        now = [0.0]
+
+        def get(host, path, **_):
+            if host != "192.168.33.1" or now[0] < 30:
+                raise OSError("gone")
+            return {}
+
+        def pause(s):
+            now[0] += s
+        found = gen1.wait_for_result("192.168.4.1", ["192.168.4.1"], 180, get=get, is_open=lambda h, p: False,
+                                     clock=lambda: now[0], sleep=pause)
+        self.assertEqual(found, ("stock", "192.168.33.1"))
+
     def test_stock_while_it_writes_does_not_count(self):
         self.assertEqual(self.wait(lambda t: True, lambda t: t > 40), ("esphome", "ip"))
         self.assertEqual(self.wait(lambda t: True), ("stock", "ip"))
@@ -276,6 +290,73 @@ class GreetingTests(unittest.TestCase):
     def test_only_the_greeting_counts(self):
         self.assertTrue(self.answers(b"n" * 16))
         self.assertFalse(self.answers(b"short"))
+
+
+class PushRestoreTests(unittest.TestCase):
+    def setUp(self):
+        self.said = []
+        self.tool = gen1._tool("gen1_ota")
+
+    def push(self, reply="OK", state=("esphome", "plug.local"), **kw):
+        with mock.patch.object(self.tool, "send", return_value=reply) as send, \
+                mock.patch.object(gen1, "wait_for_result", return_value=state):
+            gen1.push(b"image", "plug.local", b"secret", hosts=["plug.local"], say=self.said.append, sleep=lambda s: None,
+                      **{"assume_yes": True, **kw})
+        return send
+
+    def test_push(self):
+        self.assertEqual(self.push().call_args.args, (b"image", "plug.local", gen1.ESPHOME_PORT, b"secret"))
+        self.assertIn("ESPHome is running at plug.local", self.said[-1])
+
+    def test_push_errors(self):
+        with self.assertRaisesRegex(OtaError, "--password-file"):
+            self.push(reply="ERR auth")
+        with self.assertRaisesRegex(OtaError, "did not start"):
+            self.push(state=("stock", "192.168.33.1"))
+        with self.assertRaisesRegex(OtaError, "Not confirmed"):
+            self.push(state=("unknown", ""))
+        with self.assertRaisesRegex(OtaError, "Cancelled"):
+            self.push(assume_yes=False, ask=lambda q: "no")
+
+    def restore(self, reply="OK", answers="192.168.33.1", **kw):
+        def get(host, path, **_):
+            if host != answers:
+                raise OSError("nothing there")
+            return {"type": "SHPLG-S", "fw": "v1.14.0"}
+        with mock.patch.object(self.tool, "revert", return_value=reply), mock.patch.object(gen1, "wait_for_stock",
+                                                                                          wraps=gen1.wait_for_stock) as wait:
+            gen1.restore("plug.local", b"secret", wait=1, say=self.said.append, get=get, sleep=lambda s: None,
+                         **{"assume_yes": True, **kw})
+        return wait
+
+    def test_restore_finds_the_stock_on_its_own_network(self):
+        self.assertEqual(self.restore().call_args.args[0], ["plug.local", "192.168.33.1"])
+        self.assertIn("answers at 192.168.33.1", self.said[-1])
+
+    def test_restore_errors(self):
+        with self.assertRaisesRegex(OtaError, "--password-file"):
+            self.restore(reply="ERR auth")
+        with self.assertRaisesRegex(OtaError, "Not confirmed"):
+            self.restore(answers="nowhere")
+        with self.assertRaisesRegex(OtaError, "Cancelled"):
+            self.restore(assume_yes=False, ask=lambda q: "")
+
+    def test_password_order(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            yaml = Path(tmp) / "a.yaml"
+            (Path(tmp) / "secrets.yaml").write_text("g: from-the-config\n", encoding="utf-8")
+            text = "gen1_ota:\n  password: !secret 'g'\n"
+            file = Path(tmp) / "pw"
+            file.write_bytes(b"from-the-file\n")
+            args = mock.Mock(password_file=None)
+            with mock.patch.dict("os.environ", {"G1OT_PASSWORD": ""}):
+                self.assertEqual(ota._gen1_password(args, yaml, text), b"from-the-config")
+                with mock.patch("getpass.getpass", return_value="typed"):
+                    self.assertEqual(ota._gen1_password(args, None), b"typed")
+            with mock.patch.dict("os.environ", {"G1OT_PASSWORD": "from-env"}):
+                self.assertEqual(ota._gen1_password(args, yaml, text), b"from-env")
+                args.password_file = file
+                self.assertEqual(ota._gen1_password(args, yaml, text), b"from-the-file")
 
 
 class CommandTests(unittest.TestCase):

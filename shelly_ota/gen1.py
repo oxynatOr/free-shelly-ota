@@ -1,4 +1,5 @@
-"""Shelly Gen1 (ESP8266, rBoot): get the official package, build an update package for Shelly's own updater, send it.
+"""Shelly Gen1 (ESP8266, rBoot): get the official package, build and send a package for Shelly's own updater, and
+update or revert a device that already runs ESPHome with gen1_ota.
 
 Experimental. Gen1 has no ESP-IDF partition table and no RPC, so it has no profile: a model is its ID (SHPLG-S, the
 `type` of `http://<device>/shelly`) and the partition CSV of the gen1_ota component. Image conversion and the package
@@ -274,7 +275,10 @@ def esphome_hosts(path: Path, ip: str, given: str | None) -> list[str]:
 
 def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHOME_PORT, get=stock_get, is_open=esphome_answers,
                     clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> tuple[str, str]:
-    """After the download: ("esphome", host), ("stock", ip) or ("unknown", "")."""
+    """After the download: ("esphome", host), ("stock", address) or ("unknown", "").
+
+    The stock is looked for at ip and on its own network: after a fallback from ESPHome it may be on either."""
+    stock_hosts = list(dict.fromkeys([ip, sender.DEFAULT_IP]))
     start = clock()
     went_away = False
     while clock() - start < wait:
@@ -283,14 +287,19 @@ def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHO
                 sleep(SETTLE)
                 if is_open(host, port):
                     return "esphome", host
-        try:
-            get(ip, "/shelly", timeout=3)
-        except (OSError, ValueError):
+        where = None
+        for host in stock_hosts:
+            try:
+                get(host, "/shelly", timeout=3)
+            except (OSError, ValueError):
+                continue
+            where = host
+            break
+        if where is None:
             went_away = True
-        else:
-            # Right after the download the stock still answers while it writes: only a comeback, or a long while, counts
-            if went_away or clock() - start >= STOCK_AFTER:
-                return "stock", ip
+        # Right after the download the stock still answers while it writes: only a comeback, or a long while, counts
+        elif went_away or clock() - start >= STOCK_AFTER:
+            return "stock", where
         sleep(3)
     return "unknown", ""
 
@@ -352,3 +361,66 @@ def send(name: str, path: Path, ip: str, *, host: str | None = None, port: int =
         raise OtaError("Not confirmed: neither ESPHome nor the stock firmware answered this PC. This is normal if ESPHome "
                        "joined a network this PC is not on. Look for it in your router; if its Wi-Fi fails it opens the "
                        "network of `wifi: ap:`.")
+
+
+def push(image: bytes, ip: str, password: bytes, *, hosts: list[str], wait: float = 120, assume_yes: bool = False,
+         say: Callable[[str], None] = print, ask: Callable[[str], str] = input, get=stock_get, is_open=esphome_answers,
+         sleep: Callable[[float], None] = time.sleep) -> None:
+    """A new app for a device that runs ESPHome with gen1_ota. OtaError unless ESPHome answers afterwards."""
+    say(f"Image: {len(image)} bytes, to {ip}")
+    if not assume_yes and ask("Type 'yes' to update this device: ").strip().lower() != "yes":
+        raise OtaError("Cancelled.")
+    try:
+        reply = _tool("gen1_ota").send(image, ip, ESPHOME_PORT, password)
+    except OSError as e:
+        raise OtaError(f"No update at {ip}:{ESPHOME_PORT}: {e}. Is the device up, on this network and running gen1_ota?") from e
+    if reply != "OK":
+        hint = " The device still has the password of the image it runs: give it with --password-file." if "auth" in reply else ""
+        raise OtaError(f"The device refused the image: {reply or 'no reply'}.{hint}")
+    say(f"Image accepted. Waiting up to {wait:.0f} s for the device to restart; do not cut the power.")
+    sleep(5)                                    # it installs and restarts now
+    state, where = wait_for_result(ip, hosts, wait, get=get, is_open=is_open)
+    if state == "esphome":
+        say(f"Done: ESPHome is running at {where}. It does not say which version: check your change.")
+    elif state == "stock":
+        raise OtaError("The stock firmware answers: the new image did not start and the device fell back.")
+    else:
+        raise OtaError("Not confirmed: the image was accepted, but nothing answered this PC afterwards. Look for the device in "
+                       "your router; if its Wi-Fi fails it opens the network of `wifi: ap:`.")
+
+
+def wait_for_stock(hosts: list[str], wait: float, *, get=stock_get, clock: Callable[[], float] = time.monotonic,
+                   sleep: Callable[[float], None] = time.sleep) -> tuple[str, dict] | None:
+    """(address, /shelly answer) of the first stock firmware that answers, else None."""
+    start = clock()
+    while clock() - start < wait:
+        for host in hosts:
+            try:
+                return host, get(host, "/shelly", timeout=3)
+            except (OSError, ValueError):
+                pass
+        sleep(3)
+    return None
+
+
+def restore(ip: str, password: bytes, *, wait: float = 120, assume_yes: bool = False, say: Callable[[str], None] = print,
+            ask: Callable[[str], str] = input, get=stock_get, sleep: Callable[[float], None] = time.sleep) -> None:
+    """Tell ESPHome (gen1_ota) to start the stock firmware in the other slot. OtaError unless the stock answers."""
+    say(f"Back to the stock firmware: {ip}. ESPHome stays in its slot; `gen1 send` brings it back.")
+    if not assume_yes and ask("Type 'yes' to leave ESPHome: ").strip().lower() != "yes":
+        raise OtaError("Cancelled.")
+    try:
+        reply = _tool("gen1_ota").revert(ip, ESPHOME_PORT, password)
+    except OSError as e:
+        raise OtaError(f"No answer from {ip}:{ESPHOME_PORT}: {e}. Is the device up, on this network and running gen1_ota?") from e
+    if reply != "OK":
+        hint = " Give the password of the image it runs with --password-file." if "auth" in reply else ""
+        raise OtaError(f"The device refused: {reply or 'no reply'}.{hint}")
+    say(f"Accepted. Waiting up to {wait:.0f} s for the stock firmware ...")
+    sleep(5)
+    found = wait_for_stock([ip, sender.DEFAULT_IP] if ip != sender.DEFAULT_IP else [ip], wait, get=get, sleep=sleep)
+    if found is None:
+        raise OtaError("Not confirmed: the device switched over, but no stock firmware answered this PC. It uses its own old "
+                       f"Wi-Fi settings; without them it opens its own network with the address {sender.DEFAULT_IP}.")
+    where, info = found
+    say(f"Done: the stock firmware answers at {where}: {info.get('type')}, fw {info.get('fw')}.")
