@@ -22,8 +22,9 @@
 # While the WiFi works, the own network is not open: send and revert then go to the plug's address in your own network.
 # Never connect a UART adapter to a plug that is on mains.
 #
-# Tested with ESPHome 2026.10.0 only (Arduino core 3.1.2, SDK 2.2.1); the component hooks into that SDK, so build with that version
-# (the Docker image ghcr.io/esphome/esphome:2026.10.0, see INSTALL.md). The image is about 400 kB, the receiver takes up to 425,984.
+# Tested with ESPHome 2026.10.0 (dev board) and 2026.11.3 (a real Plug S: install through the stock updater, send and revert, issue #195).
+# 2026.11.3 is what `ota.py gen1 build` compiles with. `gen1_ota` hooks into the SDK of the ESP8266 core, so after a newer ESPHome
+# release try `send` and `revert` with UART access before you rely on it. The image is about 400 kB, the receiver takes up to 425,984.
 #
 # Secrets (see secrets.yaml.example): wifi_ssid, wifi_password, ap_password, api_key, gen1_ota_password.
 substitutions:
