@@ -48,7 +48,7 @@ class HelpTests(unittest.TestCase):
     def test_top_help_shows_the_groups_and_commands(self):
         self.assertEqual(self.code, 0)
         for group, items in ota.COMMANDS:
-            self.assertRegex(self.top, rf"(?m)^  {group}$")
+            self.assertRegex(self.top, rf"(?m)^  {re.escape(group)}$")
             for name, _ in items:
                 self.assertRegex(self.top, rf"(?m)^    {re.escape(name)}\s")
 

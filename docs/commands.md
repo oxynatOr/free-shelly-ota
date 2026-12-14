@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
@@ -19,6 +19,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Prepare | [`partition-csv`](#partition-csv) | Write the stock partition table as ESPHome `partitions:` CSV (`-o FILE`) |
 | Prepare | [`config`](#config) | Write an ESPHome config skeleton from the known pins (`-o FILE`) |
 | Build | [`build`](#build) | Replace the app part, check the image, write the ZIP to `out/` |
+| Gen1 (experimental) | [`gen1`](#gen1) | Shelly Gen1 (ESP8266): get the official package and build one for Shelly's own updater |
 | Deploy | [`send`](#send) | Check the device, serve the ZIP, trigger the update |
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
@@ -129,6 +130,45 @@ The config is checked first (before the compile, which takes minutes), then comp
 - **The `esphome` command** keeps its own cache (`~/.cache/esphome`) and writes the build files next to the YAML. Under WSL keep the YAML in the Linux home (`~/...`), not on `/mnt/c` or `/mnt/i`, which is slow.
 - **Image.** The Docker image has a fixed ESPHome version, not `latest`, so the same YAML gives the same build next month. `--image NAME:TAG` takes another one. The `esphome` command is whatever version you installed; for two comparable packages use the same version for both.
 - **Not with `APP.bin`.** Either give the binary or `--compile`; `--runner` and `--image` need `--compile`.
+
+## gen1
+
+For a Shelly Gen1 (ESP8266). **Experimental:** have a UART adapter and a flash backup, and read
+[experimental/gen1](../experimental/gen1/README.md) first. Gen1 has no profile: a model is its ID, the `type` of
+`http://<device>/shelly` (`SHPLG-S`, `SHSW-1`, ...).
+
+```
+python ota.py gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml
+```
+
+| Command | What it does |
+| --- | --- |
+| `gen1 fetch MODEL` | Download the official 1.14.0 package to `fw/gen1/`. Shelly serves it over plain HTTP, so it is only kept if its SHA-256 is the one the tool knows for this model |
+| `gen1 build MODEL --compile YAML` | Check the config, compile it, convert the app for rBoot, put it into the official package and write `out/<MODEL>-gen1-<name>-<date>.zip` |
+
+`build` stops if the config has no `gen1_ota:`, no `wifi:` with `ap:`, or the partition table of another model: such a
+device could not be updated or reached again. A compiled `firmware.bin` goes in with
+`gen1 build MODEL firmware.bin --esphome-yaml YAML`.
+
+| Option | Meaning |
+| --- | --- |
+| `--runner`, `--image` | How to run ESPHome, as for [`build`](#compile) |
+| `--official ZIP` | Use this file instead of the cached one; its SHA-256 has to match |
+| `--write-boot` | Also write Shelly's rBoot to 0x0, for a device that ran other firmware. A power loss at that moment needs UART |
+| `-o ZIP`, `--force` | Output name; replace an existing one |
+| `--secrets FILE` | `secrets.yaml` to compare the image with |
+
+Real devices have run this route for `SHSW-1`, `SHSW-PM`, `SHSW-25` and `SHPLG-S`; for every other model `build` warns.
+The Shelly H&T Gen1 is not covered ([its page](devices/SHHT-1.md)).
+
+Sending is not part of `ota.py` yet. Serve the folder of the package and call Shelly's updater:
+
+```
+python -m http.server 8000 --directory out
+```
+
+Then open `http://<device>/ota?url=http://<this PC>:8000/<file>.zip`. The package holds your Wi-Fi password and the
+update password: do not share it, and stop the server afterwards.
 
 ## send
 
