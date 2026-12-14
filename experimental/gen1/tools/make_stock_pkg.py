@@ -3,6 +3,9 @@
 
   make_stock_pkg.py <stock-dir> --out esphome.zip --image <rboot image from gen1_ota.py convert>
       stock package with the stock app replaced by the ESPHome image (build id derived from the image)
+  make_stock_pkg.py <stock-dir> --out esphome.zip --image <rboot image> --write-boot
+      as the first one, and the stock updater also writes Shelly's rBoot to 0x0. Only for a device whose bootloader is not
+      Shelly's (it ran another firmware before). It rewrites sector 0: a power loss at that moment needs UART
   make_stock_pkg.py <stock-dir> --out flip.zip --flip
       the unchanged stock package with a different build id: the stock updater refuses a package with the build id it is
       running, but it accepts a changed one, so this moves the stock firmware into the other slot
@@ -24,10 +27,14 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--image", help="rBoot image of the ESPHome build (gen1_ota.py convert)")
     ap.add_argument("--flip", action="store_true", help="repack the stock firmware with a changed build id")
+    ap.add_argument("--write-boot", action="store_true",
+                    help="let the stock updater write the package's rBoot to 0x0 (rewrites sector 0, a power loss then needs UART)")
     ap.add_argument("--build-id", help="override the build id of the package")
     args = ap.parse_args()
     if bool(args.image) == bool(args.flip):
         ap.error("give either --image or --flip")
+    if args.write_boot and not args.image:
+        ap.error("--write-boot goes with --image")
 
     stock = args.stock_dir
     with open(os.path.join(stock, "manifest.json")) as f:
@@ -45,11 +52,20 @@ def main():
         src = part.get("src")
         if src and src not in files:
             files[src] = open(os.path.join(stock, src), "rb").read()
+    if args.write_boot:
+        boot = m["parts"].get("boot", {})
+        if not boot.get("src"):
+            ap.error("the package has no boot part with a file")
+        if hashlib.sha1(files[boot["src"]]).hexdigest() != boot.get("cs_sha1"):
+            ap.error("%s does not match the SHA-1 in the manifest" % boot["src"])
+        boot["update"] = True
     with zipfile.ZipFile(args.out, "w", zipfile.ZIP_STORED) as z:  # the stock updater rejects compressed zips
         z.writestr("manifest.json", json.dumps(m, indent=2))
         for name, data in files.items():
             z.writestr(name, data)
     print("%s: build id %s, %d files" % (args.out, m["build_id"], len(files) + 1))
+    if args.write_boot:
+        print("This package rewrites the bootloader at 0x0. Keep the power on during the update; a loss then needs UART.")
 
 
 if __name__ == "__main__":

@@ -108,7 +108,7 @@ All runs used a D1 mini (ESP8266, 4 MB flash used as 2 MB) with a stock image bu
 
 **Still open:** a real Shelly (the reporter of #47 has a Shelly 1 and UART access; a Plug S owner offered to test), the second megabyte for the Plug 2, the models that boot-loop on the bare board, a later ESPHome-to-ESPHome update on the real flash layout, the "on" level of the relays on the other models, why putting ESPHome back through Shelly's updater after `revert` failed on a real Plug S, and a run on any real Gen1 model besides the Plug S.
 
-**Since then (2026-12-13).** A real Shelly 1, 1PM and 2.5 have run ESPHome from slot 1, with `send` and `revert`, powered over UART ([andrewagner86](https://github.com/andrewagner86), [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7682541928)). The list above is the state before these reports; what they did not cover is in the [`experimental/gen1` README](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1#what-is-not-tested).
+**Since then (2026-12-13).** A real Shelly 1, 1PM and 2.5 have run ESPHome from slot 1, with `send` and `revert`, powered over UART ([andrewagner86](https://github.com/andrewagner86), [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7682541928)). The list above is the state before these reports; what they did not cover is in the [`experimental/gen1` README](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1#what-is-not-tested). A day later also a 1PM from the stock of December 2019, and a second Plug S whose bootloader had to be replaced, because it came from tasmota-to-mgos ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741)).
 
 ## A possible plan
 

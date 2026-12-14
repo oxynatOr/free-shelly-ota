@@ -101,6 +101,11 @@ post the serial log (115200 baud).
 ## If something goes wrong
 
 - The stock firmware stays in the other slot; a failed ESPHome boot falls back to it by itself.
+- If the stock comes back a few seconds after every ESPHome package, and the plug ran another firmware before (Tasmota,
+  tasmota-to-mgos): its bootloader may not be Shelly's. Build the package with
+  `python tools/make_stock_pkg.py <stock-dir> --image out/plugs-test-slot.bin --write-boot --out out/esphome.zip`. The stock then
+  writes Shelly's `rboot.bin` too. **Keep the power on during that update:** it rewrites sector 0, and a loss then needs UART.
+  Worked on one plug ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741)).
 - If the plug does not come back at all: UART, write `backup.bin` back (`esptool write-flash 0 backup.bin`).
 - If ESPHome runs and you want the stock firmware back without UART: see "Second update and the way back" below.
 
@@ -251,6 +256,6 @@ yet tried on a plug in this project; the meter is calibrated with the factors of
 ## Open points
 
 - One real Plug S (short case) reported the first start, the config afterwards, restarts after power cuts and the relay, a second update (`send`) and `revert`. The three-update case is untested there. Installing again after `revert` failed there because of byte 9 (see below); after the one-time UART fix it worked there. `revert` with the fixed image and installing again without UART worked there too (2026-11-13).
-- The `boot` part is never replaced (the stock updater marks it `update: false`).
+- The `boot` part is not replaced (the stock package marks it `update: false`), unless the package is built with `--write-boot`.
 - Power loss at other moments of the copy, repeated updates.
 - Relay (`GPIO15`, read from the firmware) and button (`GPIO13`, device page) are confirmed on one real plug, including the relay level (a lamp on the plug lights when the relay is on). The LED pins (red `GPIO0`, blue `GPIO2`) and the meter pins (`GPIO12`, `GPIO5`, `GPIO14`) are confirmed on the same plug (2026-11-13); the meter was calibrated on this plug against a Shelly Plus Plug S V2 (2026-11-23) and the NTC temperature is not tried.
