@@ -68,7 +68,10 @@ _HEADER_HINTS = {
     "chip id": (
         "The ESPHome build is for another chip. Check `variant:` under esp32: (ESP32, ESP32C3 or ESP32C6) and the board."),
     "minimum chip revision": (
-        "Remove `minimum_chip_revision` (esp32 > framework > advanced) and `sram1_as_iram` from the config you build the "
+        "If your build has 0 although the config does not lower it: ESPHome built with its old PlatformIO toolchain, which "
+        "leaves the revision out. Update ESPHome (or use `build --compile --runner docker`) and remove `toolchain: "
+        "platformio` under esp32: if you have it. Otherwise remove `minimum_chip_revision` (esp32 > framework > "
+        "advanced) and `sram1_as_iram` from the config you build the "
         "package from. They are fine for builds you only update with ESPHome OTA (the bootloader on the device stays), "
         "just not for a package that replaces the bootloader."),
 }
