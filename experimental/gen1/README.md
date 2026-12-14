@@ -4,7 +4,7 @@ An ESPHome external component for **Shelly Gen1 devices (ESP8266, rBoot layout)*
 because the ESP8266 OTA relies on the `eboot` bootloader and a Shelly Gen1 has rBoot instead. This component receives a new
 firmware over the network, installs it into the app slot and arms rBoot's fallback to the stock firmware.
 
-Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on one real Shelly Plug S (install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains); the same on one real Shelly 1 and one real Shelly 1PM, also powered over UART. See "What is tested".
+Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on two real Shelly Plug S (the first: install through the stock updater, `send`, `revert`, meter and LED pins, calibration; four rounds, all from slot 0 with the stock in slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains); the same on one real Shelly 1 and one real Shelly 1PM, also powered over UART. See "What is tested".
 A first test route for the Gen1 Plug S is in [PLUGS-TEST.md](PLUGS-TEST.md) (draft).
 
 ## What does not work yet
@@ -207,6 +207,14 @@ The device has to end up with the **stock firmware in the other slot** (the fall
    3. Update with `esphome.zip` again: it lands in slot 0, boots, confirms itself.
    The stock updater needs a stored (uncompressed) zip with the full manifest; it does not check a signature.
    `<stock-dir>` is the extracted official Shelly firmware zip. Those files belong to Shelly and are not part of this project.
+   **If the device ran another firmware before** (for example Tasmota and then tasmota-to-mgos), the bootloader at 0x0 may not be
+   Shelly's. On one such Plug S the package installed, but the stock came back after about 5 seconds, again and again. A package built
+   with `--write-boot` makes the stock updater write Shelly's `rboot.bin` as well; after that ESPHome started
+   ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741)). Whether the old bootloader or its 80 MHz flash header was the
+   cause is not known. Use it only in that case: it rewrites sector 0, and a power loss at that moment needs UART.
+   On a dev board with the Plug S stock (2026-12-14) the package from this option left Shelly's `rboot.bin` in sector 0 with the header DOUT,
+   2 MB, 40 MHz (80 MHz before), and a package without it left sector 0 untouched. On that board ESPHome also ran with the 80 MHz header and
+   Shelly's bootloader, so the speed alone did not stop it there; the plug has another flash chip.
 2. **Over serial (UART):** write the image to 0x8000, the stock app to 0x108000 and the stock file system to 0x1BB000, and set the
    boot config (current rom 0, flags 0). Needs the stock files too.
 
@@ -309,7 +317,16 @@ package (one had run a third-party firmware, the other an older stock with an ol
 needed. On both: the ESPHome package through the stock updater -> slot 1, boot confirmed; `send` from slot 1 -> `OK`; `revert` -> the stock boots
 from slot 0 with its WiFi settings; the package again -> slot 1, with the saved relay state and boot counter still there. On the 1PM also a `push`
 through the fallback network with `exclusive_ap: true` and `reboot_timeout: 0s`. Not tried: relays under mains, meter values under load, the
-updater path from the older stock.
+updater path from the older stock (tried later, see below).
+
+**A 1PM on the old stock, and a second Plug S ([andrewagner86](https://github.com/andrewagner86), [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741), 2026-12-14).**
+1PM with stock `20191219-114622` and its older rBoot, powered over UART: the same ESPHome package through that updater -> slot 1, boot confirmed;
+`revert` -> the old stock is back; the package again -> slot 1. This old stock kept scanning for a Wi-Fi that no longer existed without opening
+its own network; a factory reset (switch input toggled 5 times in the first minute) opened it, with all 12 hex digits of the MAC in the name.
+Plug S closed, on mains, everything over Wi-Fi, ESPHome 2026.11.3: it came from tasmota-to-mgos and needed `--write-boot` (see "Installing").
+Then ESPHome ran from slot 0, the relay switched over the API, `send` -> `OK`, `revert` -> stock 1.14.0 in the normal Wi-Fi, and the normal
+package installed again. The NTC read a plausible 33.5 °C; the voltage (206 V) was not checked against a meter. With `web_server` added,
+`plugs.yaml` is too large for the receiver (442,832 bytes).
 
 ## What is tested
 
@@ -347,7 +364,7 @@ cannot read the other slot, and the app keeps running. Only a UART flash helps. 
 
 - ESPHome on any Gen1 device other than the Plug S, the H&T, the 2.5, the 1 and the 1PM (on the last three relays and inputs were not exercised; on the Plug S the first start, the config afterwards, restarts after power cuts, the relay, a second update, `revert`, installing again afterwards, both LEDs and the meter wiring were reported; the meter was calibrated on one plug against a Shelly Plus Plug S V2 with four loads; the three-update case and the NTC temperature were not tried). Flash size assumed 2 MB, GPIO pins of the relay and input not set up in the example:
   the stock app uses GPIO4 for the relay and GPIO5 for the switch input, read from the firmware).
-- The `boot` part (rBoot itself), which the stock updater marks as not updatable.
+- Writing the `boot` part (rBoot itself, `make_stock_pkg.py --write-boot`) on any model other than one Plug S, and a power loss while it is written.
 - A power cut during the one-sector config write of `revert`. On one real Plug S `send` and `revert` worked (the stock came back with its settings and WiFi); installing
   ESPHome again afterwards failed because of byte 9 (see above); after the one-time UART fix it worked on that plug. `revert` with the fixed image and installing again without UART worked there too.
 - Power loss at other moments of the copy, and several updates in a row on the same device.
