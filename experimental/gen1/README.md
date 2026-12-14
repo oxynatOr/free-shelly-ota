@@ -17,7 +17,16 @@ fallback network is up, the WiFi is not tried. On the dev board (D1 mini class, 
 one `push` through that network installed an image. On a real Shelly 2.5 ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7680703473))
 600 pings in 10 minutes had no loss, and the device rejoined a phone hotspot that was switched on again during a pause. On a real Shelly 1PM
 ([report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7682541928)) a `push` through the fallback network installed an image
-(251 of 253 pings answered, both misses during the pause). A WiFi that returns while the network is open was not tried.
+(251 of 253 pings answered, both misses during the pause). A WiFi that returns while the network is open is joined at the next pause. On the dev board (2026-12-14, ESPHome 2026.11.3,
+`reboot_timeout: 0s`, the WiFi switched on at a set time after the network opened) the device was back:
+
+| Client on the plug's network | WiFi back after the network opened | Device in the WiFi again after |
+|---|---|---|
+| none | 11 s / 151 s / 280 s | 297 s / 157 s / 27 s |
+| connected | 61 s / 600 s | 847 s / 308 s |
+
+So it takes up to about 5 minutes without a client and up to about 15 minutes with one, which is then disconnected. No run rebooted the device.
+This was not timed on a real device.
 The price: after 5 minutes without a client the network pauses for about 90 seconds to try your WiFi again, so a plug can
 take some minutes longer to come back after a router outage. **With a client connected the pause comes after 15 minutes, and then the device
 reboots:** ESPHome's `wifi: reboot_timeout` (15 min by default) is held back only while a client is on an open fallback network. The network
