@@ -199,6 +199,10 @@ class Job:
         except OSError:
             pass
 
+    def lines(self) -> list[str]:
+        with self._lock:
+            return list(self._lines)
+
     def state(self, since: int = 0) -> dict:
         """What the page shows: the output from line `since` on, the open question, and how it ended."""
         with self._lock:

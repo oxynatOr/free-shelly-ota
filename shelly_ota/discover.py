@@ -3,6 +3,9 @@
 Gen2 and later announce that service while they run Shelly's firmware. The question comes from a port of its own, not
 5353, and asks for a unicast answer, so no multicast group is joined and another mDNS program on the PC is not in the
 way. Only the sender address of an answer is used: an address written inside a packet is never followed.
+
+After a flash the same question is asked for `_esphomelib._tcp.local`: ESPHome (with `api:`) answers with its MAC in a
+TXT record, which tells the new device from every other ESP.
 """
 
 from __future__ import annotations
@@ -15,12 +18,14 @@ import time
 
 GROUP = ("224.0.0.251", 5353)
 SERVICE = "_shelly._tcp.local"
+ESPHOME = "_esphomelib._tcp.local"
 MAX_FOUND = 64
 PTR = 12
+TXT = 16
 
 
-def query() -> bytes:
-    name = b"".join(bytes([len(part)]) + part.encode("ascii") for part in SERVICE.split(".")) + b"\0"
+def query(service: str = SERVICE) -> bytes:
+    name = b"".join(bytes([len(part)]) + part.encode("ascii") for part in service.split(".")) + b"\0"
     # id 0, no flags, one question; class IN with the "unicast response" bit
     return struct.pack(">6H", 0, 0, 1, 0, 0, 0) + name + struct.pack(">2H", PTR, 0x8001)
 
@@ -46,24 +51,48 @@ def _name(data: bytes, pos: int) -> tuple[str, int]:
             pos += 1 + length
 
 
-def is_answer(data: bytes) -> bool:
-    """Whether a packet is an mDNS response that announces a Shelly service. Anything broken is just not one."""
+def _records(data: bytes):
+    """(owner name, type, start, end) of every record of a response. Stops at anything broken or cut off."""
     try:
         _, flags, questions, answers, authority, additional = struct.unpack_from(">6H", data)
         if not flags & 0x8000:
-            return False
+            return
         pos = 12
         for _ in range(questions):
             pos = _name(data, pos)[1] + 4
         for _ in range(answers + authority + additional):
             name, pos = _name(data, pos)
             kind, _, _, length = struct.unpack_from(">2HIH", data, pos)
-            pos += 10 + length
-            if kind == PTR and name == SERVICE and pos <= len(data):      # not a record that was cut off
-                return True
+            start, pos = pos + 10, pos + 10 + length
+            if pos > len(data):
+                return
+            yield name, kind, start, pos
     except (ValueError, IndexError, struct.error):
-        pass
-    return False
+        return
+
+
+def is_answer(data: bytes, service: str = SERVICE) -> bool:
+    """Whether a packet is an mDNS response that announces the service."""
+    return any(kind == PTR and name == service for name, kind, _, _ in _records(data))
+
+
+def details(data: bytes, service: str) -> dict:
+    """The TXT keys of a response, and "name": the instance that is announced."""
+    out: dict = {}
+    for name, kind, start, end in _records(data):
+        if kind == PTR and name == service:
+            try:
+                out["name"] = _name(data, start)[0].split(".")[0]
+            except (ValueError, IndexError):
+                pass
+        elif kind == TXT and name.endswith("." + service):
+            while start < end:
+                length = data[start]
+                key, found, value = data[start + 1:min(start + 1 + length, end)].decode("utf-8", "replace").partition("=")
+                if found:
+                    out[key.lower()] = value
+                start += 1 + length
+    return out
 
 
 def interfaces() -> list[str]:
@@ -89,6 +118,11 @@ def _local(address: str) -> bool:
 
 def search(timeout: float = 3.0, group: tuple = GROUP, addresses: list[str] | None = None) -> list[str]:
     """Ask on every interface and collect who answers within the timeout. Returns their IP addresses, sorted."""
+    return sorted(ask(SERVICE, timeout, group, addresses), key=ipaddress.ip_address)
+
+
+def ask(service: str, timeout: float = 3.0, group: tuple = GROUP, addresses: list[str] | None = None) -> dict[str, dict]:
+    """Ask for a service; {IP address of who answered: details of the answer}."""
     sockets: list[socket.socket] = []
     problem: OSError | None = None
     try:
@@ -98,7 +132,7 @@ def search(timeout: float = 3.0, group: tuple = GROUP, addresses: list[str] | No
                 s.bind((address, 0))
                 s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(address))
                 s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 255)
-                s.sendto(query(), group)
+                s.sendto(query(service), group)
             except OSError as e:             # e.g. a VPN interface without multicast: the others still ask
                 problem = e
                 s.close()
@@ -106,7 +140,7 @@ def search(timeout: float = 3.0, group: tuple = GROUP, addresses: list[str] | No
             sockets.append(s)
         if not sockets:
             raise OSError(f"Cannot search the network: {problem or 'no network connection'}")
-        found: set[str] = set()
+        found: dict[str, dict] = {}
         start = time.monotonic()
         again = start + 1.0                  # ask twice: a UDP packet can get lost
         while (now := time.monotonic()) < start + timeout and len(found) < MAX_FOUND:
@@ -114,7 +148,7 @@ def search(timeout: float = 3.0, group: tuple = GROUP, addresses: list[str] | No
                 again = 0
                 for s in sockets:
                     try:
-                        s.sendto(query(), group)
+                        s.sendto(query(service), group)
                     except OSError:
                         pass
             for s in select.select(sockets, [], [], min(0.2, start + timeout - now))[0]:
@@ -122,9 +156,9 @@ def search(timeout: float = 3.0, group: tuple = GROUP, addresses: list[str] | No
                     data, sender = s.recvfrom(9000)
                 except OSError:              # Windows reports an earlier ICMP error here
                     continue
-                if is_answer(data) and _local(sender[0]):
-                    found.add(sender[0])
-        return sorted(found, key=ipaddress.ip_address)
+                if is_answer(data, service) and _local(sender[0]):
+                    found.setdefault(sender[0], {}).update(details(data, service))
+        return found
     finally:
         for s in sockets:
             s.close()

@@ -19,12 +19,13 @@ import webbrowser
 import zipfile
 from pathlib import Path
 
-from . import MODULE_DIR, builder, profile, ui, webdata, webjob
+from . import MODULE_DIR, builder, profile, redact, ui, webdata, webjob, webview
 
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
 LOGO = MODULE_DIR / "docs" / "assets" / "logo.png"
 MAX_BODY = 64 * 1024
 MAX_UPLOAD = 32 * 1024 * 1024
+MAX_HISTORY = 4000       # lines of earlier jobs the log of the page keeps
 ADDRESS = re.compile(r"[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?")
 SECURITY_HEADERS = (
     ("Cache-Control", "no-store"),
@@ -139,6 +140,8 @@ class Server(http.server.ThreadingHTTPServer):
         self.port = self.server_address[1]
         self.hosts = {f"127.0.0.1:{self.port}", f"localhost:{self.port}"}
         self.uploads = Path(tempfile.mkdtemp(prefix="free-shelly-ota-web-"))
+        self.private: set[tuple[str, str]] = set()     # (kind, value) a report must not show; only in memory
+        self.history: list[str] = []                   # the output of the jobs before the current one
 
     def server_close(self):
         super().server_close()
@@ -151,6 +154,24 @@ class Server(http.server.ThreadingHTTPServer):
         path = Path(tempfile.mkdtemp(dir=self.uploads)) / name
         path.write_bytes(data)
         return {"kind": kind, "name": name, "path": str(path), "size": len(data)}
+
+    def remember(self, action: str, form: dict) -> None:
+        """What of this job's form a report must not show."""
+        if form.get("password"):
+            self.private.add(("password", str(form["password"])))
+        if action in ("build", "compile") and form.get("yaml"):
+            self.private.update(webdata.yaml_secrets(Path(str(form["yaml"]))))
+
+    def keep(self, job: webjob.Job) -> None:
+        self.history = (self.history + job.lines())[-MAX_HISTORY:]
+
+    def report(self, lines: list[str]) -> dict:
+        """The log of the page: as it is ("raw") and with the user's data taken out ("lines")."""
+        lines = self.history + lines
+        names = set(profile.list_devices())
+        names |= {profile.load_profile(n).package_name for n in names}
+        clean, hidden = redact.redact(lines, list(self.private), names)
+        return {"lines": clean, "raw": lines, "hidden": hidden}
 
     @property
     def url(self) -> str:
@@ -235,17 +256,36 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except OSError as e:
             self._fail(500, str(e))
 
+    def _note_device(self, device: dict) -> None:
+        if device.get("found") and device.get("id"):
+            self.server.private.add(("device ID", str(device["id"]).rsplit("-", 1)[-1]))
+
     def _api(self, data: dict) -> None:
         jobs = self.server.jobs
         if self.path == "/api/profiles":
             return self._json(200, {"profiles": webdata.profiles()})
         if self.path == "/api/device":
             _address(data)
-            return self._json(200, webdata.read_device(data["ip"]))
+            found = webdata.read_device(data["ip"])
+            self._note_device(found)
+            return self._json(200, found)
+        if self.path == "/api/unlock":
+            _address(data)
+            password = str(data.get("password") or "")
+            if not password:
+                raise BadRequest("Give the password.")
+            self.server.private.add(("password", password))
+            return self._json(200, webdata.unlock(data["ip"], password))
+        if self.path == "/api/esphome":
+            found = webdata.find_esphome(str(data.get("id") or ""))
+            return self._json(200, found)
         if self.path == "/api/search":
             if jobs.current is not None and not jobs.current.done.is_set():
                 raise webjob.Busy("A job is running; search when it is done.")
-            return self._json(200, {"devices": webdata.find_devices()})
+            devices = webdata.find_devices()
+            for device in devices:
+                self._note_device(device)
+            return self._json(200, {"devices": devices})
         if self.path == "/api/tools":
             return self._json(200, webdata.tools())
         if self.path == "/api/esp32":
@@ -264,13 +304,23 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if not isinstance(form, dict):
                 raise BadRequest("No form.")
             password = form.get("password")
-            job = jobs.start(action, job_arguments(action, form), password=str(password) if password else None)
+            argv = job_arguments(action, form)
+            self.server.remember(action, form)
+            previous = jobs.current
+            job = jobs.start(action, argv, password=str(password) if password else None)
+            if previous is not None:
+                self.server.keep(previous)
             return self._json(200, job.state())
         job = jobs.current
         if job is None:
             return self._json(200, {"job": None})
         if self.path == "/api/job/state":
-            return self._json(200, job.state(int(data.get("since") or 0)))
+            state = job.state(int(data.get("since") or 0))
+            if job.action in webview.ACTIONS:
+                state["view"] = webview.view(job.action, job.lines(), state["done"], state["returncode"] == 0)
+            return self._json(200, state)
+        if self.path == "/api/report":
+            return self._json(200, self.server.report(job.lines()))
         if data.get("job") != job.number:      # a page from before: not the job it means
             return self._fail(409, "That job is not the current one.")
         if self.path == "/api/job/answer":

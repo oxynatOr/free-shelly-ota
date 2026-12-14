@@ -417,19 +417,33 @@ choose: `python ota.py log --replay logs/x.send.log --log-level normal`.
 python ota.py web
 ```
 
-On Windows a double-click on `web.cmd` does the same. Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: pick the model (or read it
-from the device, or search your network for it), give it your `.factory.bin`, a ZIP or your YAML to compile, connect, check, flash. It can also download Shelly's
+On Windows a double-click on `web.cmd` does the same. Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: the device, the
+firmware (your `.factory.bin`, a ZIP or your YAML to compile), connect, check, flash. It can also download Shelly's
 package (with a CA file, or without the TLS check if you tick that), start a YAML from a skeleton and show the `esp32:` block and
 partition CSV for a build made elsewhere. The address ends in a token that is new at every
 start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
-`restore`), one at a time, and the questions of `send` stay questions.
+`restore`), one at a time, and the questions of `send` stay questions. The `yes` you type on the last page answers the flash
+question; if `send` then warns about something the check did not say, it is shown first and asked again.
+
+What the page does on its own, all of it read only:
+
+- While no model is chosen it asks `192.168.33.1` every 5 seconds and now and then searches the network. It never picks a model for you.
+- On the connect step it asks the address every 5 seconds until the Shelly answers. A password field appears only if the device has one;
+  the password is kept in memory and not saved.
+- After the flash it waits until the Shelly's address stops answering, then looks for ESPHome with mDNS (`_esphomelib._tcp.local`) for
+  about three minutes. It takes only the device whose MAC ends the Shelly's ID, so your config needs `api:` and the PC has to be back in
+  your own network. "Not seen yet" does not mean that the flash failed.
+
+The log below the steps can be copied for a report. That copy, and the view with **Hide my data**, replace IP and MAC addresses, the
+device ID, folders, your own file names, Wi-Fi names, host names and the passwords the page knows with placeholders. It cannot catch
+everything: read it before you post it. **Save full log** keeps the log as it is.
 
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
 | `--port PORT` | no | any free one | Port of the page (the Shelly still downloads from port 8000) |
 | `--no-browser` | no | off | Only print the address |
 
-**Search my network** (steps 1 and 3) sends one mDNS question for `_shelly._tcp.local` on every network connection of the PC
+**Search for devices** (steps 1 and 3) sends one mDNS question for `_shelly._tcp.local` on every network connection of the PC
 and reads who answers. It finds Gen2 and later while they run Shelly's firmware, in the same network only, and a firewall can
 swallow the answers. The address field always works without it.
 

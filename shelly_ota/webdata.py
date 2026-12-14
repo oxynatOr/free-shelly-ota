@@ -15,7 +15,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint, pinout, profile, rpc, sender, skeleton
+from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint, pinout, profile, rpc, secrets_check, sender, skeleton
 
 DEVICE_PAGES = MODULE_DIR / "docs" / "devices"
 PARTITIONS = MODULE_DIR / "partitions"
@@ -44,6 +44,57 @@ def states() -> dict[str, str]:
     return found
 
 
+def category(name: str) -> str:
+    """The group of a profile in the list of the page, from its name."""
+    if "Plug" in name or name.startswith("PowerStrip"):
+        return "Plugs"
+    if "Mini" in name:
+        return "Mini"
+    if name.startswith(("Dimmer", "DuoBulb", "RGB")) or "RGB" in name:
+        return "Light"
+    if name.startswith(("HT", "Presence")):
+        return "Sensors"
+    if re.search(r"EM(G\d)?$|3EM", name):
+        return "Meters"
+    return "Relays"
+
+
+def unlock(address: str, password: str) -> dict:
+    """Whether the password opens the device: one read-only call with it."""
+    try:
+        rpc.call(address, "Sys.GetStatus", user="admin", password=password)
+    except rpc.DeviceUnreachable as e:
+        return {"ok": False, "error": str(e)}
+    except (builder.OtaError, OSError, ValueError):
+        return {"ok": False, "error": "That password was not accepted."}
+    return {"ok": True}
+
+
+def find_esphome(device_id: str) -> dict:
+    """The ESPHome device with the MAC that ends the Shelly's ID (read only, one mDNS question)."""
+    mac = str(device_id or "").rsplit("-", 1)[-1].lower()
+    if not re.fullmatch(r"[0-9a-f]{12}", mac):
+        return {"found": False}
+    for ip, info in discover.ask(discover.ESPHOME).items():
+        if str(info.get("mac", "")).lower().replace(":", "") == mac:
+            name = re.sub(r"[^A-Za-z0-9._-]", "", str(info.get("name", "")))[:63]
+            return {"found": True, "ip": ip, "name": name or "esphome"}
+    return {"found": False}
+
+
+def yaml_secrets(path: Path) -> list[tuple[str, str]]:
+    """What a report must not show of a YAML and the secrets.yaml next to it."""
+    try:
+        candidates, _ = secrets_check.collect(path)
+    except Exception:          # a broken YAML: the patterns are still there
+        return []
+    out = []
+    for name, variants in candidates.items():
+        kind = "Wi-Fi name" if "ssid" in name.lower() else "secret"
+        out.append((kind, variants[0].decode("utf-8", "replace")))
+    return out
+
+
 def profiles() -> list[dict]:
     known = states()
     out = []
@@ -58,6 +109,7 @@ def profiles() -> list[dict]:
             "page": page if (DEVICE_PAGES / f"{page}.md").is_file() else None,
             "skeleton": (pinout.PINOUT_DIR / f"{name}.yaml").is_file(),
             "beta": p.channel == "beta",
+            "category": category(name),
             "zigbee": "zigbee" in p.display_name.lower(),
         })
     return out

@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, ui
+from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, ui, webjob
 from .builder import OtaError, read_official_manifest, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
@@ -759,6 +759,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                 dl = DownloadWatch(srv.size)
                 last_sample = 0.0
                 told_cap = False
+                told_step = -1   # `ota.py web` has no live line: it gets one per 10 % while the device's log gives none
                 on_screen = session.out is ui.say
                 while not srv.served.wait(0.5):   # short steps, so Ctrl+C works at once (also on Windows)
                     if session.result == "error":
@@ -768,6 +769,9 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                         last_sample = now
                         dl.add(now, srv.bytes_sent)
                         eta = dl.eta()
+                        if webjob.active() and not session.update_seen and dl.percent() // 10 > told_step:
+                            told_step = dl.percent() // 10
+                            say(Level.normal, f"Download {dl.percent()} %")
                         if on_screen and not session.update_seen and eta is not None:   # the device's own bar wins once it shows
                             ui.live(f"Download {dl.percent()} %, about {ui.duration(eta)} left (Ctrl+C to stop)")
                         if eta is not None and now + eta > deadline:
@@ -805,6 +809,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                 if srv.served.is_set():
                     if on_downloaded is not None:
                         on_downloaded()
+                    if 0 <= told_step < 10 and not session.update_seen:
+                        say(Level.normal, "Download 100 %")   # or the page keeps showing the download
                     say(Level.normal, "The device downloaded the ZIP and installs it now.")
                 sleep(1)
                 # The device confirms with its own "update succeeded" a few seconds after the download. That is only known if
