@@ -1,4 +1,4 @@
-"""Shelly Gen1 (ESP8266, rBoot): get the official package and build an update package for Shelly's own updater.
+"""Shelly Gen1 (ESP8266, rBoot): get the official package, build an update package for Shelly's own updater, send it.
 
 Experimental. Gen1 has no ESP-IDF partition table and no RPC, so it has no profile: a model is its ID (SHPLG-S, the
 `type` of `http://<device>/shelly`) and the partition CSV of the gen1_ota component. Image conversion and the package
@@ -7,16 +7,22 @@ itself come from the tools in experimental/gen1, which also run on their own.
 
 from __future__ import annotations
 
+import base64
 import datetime as dt
 import hashlib
 import importlib.util
 import json
+import re
+import socket
 import sys
+import time
 import urllib.request
 import zipfile
 from pathlib import Path
+from typing import Callable
 
 from . import MODULE_DIR
+from . import sender
 from .builder import OtaError
 
 GEN1_DIR = MODULE_DIR / "experimental" / "gen1"
@@ -46,6 +52,17 @@ MODELS = {
     "SHDM-1": ("Shelly Dimmer", "b9a5fc22c1bdf9bada0c720dac90075f909a0cc6db73c01bb3af871e15321a99"),
     "SHDM-2": ("Shelly Dimmer 2", "6d2974aa2a8fc41b9238fb7c4332e707b696c32f78d299c72de543b29077485e"),
 }
+# "name" in the manifest of each official package: it says which model a package is for
+MANIFEST_NAMES = {
+    "switch1": "SHSW-1", "switch1pm": "SHSW-PM", "switch25": "SHSW-25", "shelly-plug-s": "SHPLG-S", "switch": "SHSW-21",
+    "switch1l": "SHSW-L", "shelly-plug-u1": "SHPLG-U1", "shelly-plug2": "SHPLG2-1", "ix3": "SHIX3-1", "uni": "SHUNI-1",
+    "shellyem": "SHEM", "shellyem3": "SHEM-3", "rgbw2": "SHRGBW2", "bulb": "SHBLB-1", "color-bulb": "SHCB-1",
+    "bulbduo": "SHBDUO-1", "bulb6w": "SHVIN-1", "dimmer": "SHDM-1", "dimmer-l51": "SHDM-2",
+}
+AP_IP = "192.168.4.1"   # ESPHome on its own `wifi: ap:` network
+ESPHOME_PORT = 8267     # where gen1_ota listens: the sign that ESPHome runs
+STOCK_AFTER = 90        # s after the download; a stock firmware that still (or again) answers then was not replaced
+SETTLE = 15             # s ESPHome has to stay up: gen1_ota confirms the boot after 10 s, before that rBoot may fall back
 # ESPHome with gen1_ota has run on a real device of these models (docs/devices)
 ON_HARDWARE = ("SHSW-1", "SHSW-PM", "SHSW-25", "SHPLG-S")
 
@@ -193,3 +210,145 @@ def build_package(name: str, image: bytes, official: Path, output: Path, write_b
     output.parent.mkdir(parents=True, exist_ok=True)
     tool.write_zip(output, manifest, files)
     return manifest["build_id"]
+
+
+def read_package(name: str, path: Path) -> dict:
+    """The manifest of a package made by `gen1 build`, after checking that it is whole and meant for this model."""
+    try:
+        with zipfile.ZipFile(path) as zf:
+            manifest = json.loads(zf.read("manifest.json"))
+            fw = manifest["parts"]["fw"]
+            image = zf.read(fw["src"])
+            stored = all(i.compress_type == zipfile.ZIP_STORED for i in zf.infolist())
+    except (OSError, KeyError, ValueError, zipfile.BadZipFile) as e:
+        raise OtaError(f"{path} is not a Gen1 package of `gen1 build`: {e}") from e
+    if manifest.get("platform") != "esp8266" or not str(manifest.get("build_id", "")).startswith("gen1-ota/"):
+        raise OtaError(f"{path} is not a Gen1 package of `gen1 build` (platform or build id).")
+    made_for = MANIFEST_NAMES.get(manifest.get("name"))
+    if made_for != name:
+        raise OtaError(f"{path.name} is a package for {made_for or repr(manifest.get('name'))}, not for {name}.")
+    if not stored:
+        raise OtaError(f"{path.name} is compressed: Shelly's updater rejects that. Build it again.")
+    if hashlib.sha1(image).hexdigest() != fw.get("cs_sha1") or len(image) != fw.get("size"):
+        raise OtaError(f"{path.name} is damaged: the app does not match its checksum in the manifest.")
+    return manifest
+
+
+def stock_get(ip: str, path: str, user: str | None = None, password: str | None = None, timeout: float = 10) -> dict:
+    """A JSON answer of the Gen1 stock firmware. OSError or ValueError if there is none."""
+    request = urllib.request.Request(f"http://{ip}{path}")
+    if password:
+        login = base64.b64encode(f"{user or 'admin'}:{password}".encode()).decode()
+        request.add_header("Authorization", "Basic " + login)
+    with urllib.request.urlopen(request, timeout=timeout) as reply:
+        return json.loads(reply.read())
+
+
+def esphome_answers(host: str, port: int, timeout: float = 2) -> bool:
+    """True if gen1_ota greets with its 16 random bytes: that needs a running main loop, an open port alone does not.
+
+    The receiver then waits 5 s for a request that does not come, and does nothing else meanwhile: ask only as often
+    as needed.
+    """
+    try:
+        with socket.create_connection((host, port), timeout=timeout) as s:
+            s.settimeout(8)        # it may still be waiting on the question before
+            got = b""
+            while len(got) < 16:
+                chunk = s.recv(16 - len(got))
+                if not chunk:
+                    return False
+                got += chunk
+            return True
+    except OSError:
+        return False
+
+
+def esphome_hosts(path: Path, ip: str, given: str | None) -> list[str]:
+    """Where ESPHome may show up: the address given, else the device's old one, ESPHome's own network and the name in the file name."""
+    if given:
+        return [given]
+    named = re.match(r".+-gen1-(.+)-\d{8}\.zip$", path.name)
+    return [ip, AP_IP] + ([f"{named.group(1)}.local"] if named else [])
+
+
+def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHOME_PORT, get=stock_get, is_open=esphome_answers,
+                    clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> tuple[str, str]:
+    """After the download: ("esphome", host), ("stock", ip) or ("unknown", "")."""
+    start = clock()
+    went_away = False
+    while clock() - start < wait:
+        for host in hosts:
+            if is_open(host, port):
+                sleep(SETTLE)
+                if is_open(host, port):
+                    return "esphome", host
+        try:
+            get(ip, "/shelly", timeout=3)
+        except (OSError, ValueError):
+            went_away = True
+        else:
+            # Right after the download the stock still answers while it writes: only a comeback, or a long while, counts
+            if went_away or clock() - start >= STOCK_AFTER:
+                return "stock", ip
+        sleep(3)
+    return "unknown", ""
+
+
+def send(name: str, path: Path, ip: str, *, host: str | None = None, port: int = 8000, user: str | None = None,
+         password: str | None = None, esphome_host: str | None = None, timeout: float = 300, wait: float = 180,
+         assume_yes: bool = False, dry_run: bool = False, say: Callable[[str], None] = print,
+         ask: Callable[[str], str] = input, get=stock_get, is_open=esphome_answers) -> None:
+    """Hand the package to Shelly's updater and say what runs afterwards. OtaError unless ESPHome does."""
+    manifest = read_package(name, path)
+    try:
+        info = get(ip, "/shelly")
+    except (OSError, ValueError) as e:
+        if is_open(ip, ESPHOME_PORT):
+            raise OtaError(f"{ip} already runs ESPHome with gen1_ota: update it with experimental/gen1/tools/gen1_ota.py "
+                           "push, this command is for Shelly's updater.") from e
+        raise OtaError(f"No answer from a Shelly at {ip}: {e}. On its own network the address is {sender.DEFAULT_IP}.") from e
+    if info.get("type") != name:
+        raise OtaError(f"The device at {ip} is a {info.get('type') or 'Gen2 or newer Shelly'}, not a {name}. Nothing was sent.")
+    say(f"Device {ip}: {name}, fw {info.get('fw')}")
+    if info.get("auth") and not password:
+        raise OtaError("The device has a password set: use --user and --password.")
+    host = host or sender.local_ip_for(ip)
+    say(f"ZIP: {path.name} (build id {manifest['build_id']})")
+    boot = manifest["parts"].get("boot", {}).get("update")
+    if boot:
+        say("WARNING: this package rewrites the bootloader at 0x0. Keep the power on; a loss then needs UART.")
+    say("WARNING: ESPHome does not take over the Shelly's Wi-Fi settings: it uses the ones of your config.")
+    if dry_run:
+        say("Dry run: nothing was sent.")
+        return
+    server = sender.FileServer(path, port)
+    try:
+        if not assume_yes and ask("Type 'yes' to flash this device: ").strip().lower() != "yes":
+            raise OtaError("Cancelled.")
+    except BaseException:
+        server.httpd.server_close()
+        raise
+    server.start()
+    try:
+        try:
+            reply = get(ip, f"/ota?url={server.url(host)}", user, password, timeout=30)
+        except (OSError, ValueError) as e:
+            raise OtaError(f"The device did not take the update request: {e}") from e
+        say(f"Device accepted the request: {reply.get('status', reply)}")
+        if not server.served.wait(timeout):
+            raise OtaError(f"The device did not download the ZIP within {timeout:.0f} s. Check that it can reach "
+                           f"{host}:{server.port} (firewall, network).")
+        say(f"The device downloaded the ZIP. Waiting up to {wait:.0f} s to see what starts; do not cut the power.")
+        state, where = wait_for_result(ip, esphome_hosts(path, ip, esphome_host), wait, get=get, is_open=is_open)
+    finally:
+        server.stop()
+    if state == "esphome":
+        say(f"Done: ESPHome is running at {where}.")
+    elif state == "stock":
+        raise OtaError("The stock firmware answers again: ESPHome did not start and the device fell back, or the update was "
+                       "not written. If it comes back again and again, see --write-boot in docs/commands.md#gen1.")
+    else:
+        raise OtaError("Not confirmed: neither ESPHome nor the stock firmware answered this PC. This is normal if ESPHome "
+                       "joined a network this PC is not on. Look for it in your router; if its Wi-Fi fails it opens the "
+                       "network of `wifi: ap:`.")
