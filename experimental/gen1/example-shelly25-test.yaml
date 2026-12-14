@@ -1,0 +1,95 @@
+# Test image for the Shelly 2.5 (Gen1, SHSW-25): two interlocked relays, inputs, button, LED, meter, temperature. Pins from the ESPHome device page, not tried on a real 2.5.
+# Keep the meter's irq_pin: the sources warn of overheating without it. The meter values are uncalibrated.
+esphome:
+  name: shelly25-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shelly25-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHSW-25-stock.csv
+
+switch:
+  - platform: gpio
+    id: relay1
+    name: "Relay 1"
+    pin: GPIO4
+    restore_mode: ALWAYS_OFF
+    interlock: [relay1, relay2]   # a roller shutter must never get both
+    interlock_wait_time: 300ms
+  - platform: gpio
+    id: relay2
+    name: "Relay 2"
+    pin: GPIO15
+    restore_mode: ALWAYS_OFF
+    interlock: [relay1, relay2]   # a roller shutter must never get both
+    interlock_wait_time: 300ms
+  - platform: gpio
+    name: "LED"
+    pin:
+      number: GPIO0
+      inverted: true
+    restore_mode: ALWAYS_OFF
+
+binary_sensor:
+  - platform: gpio
+    name: "Input 1"
+    pin:
+      number: GPIO13
+    filters:
+      - delayed_on_off: 50ms
+  - platform: gpio
+    name: "Input 2"
+    pin:
+      number: GPIO5
+    filters:
+      - delayed_on_off: 50ms
+  - platform: gpio
+    name: "Button"
+    pin:
+      number: GPIO2
+      mode: INPUT_PULLUP
+      inverted: true
+    filters:
+      - delayed_on_off: 50ms
+
+i2c:
+  sda: GPIO12
+  scl: GPIO14
+
+sensor:
+  - platform: ade7953_i2c
+    irq_pin: GPIO16   # MUST stay set: without it the device can overheat
+    voltage:
+      name: "Voltage"
+    active_power_a:
+      name: "Power A (raw)"
+    active_power_b:
+      name: "Power B (raw)"
+    update_interval: 10s
+  - platform: adc
+    pin: A0
+    name: "Temperature ADC raw"
+    update_interval: 10s

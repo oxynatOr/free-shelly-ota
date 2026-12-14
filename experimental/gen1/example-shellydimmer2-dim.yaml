@@ -1,0 +1,55 @@
+# Dimming image for the Shelly Dimmer 2 (Gen1, SHDM-2). NOT tried by anyone here. Mains device: read the device page first.
+esphome:
+  name: shellydimmer2-dim
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 0   # UART0 belongs to the dimmer's STM
+
+wifi:
+  ap:
+    ssid: "shellydimmer2-dim"
+    password: !secret ap_password   # at least 8 characters
+
+# No embedded web page (the image would be too large): the page at http://192.168.4.1 (user admin) loads its look from the
+# internet. Without internet on your PC use the REST calls on the device page.
+web_server:
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHDM-2-stock.csv
+
+# SECOND step, only after a clean round trip with the passive image. `update: true` writes a community firmware
+# (jamesturton/shelly-dimmer-stm32, GPL-3.0, downloaded when you build) onto the dimmer's STM.
+uart:
+  tx_pin: GPIO1
+  rx_pin: GPIO3
+  baud_rate: 115200
+
+light:
+  - platform: shelly_dimmer
+    name: "Light"
+    restore_mode: ALWAYS_OFF
+    max_brightness: 500   # half of the range, for a test
+    firmware:
+      version: "51.6"
+      update: true
+
+binary_sensor:
+  - platform: gpio
+    name: "Input GPIO12"
+    pin: GPIO12
+  - platform: gpio
+    name: "Input GPIO14"
+    pin: GPIO14
