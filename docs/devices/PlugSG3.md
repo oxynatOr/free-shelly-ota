@@ -198,7 +198,50 @@ the update target slot. Command reference: [Commands](../commands.md).
   ESPHome OTAs.
 - **Loader seen.** 1.0.2, also on a plug shipped with 1.7.5 and updated to 2.2.0 by Shelly ([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)). The 1.0.9 package replaced it.
 - **Relay.** After the first flash it may only switch after a power cycle (about 5 seconds were enough).
-- **Voltage.** Read about 20 V low on one report: calibrate the BL0942 values against a meter.
+- **Voltage and power read low** with ESPHome's default references (about 11 %, some 20 V at 230 V). Use the factory calibration of your
+  plug (below) and compare with a meter.
+
+  <details>
+  <summary>Factory calibration from the plug (<a href="https://github.com/oxynatOr/free-shelly-ota/issues/197">#197</a>, thanks to <a href="https://github.com/pdvalck">pdvalck</a>)</summary>
+
+  Shelly stores the calibration of each plug as JSON at `0x7f1000`, in the `shelly` partition. A package built with Shelly's partition
+  table leaves it in place, so ESPHome can read it. Add this to your config, press the button and read the log:
+
+  ```yaml
+  esphome:
+    includes:
+      - <esp_flash.h>
+
+  button:
+    - platform: template
+      name: Dump calibration
+      on_press:
+        - lambda: |-
+            char buf[257] = {0};
+            if (esp_flash_read(nullptr, buf, 0x7f1000, 256) != ESP_OK)
+              return;
+            for (auto &c : buf)
+              if (c == '\xff')
+                c = 0;
+            ESP_LOGI("calib", "%s", buf);
+  ```
+
+  Divide 10^11 by each scale of `scales0`:
+
+  | ESPHome (`bl0942`) | From | Example (one plug) |
+  | --- | --- | --- |
+  | `voltage_reference` | 10^11 / `voltage_scale` | 14164.54 |
+  | `current_reference` | 10^11 / `current_scale` | 249673.03 |
+  | `power_reference` | 10^11 / `apower_scale` | 553.10 |
+
+  - Leave `energy_reference` unset: ESPHome derives it from `power_reference`, and the result matches `aenergy_scale`.
+  - The factor 10^11 is not documented by Shelly. It fits the measurements of [pdvalck](https://github.com/pdvalck) (multimeter and a
+    hair dryer) and the values measured on a [Plug M Gen3](PlugMG3.md#notes-for-this-device).
+  - The values differ from plug to plug: read your own.
+  - With a flash backup, [`ota.py calib`](../commands.md#calib) does the conversion for you.
+  - Post only this JSON, not a dump of the whole partition.
+
+  </details>
 - **Check it.** Look for `Boot: cur ... update? 1` in the `--watch` log.
 
 <details>
