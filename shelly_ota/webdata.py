@@ -198,12 +198,21 @@ def kind_of(data: bytes) -> str:
     raise ValueError("This is not a factory image (.factory.bin), app image (.ota.bin) or Shelly package (.zip).")
 
 
+# Windows opens these as devices, whatever the extension: a file of that name cannot be written
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}
+
+
+def reserved(stem: str) -> bool:
+    return stem.split(".")[0].strip().lower() in RESERVED
+
+
 def safe_name(name: str, kind: str) -> str:
     suffix = ".zip" if kind == "zip" else ".bin"
     stem = re.sub(r"[^A-Za-z0-9._-]", "_", Path(name.replace("\\", "/")).name)
     if not stem.lower().endswith(suffix):
         raise ValueError(f"The content is a {suffix} file, the name {name!r} is not.")
-    return stem[:-len(suffix)].lstrip(".-")[:80] + suffix if stem[:-len(suffix)].lstrip(".-") else "upload" + suffix
+    base = stem[:-len(suffix)].lstrip(".-")[:80]
+    return base + suffix if base and not reserved(base) else "upload" + suffix
 
 
 def package_summary(path: Path, name: str) -> dict:
@@ -267,7 +276,7 @@ def start_skeleton(name: str, folder, file_name) -> dict:
     """Write the skeleton config and the CSVs into a folder. An existing YAML is never replaced."""
     target = _folder(folder)
     stem = re.sub(r"\.ya?ml$", "", str(file_name or ""), flags=re.I)
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,60}", stem) or stem.lower() == "secrets":
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._ -]{0,60}", stem) or stem.lower() == "secrets" or reserved(stem):
         raise ValueError("Give a simple file name, for example my-plug.")
     text = pinout.skeleton_for(profile.load_profile(name))
     yaml = target / f"{stem}.yaml"

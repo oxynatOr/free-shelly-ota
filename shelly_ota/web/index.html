@@ -472,7 +472,7 @@ let profiles = [];
 /* after: what is watched once the Shelly has the package ({phase, id, name, ip, confirmed, tries}) */
 const S = { step: -1, device: null, ack: false, ip: DEFAULT_IP, mode: "bin", cat: "All", app: null, factory: null, zip: null,
             summary: null, yaml: "", compileYaml: "", folder: "", skeletonName: "", tag: "", cafile: "", connected: null,
-            checked: false, exists: false, fix: null, port: "", checkWarnings: [], after: null, ver: "" };
+            checked: false, exists: false, fix: null, port: "", checkWarnings: [], after: null, dev: null };
 let password = "";          // never stored
 let typed = "";             // the "yes" on the last step
 let locked = false;         // the device on step 3 wants its password
@@ -531,11 +531,14 @@ const running = () => job && !job.done;
 const flashing = () => running() && job.action === "flash";
 const watching = () => !!S.after && (S.after.phase === "restart" || S.after.phase === "search");
 const cached = () => !!(selected() && selected().cached);
-/* the firmware of the chosen Shelly, once it was read: it decides which of Shelly's packages fits */
+/* the firmware of the chosen Shelly, once it was read: it decides which of Shelly's packages fits.
+   S.dev is the device the user pressed "This one" on (or connected to). Without it only a single found device of that model
+   counts: with two of one model the page does not guess. */
 function deviceVersion() {
-  const d = S.connected || seen.find(d => d.found && d.matches.includes(S.device));
-  if (d) S.ver = d.ver;
-  return S.ver;
+  if (S.connected) return S.connected.ver;
+  if (S.dev) return S.dev.ver;
+  const same = seen.filter(d => d.found && d.matches.includes(S.device));
+  return same.length === 1 ? same[0].ver : "";
 }
 let asksFor = "";           // the model and firmware the list of profiles was made for
 const clean = v => v.trim().replace(/^"|"$/g, "");
@@ -718,7 +721,7 @@ function renderModels() {
 function choose(name) {
   if (name !== S.device) {                      // what was said about the other model no longer counts
     for (const id of ["connect-result", "check-result", "flash-result", "fix-error", "upload-error"]) $(id).hidden = true;
-    Object.assign(S, { device: name, ver: "", ack: false, zip: null, summary: null, connected: null, checked: false, exists: false, fix: null });
+    Object.assign(S, { device: name, dev: null, ack: false, zip: null, summary: null, connected: null, checked: false, exists: false, fix: null });
     $("download-box").open = false;
   }
   save(); render();
@@ -755,7 +758,7 @@ function heroes(d) {
       const b = el("button", undefined, "btn small" + (on ? "" : " primary"));
       b.type = "button";
       b.append(on ? icon("check") : "", on ? "Selected" : "This one");
-      b.onclick = () => { S.ip = d.ip; $("ip2").value = d.ip; choose(name); };
+      b.onclick = () => { S.ip = d.ip; $("ip2").value = d.ip; choose(name); S.dev = { ip: d.ip, ver: d.ver }; save(); render(); };
       h.append(b);
     }
     return h;
@@ -934,13 +937,17 @@ function timeLeft(percent) {
   return seconds < 60 ? "about " + Math.max(5, Math.round(seconds / 5) * 5) + " s left" : "about " + Math.round(seconds / 60) + " min left";
 }
 
-/* seconds the download has stood still (0: it moves, or it is not in the phase where that matters) */
+/* seconds the download has stood still (0: it moves, or it is not in the phase where that matters).
+   A web job reports every 10 %, so a slow link needs minutes for one step: the page only speaks up when the wait is
+   three times as long as the step before, and never under a minute. */
 let moved = null;
 function stalledFor(view) {
   if (!job || !view || view.at !== 1 || view.percent === null || view.percent >= 100) { moved = null; return 0; }
   const now = Date.now();
-  if (!moved || moved.job !== job.number || moved.percent !== view.percent) moved = { job: job.number, percent: view.percent, at: now };
-  return Math.floor((now - moved.at) / 1000);
+  if (!moved || moved.job !== job.number || moved.percent !== view.percent)
+    moved = { job: job.number, percent: view.percent, at: now, step: moved && moved.job === job.number ? (now - moved.at) / 1000 : 0 };
+  const waited = Math.floor((now - moved.at) / 1000);
+  return waited >= Math.max(60, 3 * moved.step) ? waited : 0;
 }
 
 function renderFlash(p) {
@@ -1123,7 +1130,7 @@ async function connect(quiet) {
   const d = await readDevice(ip);
   if (!quiet) busy = false;
   if (quiet && (S.step !== 2 || ip !== ($("ip2").value.trim() || DEFAULT_IP))) return;
-  S.ip = ip; S.checked = false; S.connected = null; S.fix = null; locked = false;
+  S.ip = ip; S.checked = false; S.connected = null; S.dev = null; S.fix = null; locked = false;
   const out = $("connect-result");
   out.hidden = true;
   if (d.gen1) note(out, "bad", gen1Text(d.gen1));
@@ -1136,7 +1143,7 @@ async function connect(quiet) {
 }
 
 function connected(d) {
-  S.connected = d; locked = false;
+  S.connected = d; S.dev = { ip: S.ip, ver: d.ver }; locked = false;
   note($("connect-result"), "ok", "Connected: " + d.app + ", firmware " + d.ver + (d.auth ? ". Unlocked." : "."), d.id);
 }
 
@@ -1340,7 +1347,7 @@ async function finished() {
       watchAfter();
     } else note($("flash-result"), "bad", job.cancelled ? "Cancelled: the device did not get the whole package. See that it still answers, then run the check again." : "Not flashed. Read the message, then run the check again.", job.cancelled ? "" : errorText());
   } else if (job.action === "restore") {
-    S.checked = false; S.connected = null;
+    S.checked = false; S.connected = null; S.dev = null;      // the firmware changed: its version is read again
     if (ok) {
       S.fix = null; S.step = 2;
       note($("connect-result"), "ok", "Shelly's firmware was sent and the device restarts with it. It may be in its own Wi-Fi under 192.168.33.1 (with the password that Wi-Fi had before), or have another address now (\"Search my network\" finds it).");
@@ -1477,7 +1484,7 @@ $("search-net0").onclick = () => { $("read-result").hidden = true; searchNetwork
 $("search-net2").onclick = () => searchNetwork(2);
 $("search").oninput = () => renderModels();
 $("ip0").oninput = () => { seen = []; heroesFor = ""; $("read-result").hidden = true; render(); };
-$("ip2").oninput = () => { S.ip = $("ip2").value.trim(); S.connected = null; S.checked = false; locked = false; $("connect-result").hidden = true; save(); render(); };
+$("ip2").oninput = () => { S.ip = $("ip2").value.trim(); S.connected = null; S.dev = null; S.checked = false; locked = false; $("connect-result").hidden = true; save(); render(); };
 $("ack").onchange = e => { S.ack = e.target.checked; save(); render(); };
 for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).onclick = () => {
   if (S.mode !== mode) { Object.assign(S, { mode, zip: null, summary: null, checked: false, exists: false }); $("upload-error").hidden = true; }

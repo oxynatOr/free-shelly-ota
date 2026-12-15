@@ -10,7 +10,8 @@ import re
 
 # never private: every Shelly has this address in its own Wi-Fi, and these point at no network
 PUBLIC_IPS = {"192.168.33.1", "127.0.0.1", "0.0.0.0", "255.255.255.255"}
-MIN_KNOWN = 4
+MIN_KNOWN = 2           # a single character would hide every letter of the log
+WHOLE_WORD = 4          # a shorter value is only replaced where it stands alone ("ab" inside "table" stays)
 
 _PATTERNS = (
     ("token", re.compile(r"(?<=token=)[\w-]+")),
@@ -44,6 +45,7 @@ def redact(lines: list[str], known: list[tuple[str, str]] = (), plain_names: set
     plain = {n.lower() for n in plain_names} | {"manifest", "secrets", "app", "boot", "bootloader", "firmware", "package"}
     # longest first, so that a value inside another one does not leave a rest behind
     exact = sorted(((k, v) for k, v in known if len(v) >= MIN_KNOWN), key=lambda kv: -len(kv[1]))
+    alone = {v: re.compile(r"(?<![\w])" + re.escape(v) + r"(?![\w])") for _, v in exact if len(v) < WHOLE_WORD}
 
     def hide(kind: str, value: str) -> str:
         found.setdefault(kind, set()).add(value.lower())
@@ -52,7 +54,9 @@ def redact(lines: list[str], known: list[tuple[str, str]] = (), plain_names: set
     out = []
     for line in lines:
         for kind, value in exact:
-            line = line.replace(value, hide(kind, value)) if value in line else line
+            if value not in line:
+                continue
+            line = alone[value].sub(lambda m, k=kind, v=value: hide(k, v), line) if value in alone else line.replace(value, hide(kind, value))
         for kind, pattern in _PATTERNS:
             line = pattern.sub(lambda m: _replace(m, kind, hide), line)
         line = _FILE.sub(lambda m: m[0] if m[1].lower() in plain else hide("file name", m[1]) + "." + m[2], line)

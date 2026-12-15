@@ -49,7 +49,15 @@ class RedactTests(unittest.TestCase):
         lines, hidden = redact.redact(["password s3cretpass, again s3cretpass", "10.0.0.1 and 10.0.0.2"],
                                       [("password", "s3cretpass"), ("secret", "ab")])
         self.assertEqual(lines[0], "password <password>, again <password>")
-        self.assertEqual(hidden, {"password": 1, "IP address": 2})       # "ab" is too short to replace safely
+        self.assertEqual(hidden, {"password": 1, "IP address": 2})       # "ab" stands nowhere in these lines
+
+    def test_short_secrets_go_too_but_only_where_they_stand_alone(self):
+        lines, hidden = redact.redact(["pass abc, table and abc.", "x"], [("password", "abc"), ("secret", "x")])
+        self.assertEqual(lines, ["pass <password>, table and <password>.", "x"])        # one letter is never taken out
+        self.assertEqual(hidden, {"password": 1})
+
+    def test_short_value_inside_a_word_stays(self):
+        self.assertEqual(redact.redact(["tablet"], [("password", "tab")])[0], ["tablet"])
 
     def test_versions_and_sizes_stay(self):
         line = "Shelly 2.0.1 (20260101-120000/2.0.1-g1234abc), 1234567 bytes, Update 40 %"
@@ -213,6 +221,55 @@ class PackageForTheDeviceTests(unittest.TestCase):
         rows = {r["name"]: r for r in webdata.profiles("RGBCCTBulbG3", "1.8.99")}
         self.assertEqual(rows["RGBCCTBulbG3"]["from_version"], "1.8.99")
         self.assertIsNone(rows["DuoBulbG3"]["from_version"])
+
+
+class RealMessagesTests(unittest.TestCase):
+    """The page reads the check from what `send` says: run the real sender, so a reworded message cannot go unnoticed."""
+
+    def check(self, **fake):
+        with tempfile.TemporaryDirectory() as tmp:
+            package = made_up_package(Path(tmp))
+            shelly = FakeShelly(**{"ver": "2.2.0", **fake})        # 2.2.0: the layout the DuoBulbG3 profile is for
+            self.addCleanup(shelly.addCleanup)
+            log = []
+            try:
+                sender.send(profile.load_profile("DuoBulbG3"), package, shelly.addr, port=0, dry_run=True, out=log.append,
+                            level=sender.Level.normal, timeout=10, sleep=lambda seconds: None)
+                passed = True
+            except Exception as e:                      # the same text the job prints as "Error: ..."
+                log.append(f"Error: {e}")
+                passed = False
+        return webview.check_rows(log, True, passed), log
+
+    def test_a_passing_check_marks_the_rows_it_reached(self):
+        rows, log = self.check(reach="ok")
+        self.assertEqual([r["state"] for r in rows][:3], ["ok", "ok", "ok"], log)
+        self.assertEqual(rows[4]["state"], "ok", log)
+
+    def test_a_device_that_cannot_reach_this_pc_fails_the_reach_row(self):
+        rows, log = self.check(reach="blocked")
+        self.assertEqual(rows[4]["state"], "bad", log)
+
+    def test_an_old_firmware_fails_the_layout_row(self):
+        rows, log = self.check(ver="2.0.1")
+        self.assertEqual([r["state"] for r in rows][:2], ["ok", "bad"], log)
+
+    def test_the_wrong_device_fails_the_first_row(self):
+        rows, log = self.check(app="S1G3")
+        self.assertEqual(rows[0]["state"], "bad", log)
+
+    def test_a_device_with_a_password_fails_the_first_row(self):
+        rows, log = self.check(auth_en=True)
+        self.assertEqual(rows[0]["state"], "bad", log)
+
+
+class NamesTests(unittest.TestCase):
+    def test_windows_device_names_are_no_file_names(self):
+        self.assertEqual(webdata.safe_name("nul.bin", "app"), "upload.bin")
+        self.assertEqual(webdata.safe_name("COM1.zip", "zip"), "upload.zip")
+        self.assertEqual(webdata.safe_name("my-build.bin", "app"), "my-build.bin")
+        with self.assertRaises(ValueError):
+            webdata.start_skeleton("PlugSG3", str(Path(tempfile.gettempdir())), "con")
 
 
 if __name__ == "__main__":

@@ -14,6 +14,7 @@ import re
 import secrets
 import shutil
 import tempfile
+import threading
 import urllib.parse
 import webbrowser
 import zipfile
@@ -142,6 +143,7 @@ class Server(http.server.ThreadingHTTPServer):
         self.uploads = Path(tempfile.mkdtemp(prefix="free-shelly-ota-web-"))
         self.private: set[tuple[str, str]] = set()     # (kind, value) a report must not show; only in memory
         self.history: list[str] = []                   # the output of the jobs before the current one
+        self._lock = threading.Lock()                  # history and private: several requests run at once
 
     def server_close(self):
         super().server_close()
@@ -158,19 +160,27 @@ class Server(http.server.ThreadingHTTPServer):
     def remember(self, action: str, form: dict) -> None:
         """What of this job's form a report must not show."""
         if form.get("password"):
-            self.private.add(("password", str(form["password"])))
+            self.hide(("password", str(form["password"])))
         if action in ("build", "compile") and form.get("yaml"):
-            self.private.update(webdata.yaml_secrets(Path(str(form["yaml"]))))
+            self.hide(*webdata.yaml_secrets(Path(str(form["yaml"]))))
+
+    def hide(self, *values: tuple[str, str]) -> None:
+        with self._lock:
+            self.private.update(values)
 
     def keep(self, job: webjob.Job) -> None:
-        self.history = (self.history + job.lines())[-MAX_HISTORY:]
+        lines = job.lines()
+        with self._lock:
+            self.history = (self.history + lines)[-MAX_HISTORY:]
 
     def report(self, lines: list[str]) -> dict:
         """The log of the page: as it is ("raw") and with the user's data taken out ("lines")."""
-        lines = self.history + lines
+        with self._lock:
+            lines = self.history + lines
+            private = list(self.private)
         names = set(profile.list_devices())
         names |= {profile.load_profile(n).package_name for n in names}
-        clean, hidden = redact.redact(lines, list(self.private), names)
+        clean, hidden = redact.redact(lines, private, names)
         return {"lines": clean, "raw": lines, "hidden": hidden}
 
     @property
@@ -258,7 +268,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
 
     def _note_device(self, device: dict) -> None:
         if device.get("found") and device.get("id"):
-            self.server.private.add(("device ID", str(device["id"]).rsplit("-", 1)[-1]))
+            self.server.hide(("device ID", str(device["id"]).rsplit("-", 1)[-1]))
 
     def _api(self, data: dict) -> None:
         jobs = self.server.jobs
@@ -274,7 +284,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
             password = str(data.get("password") or "")
             if not password:
                 raise BadRequest("Give the password.")
-            self.server.private.add(("password", password))
+            self.server.hide(("password", password))
             return self._json(200, webdata.unlock(data["ip"], password))
         if self.path == "/api/esphome":
             found = webdata.find_esphome(str(data.get("id") or ""))
