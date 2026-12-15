@@ -342,7 +342,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
       <!-- 3 Connect -->
       <section data-step="2" hidden>
         <h1>Join the Shelly's Wi-Fi</h1>
-        <p class="lead">Connect this PC to the network <b>Shelly…</b> in your Wi-Fi settings, or enter the Shelly's address in your own network. This page stays open while you switch.</p>
+        <p class="lead">Connect this PC to the network <b>Shelly…</b> in your Wi-Fi settings, or enter the Shelly's address in your own network. This page stays open while you switch. If that Wi-Fi asks for a password, it is the one it had before: a Shelly keeps it, also after "Send Shelly's firmware". If you do not know it, a factory reset of the Shelly (see its manual) clears its settings.</p>
         <div id="zigbee" class="note warn" hidden><svg><use href="#i-alert"/></svg><div>The Zigbee firmware has no Wi-Fi. Give it one over Bluetooth first, in a terminal:<pre>python ota.py ble wifi MyNetwork -</pre>Then enter the address it prints.</div></div>
         <div class="link" aria-hidden="true">
           <div class="node"><div><svg><use href="#i-pc"/></svg></div>This PC</div><div class="wire" id="wire"></div>
@@ -1343,7 +1343,7 @@ async function finished() {
     S.checked = false; S.connected = null;
     if (ok) {
       S.fix = null; S.step = 2;
-      note($("connect-result"), "ok", "Shelly's firmware was sent. The device erased its settings: it may be in its own Wi-Fi under 192.168.33.1, or have another address now (\"Search my network\" finds it).");
+      note($("connect-result"), "ok", "Shelly's firmware was sent and the device restarts with it. It may be in its own Wi-Fi under 192.168.33.1 (with the password that Wi-Fi had before), or have another address now (\"Search my network\" finds it).");
     } else { $("fix-error").textContent = errorText(); $("fix-error").hidden = false; }
   }
   save();
