@@ -20,6 +20,10 @@ It turns your ESPHome firmware into an update the Shelly accepts, and sends it o
 
 Installing runs over the network, no soldering. A UART adapter is only your safety net if a flash goes wrong.
 
+Shelly Gen1 (ESP8266) is experimental and has its own guide: [`experimental/gen1/INSTALL.md`](experimental/gen1/INSTALL.md).
+
+Prefer clicking to typing? `python ota.py web` (on Windows, double-click `web.cmd`) starts a flash assistant in the browser on this PC. It is experimental: tried against a simulated device only, not on a real one. See [`web`](docs/commands.md#web).
+
 > [!WARNING]
 > **Experimental.** The whole chain is confirmed on real devices only where the table below shows ✅.
 >
@@ -35,7 +39,7 @@ You need a Shelly of a supported model on **Shelly's own firmware**, **Python 3.
 
 **Download.** Get the [latest release](https://github.com/oxynatOr/free-shelly-ota/releases) (*Source code (zip)*) and unpack it, or run `git clone https://github.com/oxynatOr/free-shelly-ota`, then `pip install -r requirements.txt`.
 
-**1. Write your ESPHome config.** It must use Shelly's partition table and offset: copy `partitions/<Profile>-stock.csv` next to your YAML (on Shelly 2.2.0 or later many devices need the second CSV their device page names) and set `CONFIG_PARTITION_TABLE_OFFSET` to the value on the device page. Without it `build` refuses; it checks the partition table, not the rest of your config. The exact YAML is in the [guide, step 5](docs/guide.md#5-write-the-esphome-config).
+**1. Write your ESPHome config.** It must use Shelly's partition table and offset: copy `partitions/<Profile>-stock.csv` next to your YAML and set `CONFIG_PARTITION_TABLE_OFFSET` to the value on the device page. On Shelly 2.2.0 or later many devices have a second table, `partitions/<Profile>-stock-<version>.csv`, that the device page names; use the one that matches the firmware on your device. `build` takes the flash layout from the table you use and refuses a mismatch. It checks the partition table, not the rest of your config. The exact YAML is in the [guide, step 5](docs/guide.md#5-write-the-esphome-config).
 
 **2. Compile and pack.** `--compile` runs ESPHome for you (the `esphome` command, else Docker; the first Docker compile downloads the toolchain, see [Compile](docs/commands.md#compile)).
 
@@ -72,22 +76,20 @@ Prefer clicking? `python ota.py web` (on Windows: double-click `web.cmd`) opens 
 
 **63 profiles:** ✅ 17 confirmed · 🟡 6 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
 
-Click a device for its page. Open a generation to see its devices: up to five that ran on real hardware, confirmed (✅) ones first, then partly checked (🟡). The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
+Click a device for its page. Each generation lists up to eight devices that ran on real hardware (✅ or 🟡), newest profile first; beta variants are left out. The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
 <details>
-<summary><b>Gen2 (ESP32)</b>: 19 profiles: ✅ 4 · 🟡 2 · 🔬 4 · ⚪ 9</summary>
+<summary><b>Gen4 (ESP32-C6)</b>: 18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1</summary>
 
-![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
+![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 
 | Device | State |
 | --- | --- |
-| [Plus Plug S (V2 hardware, Gen2)](docs/devices/PlusPlugS.md) | ✅ |
-| [Plus Plug IT (Gen2)](docs/devices/PlusPlugIT.md) | ✅ |
-| [Plus RGBW PM (Gen2)](docs/devices/PlusRGBWPM.md) | ✅ |
-| [Plus Wall Dimmer (US, Gen2)](docs/devices/PlusWallDimmer.md) | ✅ |
-| [Plus i4 / i4 DC (Gen2)](docs/devices/PlusI4.md) | 🟡 |
+| [1 Gen4](docs/devices/S1G4.md) | ✅ |
+| [Mini 1PM Gen4](docs/devices/Mini1PMG4.md) | ✅ |
+| [Power Strip 4 Gen4](docs/devices/PowerStrip.md) | ✅ |
 
-All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
+All 18 Gen4 profiles: [device overview](docs/devices/README.md#gen4-esp32-c6)
 
 </details>
 
@@ -98,28 +100,53 @@ All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
 
 | Device | State |
 | --- | --- |
-| [Plug M Gen3](docs/devices/PlugMG3.md) | ✅ |
 | [AZ Plug](docs/devices/PlugAZ.md) | ✅ |
-| [Plug S Gen3](docs/devices/PlugSG3.md) | ✅ |
-| [H&T Gen3](docs/devices/HTG3.md) | ✅ |
+| [1 Gen3](docs/devices/S1G3.md) | ✅ |
+| [2PM Gen3](docs/devices/S2PMG3.md) | ✅ |
+| [1PM Gen3](docs/devices/S1PMG3.md) | 🟡 |
+| [Mini 1 Gen3](docs/devices/Mini1G3.md) | ✅ |
 | [PM Mini Gen3 (no relay)](docs/devices/MiniPMG3.md) | ✅ |
+| [Plug PM Gen3 (no relay)](docs/devices/PlugPMG3.md) | 🟡 |
+| [Mini 1PM Gen3](docs/devices/Mini1PMG3.md) | 🟡 |
 
 All 26 Gen3 profiles: [device overview](docs/devices/README.md#gen3-esp32-c3)
 
 </details>
 
 <details>
-<summary><b>Gen4 (ESP32-C6)</b>: 18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1</summary>
+<summary><b>Gen2 (ESP32)</b>: 19 profiles: ✅ 4 · 🟡 2 · 🔬 4 · ⚪ 9</summary>
 
-![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
+![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
 
 | Device | State |
 | --- | --- |
-| [Mini 1PM Gen4](docs/devices/Mini1PMG4.md) | ✅ |
-| [Power Strip 4 Gen4](docs/devices/PowerStrip.md) | ✅ |
-| [1 Gen4](docs/devices/S1G4.md) | ✅ |
+| [Plus Wall Dimmer (US, Gen2)](docs/devices/PlusWallDimmer.md) | ✅ |
+| [Plus RGBW PM (Gen2)](docs/devices/PlusRGBWPM.md) | ✅ |
+| [Plus i4 / i4 DC (Gen2)](docs/devices/PlusI4.md) | 🟡 |
+| [Plus Plug IT (Gen2)](docs/devices/PlusPlugIT.md) | ✅ |
+| [Plus Uni (Gen2)](docs/devices/PlusUni.md) | 🟡 |
+| [Plus Plug S (V2 hardware, Gen2)](docs/devices/PlusPlugS.md) | ✅ |
 
-All 18 Gen4 profiles: [device overview](docs/devices/README.md#gen4-esp32-c6)
+All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
+
+</details>
+
+<details>
+<summary><b>Gen1 (ESP8266), experimental</b>: 20 models: ✅ 0 · 🟡 5 · 🔬 11 · ⚪ 4</summary>
+
+![Chip: ESP8266](https://img.shields.io/badge/chip-ESP8266-blue.svg?style=flat-square)
+
+Gen1 has no profile: `ota.py gen1` (experimental) installs ESPHome and goes back to Shelly's firmware, see [the Gen1 guide](experimental/gen1/INSTALL.md).
+
+| Device | State |
+| --- | --- |
+| [Shelly 1](docs/devices/SHSW-1.md) | 🟡 |
+| [Shelly 1PM](docs/devices/SHSW-PM.md) | 🟡 |
+| [Shelly 2.5](docs/devices/SHSW-25.md) | 🟡 |
+| [Shelly Plug S](docs/devices/SHPLG-S.md) | 🟡 |
+| [Shelly H&T](docs/devices/SHHT-1.md) | 🟡 |
+
+All 20 Gen1 models: [device overview](docs/devices/README.md#gen1-esp8266-in-testing)
 
 </details>
 

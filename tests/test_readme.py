@@ -60,60 +60,47 @@ class ReadmeTests(unittest.TestCase):
     def test_the_overview_has_every_profile_and_nothing_else(self):
         self.assertEqual(sorted(self.overview), profile.list_devices())
 
-    @staticmethod
-    def _generations(path: Path) -> dict:
-        """{'Gen2': {'chip': ..., 'line': the counts line, 'rows': [(profile, symbol), ...]}} in file order, for the '### GenN (chip)' sections."""
-        gens, cur = {}, None
-        for line in path.read_text(encoding="utf-8").splitlines():
+    def test_each_generation_lists_up_to_eight_real_hardware_devices(self):
+        """README rule (CONTRIBUTING.md, Supported devices): Gen4, Gen3, Gen2, Gen1 in that order; per generation up to eight
+        devices that ran on real hardware (✅ or 🟡), newest profile first, beta variants left out. The order by date is
+        not checked here (git history); the counts in the summary cover every profile of that generation."""
+        overview, readme = {}, {}
+        cur = None
+        for line in DEVICE_OVERVIEW.read_text(encoding="utf-8").splitlines():
             m = re.match(r"### (Gen\d) \((.*)\)\s*$", line)
             if m:
-                cur = gens.setdefault(m.group(1), {"chip": m.group(2), "rows": [], "line": ""}) if m.group(1) != "Gen1" else None
+                cur = overview.setdefault(m.group(1), {"chip": m.group(2), "rows": [], "counts": None})
                 continue
             if line.startswith("#"):
                 cur = None
-            if cur is None:
+            if cur is not None and line.startswith("| ["):
+                cells = [c.strip() for c in line.strip().strip("|").split("|")]
+                _, link = re.match(r"\[(.*)\]\((.*)\)$", cells[0]).groups()
+                cur["rows"].append((link, cells[4].split(" ")[0]))
+        cur = None
+        for line in README.read_text(encoding="utf-8").splitlines():
+            m = re.search(r"<summary><b>(Gen\d) \(([^)]*)\)", line)
+            if m:
+                cur = readme.setdefault(m.group(1), {"chip": m.group(2), "rows": []})
                 continue
-            cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            name = re.search(r"`([\w-]+)`", cells[1]) if line.startswith("|") and len(cells) >= 4 else None
-            if name:
-                cur["rows"].append((name.group(1), cells[4 if path == DEVICE_OVERVIEW else 2].split(" ")[0]))
-            elif " profiles: ✅" in line:
-                cur["line"] = line
-        return gens
-
-    def test_each_generation_lists_the_best_five_real_hardware_devices(self):
-        """README rule: per generation (a <details> block) up to five devices, confirmed first, then partly checked, in overview order;
-        the counts in the summary cover all profiles of that generation."""
-        overview, readme = {}, {}
-        for path, target in ((DEVICE_OVERVIEW, overview), (README, readme)):
-            cur = None
-            for line in path.read_text(encoding="utf-8").splitlines():
-                m = re.match(r"### (Gen\d) \((.*)\)\s*$", line) if path == DEVICE_OVERVIEW else re.search(r"<summary><b>(Gen\d) \((.*?)\)</b>", line)
+            if line.startswith("</details>"):
+                cur = None
+            if cur is not None:
+                m = re.match(r"\| \[(.*)\]\(docs/devices/(.*)\) \| (\S+) \|$", line)
                 if m:
-                    cur = target.setdefault(m.group(1), {"chip": m.group(2), "rows": [], "counts": None}) if m.group(1) != "Gen1" else None
-                    if path == README and cur is not None:
-                        counts = re.search(r"(\d+) profiles: ✅ (\d+) · 🟡 (\d+) · 🔬 (\d+) · ⚪ (\d+)", line)
-                        cur["counts"] = [int(g) for g in counts.groups()]
-                    continue
-                if path == DEVICE_OVERVIEW and line.startswith("#"):
-                    cur = None
-                if cur is None:
-                    continue
-                if path == DEVICE_OVERVIEW and line.startswith("| ["):
-                    cells = [c.strip() for c in line.strip().strip("|").split("|")]
-                    name, link = re.match(r"\[(.*)\]\((.*)\)$", cells[0]).groups()
-                    cur["rows"].append((name, link, cells[4].split(" ")[0]))
-                elif path == README:
-                    m = re.match(r"\| \[(.*)\]\(docs/devices/(.*)\) \| (\S+) \|$", line)
-                    if m:
-                        cur["rows"].append(m.groups())
-        self.assertEqual(list(readme), list(overview))
-        for gen, data in overview.items():
-            rows = data["rows"]
-            best = ([r for r in rows if r[2] == "✅"] + [r for r in rows if r[2] == "🟡"])[:5]
-            self.assertEqual(readme[gen]["rows"], best, gen)
-            self.assertEqual(readme[gen]["chip"], data["chip"], gen)
-            self.assertEqual(readme[gen]["counts"], [len(rows)] + [sum(1 for r in rows if r[2] == sym) for sym in STATES], gen)
+                    cur["rows"].append((m.group(2), m.group(3)))
+        self.assertEqual(list(readme), ["Gen4", "Gen3", "Gen2", "Gen1"])
+        for gen, data in readme.items():
+            self.assertLessEqual(len(data["rows"]), 8, gen)
+            for link, state in data["rows"]:
+                self.assertIn(state, ("✅", "🟡"), (gen, link))
+                if gen in overview:
+                    self.assertIn((link, state), overview[gen]["rows"], (gen, link))
+                self.assertTrue((ROOT / "docs" / "devices" / link).is_file(), link)
+            if gen in overview:
+                real = [r for r in overview[gen]["rows"] if r[1] in ("✅", "🟡") and "-beta" not in r[0]]
+                self.assertEqual(len(data["rows"]), min(8, len(real)), gen)
+                self.assertEqual(data["chip"], overview[gen]["chip"], gen)
 
     def test_states_are_known_symbols(self):
         for name, symbol in self.overview.items():

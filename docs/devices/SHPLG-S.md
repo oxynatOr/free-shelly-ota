@@ -16,7 +16,7 @@ A plug with a relay, a button, two LEDs and power metering.
 > installed again; relay, button, LEDs and meter work. [andrewagner86](https://github.com/andrewagner86) (December 2026): a plug that had run other firmware.
 
 > [!IMPORTANT]
-> **`ota.py` does not handle this device.** There is no profile, see [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
+> **Experimental: `ota.py gen1`.** There is no profile, so the Gen2 to Gen4 commands do not handle this device; see [the Gen1 guide](../../experimental/gen1/INSTALL.md) and [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
 > [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) and are experimental.
 
 ## Facts
