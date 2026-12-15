@@ -22,6 +22,7 @@ Thank you for helping. The most valuable contribution is a **report from a real 
 - **Credit people.** Everyone who reports or tests is named on the device page and in the CHANGELOG, and listed once in `CREDITS.md` as contributor, tester, reporter or confirmation (the groups are explained there).
 - **State what your change breaks.** Say in the pull request and the CHANGELOG whether it is breaking or visible, and also when it is not, with the reason.
 - **Risky behavior is opt-in** (a flag), never a new default.
+- **Supported devices list (README).** Order: Gen4, Gen3, Gen2, Gen1. Each generation shows up to eight devices that ran on real hardware (✅ or 🟡), newest profile first; the newest is the date of the first commit that added the profile (`git log --diff-filter=A --format=%ad -- devices/<Profile>.yaml`), or of the device page for Gen1. Beta variants are left out. A new device that ran on hardware goes to the top of its generation and pushes out the ninth; it stays in the device overview. The counts in the summary line cover every profile.
 - **Language:** docs, comments, commits and issues are in English.
 
 ## AI-assisted contributions

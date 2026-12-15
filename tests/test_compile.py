@@ -179,7 +179,7 @@ class ResolveConfig(unittest.TestCase):
             out += "  a: 1\n"
 
         def run(cmd, **kw):
-            return SimpleNamespace(returncode=2, stdout=out, stderr="INFO ESPHome 2026.10.0\nINFO Cloning https://x\n")
+            return SimpleNamespace(returncode=2, stdout=out, stderr="INFO ESPHome 2026.11.3\nINFO Cloning https://x\n")
         with self.assertRaises(comp.CompileError) as ctx:
             comp.resolve_config(self.yaml, "esphome", run=run, which=only("esphome"))
         self.assertIn("git is not installed", str(ctx.exception))

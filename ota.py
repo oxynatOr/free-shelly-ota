@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import contextlib
+import getpass
 import json
 import os
 import shutil
@@ -18,8 +19,9 @@ import zipfile
 import textwrap
 from pathlib import Path
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, compile as compile_, compile_tasmota, devicegen, devkit, firmware, lint, logview, logwatch,
-                        pinout, profile, rpc, secrets_check, sender, tasmota, tasmota_release, ui)
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, compile_tasmota, devicegen, devkit, firmware, gen1, lint, logview, logwatch,
+                        pinout, profile, rpc, secrets_check, sender, tasmota, tasmota_release, ui,
+                        webjob)
 from shelly_ota.logview import Level
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
@@ -38,14 +40,19 @@ COMMANDS = [
     ("Build", [
         ("build", "build an OTA ZIP from your app image"),
     ]),
+    ("Gen1 (experimental)", [
+        ("gen1", "Shelly Gen1 (ESP8266): install ESPHome, update it, go back to stock"),
+    ]),
     ("Deploy", [
         ("send", "send a ZIP to a Shelly (it downloads from this PC)"),
         ("restore", "send the cached official firmware back to a Shelly"),
         ("ble", "Bluetooth: give a device without Wi-Fi (e.g. Zigbee firmware) its Wi-Fi"),
         ("log", "show the live debug log of a Shelly"),
+        ("web", "flash assistant in the browser"),
     ]),
     ("Tools", [
         ("inspect", "show and verify an OTA ZIP"),
+        ("calib", "read the meter's factory calibration from a flash dump"),
         ("devkit", "write a flash image of a package for a dev board"),
         ("ca", "take Shelly's root CA out of a package, for --cafile"),
         ("list", "show devices and cached firmware"),
@@ -277,6 +284,16 @@ def cmd_partition_csv(args) -> None:
         ui.say(f"Wrote {args.output}")
     else:
         print(text, end="")
+
+
+def cmd_calib(args) -> None:
+    found = calib.find_calibration(args.dump.read_bytes())
+    if not found:
+        raise builder.OtaError(f"No factory calibration in {args.dump}: not every device has one, and a dump without the "
+                               "'shelly' partition lacks it.")
+    if len(found) > 1:
+        print(f"NOTE: {len(found)} different calibrations in this file; showing the first.", file=sys.stderr)
+    print(calib.report(found[0]), end="")
 
 
 def cmd_config(args) -> None:
@@ -554,14 +571,14 @@ def cmd_build(args) -> None:
         return _build_tasmota(args, p, wanted)
     if args.allow_unsuitable:
         raise builder.OtaError("--allow-unsuitable only goes with --tasmota or --tasmota-release.")
-    if not args.compile and not args.app:
-        raise builder.OtaError("Give APP.bin, or --compile YAML to build it from an ESPHome config.")
+    if not args.compile and not args.app and not args.esphome_factory:
+        raise builder.OtaError("Give APP.bin, --esphome-factory FACTORY.bin, or --compile YAML to build it from an ESPHome config.")
     if not args.compile and (args.runner != "auto" or args.image):
         raise builder.OtaError("--runner and --image only go with --compile.")
     # The automatic name only carries app file name, date and tag: two builds on one day get the same one, and ESPHome
     # always calls the app firmware.ota.bin. An existing package may already be on a device, so it is never replaced
     # silently (a name given with -o is deliberate and is overwritten, as before). Checked before a compile, which takes minutes.
-    named_after = args.app or Path(compile_.OTA_BIN)
+    named_after = args.app or (Path(compile_.OTA_BIN) if args.compile else args.esphome_factory)
     output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, named_after, tag=builder.check_tag(args.tag))
     would_replace = output.exists() and args.output is None and not args.force
     if would_replace and not args.dry_run:
@@ -599,7 +616,7 @@ def cmd_build(args) -> None:
 
     if args.dry_run:
         # Build in a scratch directory, so that an existing package (or its .sha256 and .report.json) stays untouched.
-        builder.check_output_is_no_input(output, official, args.app)
+        builder.check_output_is_no_input(output, official, args.app or args.esphome_factory)
         with tempfile.TemporaryDirectory(prefix="free-shelly-ota-dryrun-") as dryrun:
             result = run_build(Path(dryrun) / output.name)
         ui.say(f"DRY RUN, nothing written (a real build would write {output})")
@@ -610,6 +627,7 @@ def cmd_build(args) -> None:
         result = run_build(output)
         builder.write_report(result)
         ui.say(f"OK: {result.output}")
+        webjob.emit("result", {"zip": str(Path(result.output).resolve())})
     _print_build_result(result, secrets, args, output)
 
 
@@ -647,14 +665,120 @@ def _send(args, zip_path: Path, log_name: str | None = None, restoring: bool = F
             slot_swap = (Path(stack.enter_context(tempfile.TemporaryDirectory(prefix="free-shelly-ota-slotswap-",
                                                                               ignore_cleanup_errors=True)))
                          if getattr(args, "slot_swap", False) else None)
+            web = {}
+            password = args.password
+            if webjob.active():      # a job of `ota.py web`: the page answers, and hears when the device has the package
+                web = {"ask": webjob.ask, "on_downloaded": lambda: webjob.emit("downloaded", True)}
+                password = webjob.take_password() or password
             sender.send(p, zip_path, args.ip, host=args.host, port=args.port, timeout=args.timeout, max_wait=getattr(args, "max_wait", sender.MAX_WAIT),
                         assume_yes=args.yes, dry_run=args.dry_run, force=args.force, user=args.user,
-                        password=args.password, watch=args.watch, log_port=args.log_port, ignore_slot=args.ignore_slot,
+                        password=password, watch=args.watch, log_port=args.log_port, ignore_slot=args.ignore_slot,
                         wait=getattr(args, "wait", sender.DEFAULT_WAIT), restoring=restoring, level=level, logfile=logfile,
-                        slot_swap=slot_swap, accept_no_way_back=getattr(args, "accept_no_way_back", False))
+                        slot_swap=slot_swap, accept_no_way_back=getattr(args, "accept_no_way_back", False), **web)
     finally:
         if logfile:
             logfile.close()
+
+
+def cmd_gen1_fetch(args) -> None:
+    path = gen1.fetch(gen1.model(args.model), say=ui.say)
+    ui.say(f"Official firmware: {path}")
+
+
+def _gen1_config(args, name: str, yaml: Path) -> tuple[str, dict]:
+    """The config as ESPHome resolves it (text and parsed), after the Gen1 checks."""
+    ui.say(f"{gen1.MODELS[name][0]} ({name}). Gen1 support is experimental: have a UART adapter and a flash backup.")
+    if name not in gen1.ON_HARDWARE:
+        ui.say(f"WARNING: no real {name} has run ESPHome on this route yet.")
+    ui.say("Reading the config with ESPHome ...")
+    text = compile_.resolve_config(yaml, args.runner, args.image or compile_.DEFAULT_IMAGE)
+    cfg = lint.load_config(text)
+    problems, warnings = gen1.check_config(cfg, name, yaml.resolve().parent)
+    if problems:
+        raise builder.OtaError("ESPHome config check failed:\n  - " + "\n  - ".join(problems))
+    ui.say(f"ESPHome config check OK ({yaml.name})")
+    for w in warnings:
+        ui.say(f"  WARNING: {w}")
+    return text, cfg
+
+
+def _gen1_image(args, name: str, yaml: Path, config_name: str) -> bytes:
+    app = args.app
+    if args.compile:
+        ui.say(f"Compiling {yaml.name} ...")
+        app = compile_.compile_yaml(yaml, args.runner, args.image or compile_.DEFAULT_IMAGE, esp8266_name=config_name).ota
+    return gen1.rboot_image(name, Path(app).read_bytes())
+
+
+def _gen1_yaml(args) -> Path:
+    yaml = args.compile or args.esphome_yaml
+    if bool(args.app) == bool(args.compile):
+        raise builder.OtaError("Give either APP.bin (with --esphome-yaml) or --compile YAML.")
+    if not yaml:
+        raise builder.OtaError("Give --esphome-yaml with APP.bin: without the config nobody can tell whether the device "
+                               "stays reachable after the install.")
+    if not args.compile and (args.runner != "auto" or args.image):
+        raise builder.OtaError("--runner and --image only go with --compile.")
+    return yaml
+
+
+def _gen1_password(args, yaml: Path | None, config_text: str | None = None) -> bytes:
+    """--password-file, G1OT_PASSWORD, the config's gen1_ota.password, else asked."""
+    if args.password_file:
+        return args.password_file.read_bytes().strip()
+    if os.environ.get("G1OT_PASSWORD"):
+        return os.environ["G1OT_PASSWORD"].encode()
+    if config_text and yaml:
+        found = secrets_check.config_value(config_text, yaml, "gen1_ota", "password")
+        if found:
+            return found.encode()
+    return getpass.getpass("gen1_ota password of the running device: ").encode()
+
+
+def cmd_gen1_push(args) -> None:
+    name = gen1.model(args.model)
+    yaml = _gen1_yaml(args)
+    text, cfg = _gen1_config(args, name, yaml)
+    config_name = gen1.esphome_name(cfg)
+    image = _gen1_image(args, name, yaml, config_name)
+    hosts = [args.ip, gen1.AP_IP, f"{config_name}.local"]
+    gen1.push(image, args.ip, _gen1_password(args, yaml, text), hosts=list(dict.fromkeys(hosts)), wait=args.wait,
+              assume_yes=args.yes, say=ui.say)
+
+
+def cmd_gen1_restore(args) -> None:
+    text = None
+    if args.esphome_yaml:
+        text = compile_.resolve_config(args.esphome_yaml, args.runner, args.image or compile_.DEFAULT_IMAGE)
+    gen1.restore(args.ip, _gen1_password(args, args.esphome_yaml, text), wait=args.wait, assume_yes=args.yes, say=ui.say)
+
+
+def cmd_gen1_build(args) -> None:
+    name = gen1.model(args.model)
+    yaml = _gen1_yaml(args)
+    _, cfg = _gen1_config(args, name, yaml)
+    config_name = gen1.esphome_name(cfg)
+    output = args.output or MODULE_DIR / "out" / gen1.default_output_name(name, config_name)
+    if output.exists() and args.output is None and not args.force:
+        raise builder.OtaError(f"{output} already exists. Use -o ZIP for another name, or --force to replace it.")
+    official = args.official or gen1.fetch(name, say=ui.say)
+    image = _gen1_image(args, name, yaml, config_name)
+    secrets, problem = secrets_check.collect(yaml, args.secrets)
+    found = [] if problem else secrets_check.scan(image, secrets)
+    build_id = gen1.build_package(name, image, official, output, write_boot=args.write_boot)
+    ui.say(f"Done: {output} (build id {build_id}, image {len(image)} of {gen1.layout(name).max_image} bytes)")
+    if found:
+        ui.say(f"WARNING: credentials in the image ({', '.join(found)}). Do not share this file.")
+    if args.write_boot:
+        ui.say("WARNING: this package rewrites the bootloader at 0x0. Keep the power on during the update; a loss then "
+               "needs UART.")
+    ui.say(f"Send it:\n  python ota.py gen1 send {name} {output} --ip <device IP>")
+
+
+def cmd_gen1_send(args) -> None:
+    gen1.send(gen1.model(args.model), args.zip, args.ip, host=args.host, port=args.port, user=args.user,
+              password=args.password, esphome_host=args.esphome_host, timeout=args.timeout, wait=args.wait,
+              assume_yes=args.yes, dry_run=args.dry_run, say=ui.say)
 
 
 def cmd_send(args) -> None:
@@ -747,6 +871,11 @@ def cmd_clean(args) -> None:
                 f.unlink()
     if not args.yes:
         ui.say("Nothing deleted. Add --yes to delete.")
+
+
+def cmd_web(args) -> None:
+    from shelly_ota import webui      # only here: the other commands do not load the web page's code
+    webui.run(port=args.port, open_browser=not args.no_browser)
 
 
 def cmd_inspect(args) -> None:
@@ -932,6 +1061,12 @@ def build_parser() -> argparse.ArgumentParser:
     y.add_argument("--force", action="store_true", help="overwrite an existing output file")
     y.set_defaults(func=cmd_config)
 
+    cl = _command(sub, "calib", usage="ota.py calib DUMP",
+                  epilog=_epilog("calib flash-backup.bin", "calib", "Reads the file only. Prints nothing but the calibration."))
+    cl.add_argument("dump", metavar="DUMP", type=Path,
+                    help="full flash dump, dump of the 'shelly' partition, or a saved log with the calibration JSON")
+    cl.set_defaults(func=cmd_calib)
+
     dk = _command(sub, "devkit", usage="ota.py devkit DEVICE [options]",
                   epilog=_epilog("devkit PlusUni", "devkit",
                                  "Writes out/<Device>-devkit-<version>.bin and prints the esptool commands. It flashes nothing itself."))
@@ -960,11 +1095,12 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--force", action="store_true", help="overwrite an existing output file")
     ca.set_defaults(func=cmd_ca)
 
-    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --compile YAML | --tasmota YAML | --tasmota-release) [options]",
+    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --esphome-factory FACTORY.bin | --compile YAML | --tasmota YAML | --tasmota-release) [options]",
                  epilog=_epilog("build PlugMG3 app.ota.bin --esphome-factory app.factory.bin", "build"))
     b.add_argument("device", metavar="DEVICE", help=dev_help)
     b.add_argument("app", type=Path, nargs="?", metavar="APP.bin",
-                   help="ESPHome app binary (the .ota.bin, not the merged image); or use --compile")
+                   help="ESPHome app binary (the .ota.bin, not the merged image); not needed with --esphome-factory "
+                        "or --compile")
     g = b.add_argument_group("compile")
     g.add_argument("--compile", type=Path, metavar="YAML",
                    help="compile this ESPHome config first and use its binaries (APP.bin and --esphome-factory)")
@@ -984,7 +1120,7 @@ def build_parser() -> argparse.ArgumentParser:
     g = b.add_argument_group("app and bootloader")
     g.add_argument("--esphome-factory", type=Path, metavar="FACTORY.bin",
                    help="also swap in ESPHome's bootloader and a clean otadata from this factory image (same build as "
-                        "APP.bin). Replaces Shelly's bootloader: only UART recovers a device it does not suit")
+                        "APP.bin; without APP.bin the app is taken from it). Replaces Shelly's bootloader: only UART recovers a device it does not suit")
     g.add_argument("--boot-min-version", metavar="VER",
                    help="with --esphome-factory: bootloader min_version in the manifest (default: the profile's value, "
                         "else one patch above the official one). 'update? 0' in the log: use a higher value; "
@@ -1021,6 +1157,76 @@ def build_parser() -> argparse.ArgumentParser:
                    help="beta: use the newest cached beta (with --download: ask for the beta); default: %(default)s")
     g.add_argument("--from-version", metavar="VER", help="with --download: ask the update API as a device running VER would")
     b.set_defaults(func=cmd_build)
+
+    g1 = _command(sub, "gen1", usage="ota.py gen1 {fetch,build,send,push,restore} [options]",
+                  epilog=_epilog("gen1 build SHPLG-S --compile experimental/gen1/example-plugs.yaml", "gen1",
+                                 "MODEL is the 'type' of http://<device>/shelly. Experimental."))
+    g1sub = g1.add_subparsers(dest="gen1_cmd", required=True, metavar="{fetch,build,send,push,restore}", parser_class=argparse.ArgumentParser)
+    gf = g1sub.add_parser("fetch", help="get the official Gen1 ZIP (checked against a fixed SHA-256)",
+                          usage="ota.py gen1 fetch MODEL")
+    gf.add_argument("model", metavar="MODEL")
+    gf.set_defaults(func=cmd_gen1_fetch)
+    gb = g1sub.add_parser("build", help="build a package for Shelly's own updater",
+                          usage="ota.py gen1 build MODEL (APP.bin --esphome-yaml YAML | --compile YAML) [options]")
+    gb.add_argument("model", metavar="MODEL")
+    gb.add_argument("app", type=Path, nargs="?", metavar="APP.bin", help="ESPHome's firmware.bin; or use --compile")
+    g = gb.add_argument_group("config")
+    g.add_argument("--compile", type=Path, metavar="YAML", help="compile this ESPHome config first")
+    g.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="with APP.bin: the config it was built from")
+    g.add_argument("--runner", choices=compile_.RUNNERS, default="auto",
+                   help="how to run ESPHome; auto = the esphome command, else Docker (default: %(default)s)")
+    g.add_argument("--image", metavar="NAME:TAG", help=f"with Docker: the ESPHome image (default: {compile_.DEFAULT_IMAGE})")
+    g.add_argument("--secrets", type=Path, metavar="FILE", help="secrets.yaml to compare the image with")
+    g = gb.add_argument_group("package")
+    g.add_argument("--official", type=Path, metavar="ZIP",
+                   help="the official ZIP (default: cached, else downloaded); its SHA-256 has to match")
+    g.add_argument("--write-boot", action="store_true",
+                   help="also write Shelly's bootloader, for a device that ran other firmware (rewrites sector 0)")
+    g.add_argument("-o", "--output", type=Path, metavar="ZIP", help="output file (default: out/<auto name>)")
+    g.add_argument("--force", action="store_true", help="replace the automatically named output if it exists")
+    gb.set_defaults(func=cmd_gen1_build)
+    gs = g1sub.add_parser("send", help="send a package to a Shelly that runs the stock firmware",
+                          usage="ota.py gen1 send MODEL ZIP [options]")
+    gs.add_argument("model", metavar="MODEL")
+    gs.add_argument("zip", type=Path, metavar="ZIP", help="the package made by gen1 build")
+    g = gs.add_argument_group("the Shelly")
+    g.add_argument("--ip", default=sender.DEFAULT_IP, metavar="IP", help="Shelly address (default: %(default)s)")
+    g.add_argument("--user", default="admin", help="login, if the device has a password (default: %(default)s)")
+    g.add_argument("--password", metavar="PW", help="device password")
+    g.add_argument("--esphome-host", metavar="HOST",
+                   help="where ESPHome will be (default: the same address, 192.168.4.1 and <name>.local)")
+    g = gs.add_argument_group(PC_GROUP)
+    g.add_argument("--host", metavar="IP", help="this PC's address as seen by the Shelly (default: auto)")
+    g.add_argument("--port", type=int, default=8000, help="web server port the Shelly downloads from (default: %(default)s)")
+    g = gs.add_argument_group("what to do")
+    g.add_argument("--dry-run", action="store_true", help="check the device and the package, send nothing")
+    g.add_argument("--yes", action="store_true", help="do not ask before flashing")
+    g.add_argument("--timeout", type=float, default=300, metavar="SEC", help="wait for the download (default: %(default)s)")
+    g.add_argument("--wait", type=float, default=180, metavar="SEC", help="wait for what starts afterwards (default: %(default)s)")
+    gs.set_defaults(func=cmd_gen1_send)
+    gp = g1sub.add_parser("push", help="update a device that runs ESPHome with gen1_ota",
+                          usage="ota.py gen1 push MODEL (APP.bin --esphome-yaml YAML | --compile YAML) [options]")
+    gp.add_argument("model", metavar="MODEL")
+    gp.add_argument("app", type=Path, nargs="?", metavar="APP.bin", help="ESPHome's firmware.bin; or use --compile")
+    gp.add_argument("--compile", type=Path, metavar="YAML", help="compile this ESPHome config first")
+    gp.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="with APP.bin: the config it was built from")
+    gp.set_defaults(func=cmd_gen1_push)
+    gr = g1sub.add_parser("restore", help="leave ESPHome: start the stock firmware again",
+                          usage="ota.py gen1 restore [options]")
+    gr.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="take the password from this config")
+    gr.set_defaults(func=cmd_gen1_restore)
+    for q in (gp, gr):
+        g = q.add_argument_group("the device")
+        g.add_argument("--ip", default=gen1.AP_IP, metavar="HOST", help="its address or name (default: %(default)s)")
+        g.add_argument("--password-file", type=Path, metavar="FILE",
+                       help="gen1_ota password (else G1OT_PASSWORD, the config, or asked)")
+        g = q.add_argument_group("what to do")
+        g.add_argument("--yes", action="store_true", help="do not ask before")
+        g.add_argument("--wait", type=float, default=120, metavar="SEC", help="wait for the device (default: %(default)s)")
+        g = q.add_argument_group("ESPHome")
+        g.add_argument("--runner", choices=compile_.RUNNERS, default="auto",
+                       help="how to run ESPHome; auto = the esphome command, else Docker (default: %(default)s)")
+        g.add_argument("--image", metavar="NAME:TAG", help=f"with Docker (default: {compile_.DEFAULT_IMAGE})")
 
     t = _command(sub, "send", usage="ota.py send DEVICE ZIP [options]", parents=[dev, snd, lvl],
                  epilog=_epilog("send DuoBulbG3 out/DuoBulbG3-app-<date>.zip --ip 192.168.1.50 --dry-run", "send"))
@@ -1087,15 +1293,22 @@ def build_parser() -> argparse.ArgumentParser:
     c.add_argument("--yes", action="store_true", help="really delete")
     c.set_defaults(func=cmd_clean)
 
+    w = _command(sub, "web", usage="ota.py web [options]",
+                 epilog=_epilog("web", "web", "The page is served to this PC only; Ctrl+C stops it."))
+    w.add_argument("--port", type=int, default=0, metavar="PORT", help="port of the page (default: any free one)")
+    w.add_argument("--no-browser", action="store_true", help="do not open the browser, only print the address")
+    w.set_defaults(func=cmd_web)
+
     _command(sub, "colors").set_defaults(func=cmd_colors)
     return ap
 
 
 def main() -> None:
+    webjob.handle_cancel()
     args = build_parser().parse_args()
     ui.configure(args.color)
     quiet = getattr(args, "quiet", False) or getattr(args, "log_level", None) == "quiet"
-    if not quiet and not (args.func in (cmd_partition_csv, cmd_config) and not args.output):   # these print data to stdout
+    if not quiet and not (args.func in (cmd_partition_csv, cmd_config, cmd_calib) and not getattr(args, "output", None)):   # these print data to stdout
         ui.say(f"free-shelly-ota {buildinfo.current().short()}")
     try:
         args.func(args)

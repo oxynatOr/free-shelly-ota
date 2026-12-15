@@ -2,8 +2,8 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
-![State of the 2.2.0 layout: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
+![State of the 2.2.0 layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -13,7 +13,7 @@
 
 | Fact | Value |
 | --- | --- |
-| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
 | **Profile** | `PlugSG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
 | **Package** | 2.2.0 (stable, seen 2026-11-11) |
 | **Partition table** | `0x10000`, app slot `0x300000` from 2.2.0 (and in 2.2.0-beta2), `0x2a0000` before |
@@ -26,10 +26,14 @@
 | --- | --- |
 | Minimal ESPHome config via `send --esphome-factory` | ✅ runs ([oxynatOr](https://github.com/oxynatOr)) |
 | Full config of the ESPHome device page (relay, metering, LED) | ✅ runs on real plugs ([oxynatOr](https://github.com/oxynatOr)) |
+| Layout before 2.2.0, `send --esphome-factory` from stock 1.7.3 (ESPHome 2026.6.5) | ✅ runs ([hegjon](https://github.com/hegjon), [devices.esphome.io#2084](https://github.com/esphome/devices.esphome.io/issues/2084)); the bootloader had to be exported again ([why](../troubleshooting.md#build-refuses-to-replace-the-bootloader)). Voltage about 11 % low with the default `voltage_reference` |
+| 2.2.0 layout, `send --esphome-factory` from stock 2.2.0 | ✅ runs on two plugs ([pdvalck](https://github.com/pdvalck), 2026-12-13, [#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) |
+| 2.2.0 layout, later ESPHome OTA | ✅ several, unencrypted, on both plugs (same report) |
+| 2.2.0 layout, relay, metering, LED, Wi-Fi | ✅ work; relay only after a power cycle, voltage reads about 20 V low (same report) |
 | 2.2.0 layout, plain package | 🟡 installed, slot 0 confirmed ([andrewagner86](https://github.com/andrewagner86), 2026-11-11) |
 
-Not checked yet: a later ESPHome OTA (the chain is not complete); on the 2.2.0 layout also ESPHome itself, the bootloader swap,
-`inspect --device` and the table in flash (no dump).
+Not checked yet: a later ESPHome OTA on the layout before 2.2.0; on the 2.2.0 layout `inspect --device` and the table in flash (no
+dump).
 
 > [!NOTE]
 > **Packages for the first layout**
@@ -39,7 +43,7 @@ Not checked yet: a later ESPHome OTA (the chain is not complete); on the 2.2.0 l
 > - **2.1.1 is the step** the update API offered from 1.7.3 (`fetch PlugSG3 --from-version 1.7.3`, seen 2026-11-11).
 
 <details>
-<summary>Report behind the 2.2.0 row (2026-11-11, one plug, thanks to <a href="https://github.com/andrewagner86">andrewagner86</a>)</summary>
+<summary>Report behind the plain package row (2026-11-11, one plug, thanks to <a href="https://github.com/andrewagner86">andrewagner86</a>)</summary>
 
 The plug is an `S3PL-00112EU` with the Matter firmware, without UART. The reports name `PlugSG3-v2`: that was the separate profile for the
 2.2.0 layout before it became part of `PlugSG3`.
@@ -52,12 +56,24 @@ The plug is an `S3PL-00112EU` with the Matter firmware, without UART. The report
   - 2.2.0 went on with `python ota.py restore PlugSG3-v2` from 2.1.1: one run, the installer wrote to slot 1 (`Installing new PT1 (a00c9381)`, `Boot: cur 010003ff, new 010003ff, ... update? 0`), and the plug reported 2.2.0 with Matter still on.
 - `send PlugSG3-v2` with a plain package (no `--esphome-factory`, so `--force`), whose app was a custom ESP-IDF app and not ESPHome: the installer wrote to slot 0 and the device confirmed the update.
   - That app then took the plug back to Shelly 2.2.0 from the official ZIP, which ran again from slot 0.
-- **Not checked:**
+- **Not checked in this run:**
   - ESPHome with this profile
   - a package built with `--esphome-factory` (the bootloader swap)
   - `inspect --device`
   - a later ESPHome OTA
   - the table in flash (no dump)
+
+</details>
+
+<details>
+<summary>Report behind the other 2.2.0 rows (2026-12-13, two plugs, thanks to <a href="https://github.com/pdvalck">pdvalck</a>)</summary>
+
+- Model `S3PL-00112EU`, shipped with Shelly 1.7.5, updated in the web interface to 2.1.1 and then to 2.2.0.
+- `send` of a package built with `--esphome-factory` from stock 2.2.0 (`ota.py` 0.8.0, profile revision 5), with
+  `partitions/PlugSG3-stock-2.2.0.csv`.
+- The log: `Will write to slot 0`, `Boot: cur 010002ff, new 00000000, min 010009ff, update? 1`, then the eFuse lines
+  ([eFuse](../background.md#efuse)) and a confirmed update.
+- Both plugs still run after several later ESPHome OTAs.
 
 </details>
 
@@ -120,6 +136,7 @@ ota:
 | Relay | GPIO4 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 | Button (pull-up, inverted) | GPIO18 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 | BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| BL0942 CF1 pin | GPIO10. Read from stock 2.2.0: input with pull-up, falling edge, used for zero-cross | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
 | Internal temperature (NTC) | GPIO3 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 | LED: addressable (WS2812, 4 pixels) | GPIO5 | ![confirmed](../assets/badges/pin-confirmed.svg) |
 
@@ -131,6 +148,11 @@ ota:
 
 > **Source:** the owner's config on the ESPHome device page, which the owner runs on real plugs. The firmware agrees: it sets up UART1 with
 > RX 6 / TX 7, a button on GPIO18 and an RMT LED on GPIO5 with 4 pixels.
+
+> **CF1 (GPIO10):** read from the stock 2.2.0 app, not tried on a plug ([pdvalck](https://github.com/pdvalck) suspected the pin from
+> the PCB). The stock writes `OT_FUNX = 2`, which the [BL0942 datasheet](https://evelta.com/content/datasheets/359-BL0942-SSOP10L.pdf)
+> gives as the voltage zero-crossing on CF1. By the datasheet, `OT_FUNX = 1` would make it an overcurrent alarm instead; the pin does
+> one of the two, and the ESPHome `bl0942` component sets neither.
 
 ## Flash it
 
@@ -181,7 +203,52 @@ the update target slot. Command reference: [Commands](../commands.md).
 
 - **Bootloader `min_version`.** The profile sets `boot_min_version: 1.0.9`, so that a plug that already runs loader 1.0.3 still takes later
   ESPHome OTAs.
-- **Loader seen.** The run on a real Plug S Gen3 used the default and the plug had loader 1.0.2. The new value is not run on a Plug S Gen3 yet.
+- **Loader seen.** 1.0.2, also on a plug shipped with 1.7.5 and updated to 2.2.0 by Shelly ([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)). The 1.0.9 package replaced it.
+- **Relay.** After the first flash it may only switch after a power cycle (about 5 seconds were enough).
+- **Voltage and power read low** with ESPHome's default references (about 11 %, some 20 V at 230 V). Use the factory calibration of your
+  plug (below) and compare with a meter.
+
+  <details>
+  <summary>Factory calibration from the plug (<a href="https://github.com/oxynatOr/free-shelly-ota/issues/197">#197</a>, thanks to <a href="https://github.com/pdvalck">pdvalck</a>)</summary>
+
+  Shelly stores the calibration of each plug as JSON at `0x7f1000`, in the `shelly` partition. A package built with Shelly's partition
+  table leaves it in place, so ESPHome can read it. Add this to your config, press the button and read the log:
+
+  ```yaml
+  esphome:
+    includes:
+      - <esp_flash.h>
+
+  button:
+    - platform: template
+      name: Dump calibration
+      on_press:
+        - lambda: |-
+            char buf[257] = {0};
+            if (esp_flash_read(nullptr, buf, 0x7f1000, 256) != ESP_OK)
+              return;
+            for (auto &c : buf)
+              if (c == '\xff')
+                c = 0;
+            ESP_LOGI("calib", "%s", buf);
+  ```
+
+  Divide 10^11 by each scale of `scales0`:
+
+  | ESPHome (`bl0942`) | From | Example (one plug) |
+  | --- | --- | --- |
+  | `voltage_reference` | 10^11 / `voltage_scale` | 14164.54 |
+  | `current_reference` | 10^11 / `current_scale` | 249673.03 |
+  | `power_reference` | 10^11 / `apower_scale` | 553.10 |
+
+  - Leave `energy_reference` unset: ESPHome derives it from `power_reference`, and the result matches `aenergy_scale`.
+  - The factor 10^11 is not documented by Shelly. It fits the measurements of [pdvalck](https://github.com/pdvalck) (multimeter and a
+    hair dryer) and the values measured on a [Plug M Gen3](PlugMG3.md#notes-for-this-device).
+  - The values differ from plug to plug: read your own.
+  - With a flash backup, [`ota.py calib`](../commands.md#calib) does the conversion for you.
+  - Post only this JSON, not a dump of the whole partition.
+
+  </details>
 - **Check it.** Look for `Boot: cur ... update? 1` in the `--watch` log.
 
 <details>

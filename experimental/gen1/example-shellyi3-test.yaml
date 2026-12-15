@@ -1,0 +1,51 @@
+# Test image for the Shelly i3 (Gen1, SHIX3-1): three inputs. Pins from the ESPHome device page, not tried on a real i3.
+esphome:
+  name: shellyi3-test
+
+esp8266:
+  board: esp_wroom_02
+
+external_components:
+  - source:
+      type: local
+      path: components
+
+logger:
+  baud_rate: 115200
+
+wifi:
+  ap:
+    ssid: "shellyi3-test"
+    password: !secret ap_password   # at least 8 characters
+
+# The page is at http://192.168.4.1 (user admin).
+web_server:
+  local: true
+  auth:
+    username: admin
+    password: !secret ap_password
+
+# No `ota:` block: ESPHome's own OTA needs eboot, which a Shelly Gen1 does not have.
+gen1_ota:
+  password: !secret gen1_ota_password
+  partitions: SHIX3-1-stock.csv
+
+binary_sensor:
+  - platform: gpio
+    name: "Input 1"
+    pin:
+      number: GPIO12
+    filters:
+      - delayed_on_off: 50ms
+  - platform: gpio
+    name: "Input 2"
+    pin:
+      number: GPIO13
+    filters:
+      - delayed_on_off: 50ms
+  - platform: gpio
+    name: "Input 3"
+    pin:
+      number: GPIO14
+    filters:
+      - delayed_on_off: 50ms

@@ -179,7 +179,7 @@ def check_output_is_no_input(output: Path, *inputs: Path) -> None:
         raise OtaError("Output must not overwrite an input file.")
 
 
-def build(profile: Profile, app_path: Path, official_zip: Path, output: Path, *,
+def build(profile: Profile, app_path: Path | None, official_zip: Path, output: Path, *,
           drop: tuple[str, ...] = (), tag: str | None = None, factory: Path | None = None,
           boot_min_version: str | None = None, secrets: dict[str, list[bytes]] | None = None,
           fail_on_secrets: bool = False, pt_addr: int | None = None) -> BuildResult:
@@ -203,10 +203,18 @@ def build(profile: Profile, app_path: Path, official_zip: Path, output: Path, *,
         raise OtaError("--boot-min-version must look like 1.0.3, or 'keep'.")
     if factory and {"boot", "otadata"} & set(drop):
         raise OtaError("Cannot drop 'boot' or 'otadata' while taking them from a factory image.")
-    check_output_is_no_input(output, official_zip, app_path)
+    if app_path is None and not factory:
+        raise OtaError("No app image: give APP.bin or a factory image.")
+    check_output_is_no_input(output, official_zip, app_path or factory)
 
     profile = resolve_layout(profile, official_zip)
-    app = app_path.read_bytes()
+    if app_path is None:
+        from . import bootswap  # imported here: bootswap itself needs OtaError from this module
+        with zipfile.ZipFile(require_zip(official_zip, "official ZIP")) as original:
+            app = bootswap.app_from_factory(factory.read_bytes(), original, read_official_manifest(original, profile.package_name),
+                                            csv_name=profile.csv_name)
+    else:
+        app = app_path.read_bytes()
     warnings = check_app_image(app, profile.platform, profile.app_slot_size, profile.app_ptn)
     if PARTITION_ACCESS_MARKER not in app:
         warnings.append("The image does not look like it was built with 'allow_partition_access: true' under 'ota: - platform: esphome' "

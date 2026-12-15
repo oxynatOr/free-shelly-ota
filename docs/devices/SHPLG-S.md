@@ -1,0 +1,87 @@
+# Shelly Plug S (Gen1, SHPLG-S)
+
+[← README](../../README.md) · [All devices](README.md) · [Research: Shelly Gen1](../research/gen1.md)
+
+![State: flashed](https://img.shields.io/badge/state-flashed-yellow.svg?style=flat-square)
+![Generation: 1](https://img.shields.io/badge/gen-1-lightgrey.svg?style=flat-square)
+![Chip: ESP8266](https://img.shields.io/badge/chip-ESP8266-blue.svg?style=flat-square)
+![Route: not in ota.py](https://img.shields.io/badge/route-not%20in%20ota.py-yellow.svg?style=flat-square)
+
+[🧰 Facts](#facts) · [📍 Pins](#pins) · [🧪 Try it](#try-it) · [👀 Results](#results) · [⏳ Open](#still-open)
+
+A plug with a relay, a button, two LEDs and power metering.
+
+> [!NOTE]
+> **🟡 Two real plugs.** [sipe](https://github.com/sipe), four rounds (November 2026): installed through the stock updater, updated, back to the stock and
+> installed again; relay, button, LEDs and meter work. [andrewagner86](https://github.com/andrewagner86) (December 2026): a plug that had run other firmware.
+
+> [!IMPORTANT]
+> **Experimental: `ota.py gen1`.** There is no profile, so the Gen2 to Gen4 commands do not handle this device; see [the Gen1 guide](../../experimental/gen1/INSTALL.md) and [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
+> [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) and are experimental.
+
+## Facts
+
+| Fact | Value |
+| --- | --- |
+| Model | SHPLG-S |
+| Chip | ESP8266EX |
+| Flash | 2 MB (read on the real plug) |
+| rBoot config sector | `0x7000` |
+| Layout preset | `SHPLG-S-stock.csv` |
+| Stock firmware | 1.14.0 on the reported plug |
+
+## Pins
+
+Confirmed means: it works on the real plug. Relay GPIO15 was read from the stock firmware first; the other pins are the ones of the [ESPHome device page for the Plug S](https://devices.esphome.io/devices/shelly-plug-s/).
+
+| Pin | Function | State |
+| --- | --- | --- |
+| GPIO15 | relay | confirmed |
+| GPIO13 | button | confirmed |
+| GPIO0 / GPIO2 | red / blue LED | confirmed |
+| GPIO12 / GPIO5 / GPIO14 | meter SEL / CF / CF1 | confirmed |
+| A0 | temperature (NTC) | a plausible reading (33.5 °C), not checked against a thermometer |
+
+## Known from other projects
+
+Collected from the [ESPHome device page](https://devices.esphome.io/devices/shelly-plug-s/) and the [Tasmota template](https://templates.blakadder.com/shelly_plug_S.html); not checked here.
+
+> [!WARNING]
+> - **Newer production runs cannot easily be opened,** so the UART way back may not be available on your plug.
+> - Cut the relay on over-power and over-temperature in your own configuration.
+
+- There is a programming header inside ([photos](https://faulty.cloud/blog/shelly-plug-s-pinout)).
+
+## Try it
+
+Follow [INSTALL.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/INSTALL.md) with the test config `example-plugs-test.yaml`. Meter, calibration and the complete configuration are in [PLUGS-TEST.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/PLUGS-TEST.md).
+
+> [!IMPORTANT]
+> **Did the plug run other firmware before** (for example Tasmota)? Its bootloader may not be Shelly's, see
+> [Installing](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1#first-installation). `--write-boot` rewrites sector 0: a power loss at that moment needs UART.
+
+## Results
+
+| Date | Where | What | Result |
+| --- | --- | --- | --- |
+| 2026-11-11 | real plug | [first install](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-6807795983) through the stock updater | access point up, button switches the relay |
+| 2026-11-11 | same | [`send` and `revert`](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-6810022283) | both worked; installing again failed (byte 9, fixed in `revert`) |
+| 2026-11-13 | same | [`revert` and install again](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-6863218352), LEDs and meter pins | worked without UART |
+| 2026-11-23 | same | [meter calibration](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-7116160289) with four loads | about 0.3 % residual on voltage and power, factors from one plug |
+| 2026-12-06 | ESP8266 dev board with the Plug S stock image | the slot 1 fix: image in slot 1, `send`, `revert` | all worked; not seen on a real plug |
+| 2026-12-14 | second real plug, came from tasmota-to-mgos, on mains, no UART, [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741) | a normal package: the stock came back after about 5 s; with `make_stock_pkg.py --write-boot` ESPHome started; relay, `send`, `revert`, install again | worked, from slot 0 |
+| 2026-12-14 | ESP8266 dev board with the Plug S stock image | `--write-boot` against a normal package | only `--write-boot` rewrites sector 0 |
+
+## Still open
+
+- The temperature against a thermometer.
+- An image with the slot 1 fix started from slot 1 on a real plug (both reported plugs ran from slot 0).
+- The package from `--write-boot` itself on a real plug.
+
+---
+
+> [!WARNING]
+> - **The only sure way back is UART** with a full flash dump taken before. Never connect it while the device is on mains.
+> - **Flashed it? Tell us,** also when it worked: [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml).
+
+[Bootloader and slots](../bootloader-and-slots.md) · [Troubleshooting](../troubleshooting.md) · [Recovery over UART](../recovery-uart.md)

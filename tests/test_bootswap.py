@@ -35,6 +35,20 @@ def make_esphome_bootloader(shelly_boot: bytes, tweak=None) -> bytes:
     return bytes(img) + hashlib.sha256(bytes(img)).digest()
 
 
+def with_digest(app: bytes) -> bytes:
+    """fake_app as a complete image: one segment, checksum and appended SHA-256, as the build tools write it."""
+    data = bytearray(app[32:])
+    data += bytes(-len(data) % 4)
+    img = bytearray(app[:24])
+    img[1], img[23] = 1, 1
+    img += (0x3C000000).to_bytes(4, "little") + len(data).to_bytes(4, "little") + data
+    chk = 0xEF
+    for x in data:
+        chk ^= x
+    img += bytes(15 - len(img) % 16) + bytes([chk])
+    return bytes(img) + hashlib.sha256(bytes(img)).digest()
+
+
 def make_factory(official: Path, app: bytes, *, boot_tweak=None, otadata=b"\xff" * 8192, pt_mod=None) -> bytes:
     """A merged ESPHome-style image whose addresses come from the official package (bootloader, table, otadata, app_0)."""
     with zipfile.ZipFile(official) as z:
@@ -118,6 +132,56 @@ class BootswapTests(unittest.TestCase):
             pt[6 * 32 + 8:6 * 32 + 12] = (0x720000).to_bytes(4, "little")  # scratch offset
         res = self._build(make_factory(self.official, self.app, pt_mod=move_scratch))
         self.assertTrue(any("scratch" in w for w in res.warnings))
+
+    def _build_factory_only(self, factory_bytes, name="alone.zip", **kw):
+        (self.tmp / "factory.bin").write_bytes(factory_bytes)
+        return builder.build(self.profile, None, self.official, self.tmp / name, factory=self.tmp / "factory.bin", **kw)
+
+    @needs_fw
+    def test_the_factory_image_alone_gives_the_same_package(self):
+        app = with_digest(fake_app(100_000))
+        (self.tmp / "app.bin").write_bytes(app)
+        factory = make_factory(self.official, app)
+        both = self._build(factory)
+        alone = self._build_factory_only(factory + b"\xff" * 4096)      # whatever follows the app is not part of it
+        self.assertEqual((alone.app_sha256, alone.app_size), (both.app_sha256, both.app_size))
+        self.assertEqual(alone.replaced, both.replaced)
+        with zipfile.ZipFile(alone.output) as a, zipfile.ZipFile(both.output) as b:
+            self.assertEqual(a.namelist(), b.namelist())
+            for entry in a.namelist():
+                self.assertEqual(a.read(entry), b.read(entry), entry)
+
+    @needs_fw
+    def test_factory_alone_refuses_what_is_no_usable_factory_image(self):
+        app = with_digest(fake_app(100_000))
+        good = make_factory(self.official, app)
+        damaged = bytearray(good)
+        damaged[-100] ^= 0xFF                                            # inside the app
+        for data, words in ((app, "plain app image"),                    # the .ota.bin instead of the factory image
+                            (good[:-len(app)], "No app at 0x"),          # nothing in the app slot
+                            (bytes(damaged), "does not match"),
+                            (good[:-1000], "truncated")):
+            with self.assertRaises(builder.OtaError) as cm:
+                self._build_factory_only(data)
+            self.assertIn(words, str(cm.exception))
+            self.assertFalse((self.tmp / "alone.zip").exists(), words)
+
+    @needs_fw
+    def test_factory_alone_keeps_the_bootloader_and_table_checks(self):
+        app = with_digest(fake_app(100_000))
+
+        def move_app0(pt):
+            pt[2 * 32 + 8:2 * 32 + 12] = (0x30000).to_bytes(4, "little")
+        for kw, words in ((dict(pt_mod=move_app0), "another partition layout"),
+                          (dict(boot_tweak=lambda b: b.__setitem__(2, 0)), "flash mode"),
+                          (dict(otadata=b"SH0S" + b"\xff" * 8188), "otadata")):
+            with self.assertRaises(builder.OtaError) as cm:
+                self._build_factory_only(make_factory(self.official, app, **kw))
+            self.assertIn(words, str(cm.exception))
+
+    def test_build_without_app_and_factory_is_refused(self):
+        with self.assertRaises(builder.OtaError):
+            builder.build(profile.load_profile("PlugMG3"), None, self.tmp / "official.zip", self.tmp / "o.zip")
 
     def _min_version(self, **kw):
         res = self._build(make_factory(self.official, self.app), **kw)

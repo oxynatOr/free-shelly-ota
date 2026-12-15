@@ -10,7 +10,7 @@ from __future__ import annotations
 import hashlib
 import zipfile
 
-from .builder import OtaError
+from .builder import APP_DESC_MAGIC, OtaError
 from .devicegen import parse_partitions
 
 # Entries ESPHome relies on at run time: a mismatch here is an error. Others (scratch, shelly) only get a warning.
@@ -50,6 +50,29 @@ def verify_image(img: bytes, what: str) -> bytes:
     return img
 
 
+def app_from_factory(factory: bytes, official: zipfile.ZipFile, manifest: dict, csv_name: str | None = None) -> bytes:
+    """The app image inside a factory image (build without APP.bin): it sits where Shelly's table has the app slot.
+
+    Only the app is returned; prepare() still checks bootloader, partition table and otadata of the same factory image."""
+    parts = manifest["parts"]
+    if "pt" not in parts or "src" not in parts["pt"]:
+        raise OtaError("The official package has no 'pt' part to compare with.")
+    slot = parts["app"].get("ptn", "app_0")
+    entry = next((e for e in parse_partitions(official.read(parts["pt"]["src"])) if e["name"] == slot), None)
+    if entry is None:
+        raise OtaError(f"No {slot} partition in Shelly's partition table.")
+    if factory[32:36] == APP_DESC_MAGIC:
+        raise OtaError("This is a plain app image (firmware.ota.bin), not a factory image.\n"
+                       "  Fix: give --esphome-factory the firmware.factory.bin; the app is taken out of it.")
+    region = factory[entry["offset"]:entry["offset"] + entry["size"]]
+    if len(region) < 36 or region[0] != 0xE9 or region[32:36] != APP_DESC_MAGIC:
+        name = manifest.get("name", "<Device>")
+        raise OtaError(f"No app at 0x{entry['offset']:x} in the factory image (that is where {slot} is on the device).\n"
+                       f"  Fix: take the firmware.factory.bin of a build with Shelly's table: "
+                       f"`esp32: partitions: {csv_name or name + '-stock.csv'}`.")
+    return verify_image(region, "App in the factory image")
+
+
 _FLASH_MODES = {0: "QIO", 1: "QOUT", 2: "DIO", 3: "DOUT"}
 _FLASH_SIZES = {0: "1 MB", 1: "2 MB", 2: "4 MB", 3: "8 MB", 4: "16 MB"}
 _FLASH_FREQS = {0x0: "40 MHz", 0xF: "80 MHz", 0x1: "26 MHz", 0x2: "20 MHz"}  # ESP32 and ESP32-C3; other chips use other codes
@@ -68,7 +91,10 @@ _HEADER_HINTS = {
     "chip id": (
         "The ESPHome build is for another chip. Check `variant:` under esp32: (ESP32, ESP32C3 or ESP32C6) and the board."),
     "minimum chip revision": (
-        "Remove `minimum_chip_revision` (esp32 > framework > advanced) and `sram1_as_iram` from the config you build the "
+        "If your build has 0 although the config does not lower it: ESPHome built with its old PlatformIO toolchain, which "
+        "leaves the revision out. Update ESPHome (or use `build --compile --runner docker`) and remove `toolchain: "
+        "platformio` under esp32: if you have it. Otherwise remove `minimum_chip_revision` (esp32 > framework > "
+        "advanced) and `sram1_as_iram` from the config you build the "
         "package from. They are fine for builds you only update with ESPHome OTA (the bootloader on the device stays), "
         "just not for a package that replaces the bootloader."),
 }
