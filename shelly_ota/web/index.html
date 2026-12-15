@@ -1010,10 +1010,10 @@ function renderFlash(p) {
 
   const a = S.after;
   const view = flashing() && job.view ? job.view : null;
-  const tas = !!a && a.phase === "tasmota";
+  const tas = !!a && a.phase === "tasmota", tasPkg = !!(sum && sum.tasmota);
   const at = a ? { restart: 3, search: 4, found: 5, lost: 4, tasmota: 5 }[a.phase] : view ? view.at : 0;
   const unconfirmed = !!a && !a.confirmed;
-  $("phases").replaceChildren(...PHASES.map((f, i) => tas && i === 4 ? ["Tasmota comes up", ""] : f).map((f, i) => {
+  $("phases").replaceChildren(...PHASES.map((f, i) => tasPkg && i === 4 ? ["Tasmota comes up", "Join its own network or look in your router: see below."] : f).map((f, i) => {
     let state = i < at ? "ok" : i === at ? "run" : "";
     if (a && a.phase === "lost" && i === 4) state = "warn";
     if (unconfirmed && i === 2) state = "warn";

@@ -74,7 +74,8 @@ in the package) or your project file (compiled in Docker, so Docker must be runn
 send a Tasmota package with `--slot-swap` by themselves. The page has no `--accept-no-way-back`: for slot 0 it says what `send` says and offers
 Shelly's firmware (restore) first, then check again. After the flash it does not look for the device (Tasmota has no ESPHome name); it lists what to do
 next. The way back is not part of the page: Tasmota is no longer Shelly, so the "restore" button cannot reach it (see [below](#going-back-to-shelly-experimental)).
-Not run on a board yet.
+Run on the ESP32-C3 board (2026-12-15, `S1G3` from a fresh Shelly 2.2.0, release image): model found by itself, build, check, flash, then
+Tasmota 16.0.0 answered on its own network. Not run on the C6, with a project file, or on a real device.
 
 ## Without compiling: Tasmota's release images
 

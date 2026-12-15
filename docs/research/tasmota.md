@@ -312,6 +312,12 @@ console: with `OtaUrl` at a file on the PC (the board fetched it), then at `http
 once more. Each logged `Successful. Restarting` and came back with `CFG: Loaded from File` and its Wi-Fi; no boot loop, also after a
 reset. `app_0` was read as running after the third update; the partition was not read after the others. Afterwards the flash was erased.
 
+## Web assistant on the C3 board 2026-12-15
+
+`python ota.py web`, ESP32-C3 board from `erase-flash` plus the `devkit` image (`S1G3` 2.2.0), PC on the board's own network. The page read the model by itself, built the package with
+"Tasmota (experimental)", release image (nothing downloaded, cached), check all rows fine with `--slot-swap` added by the server ("the installer will write to slot 1"), flash: download to 100 %,
+"update installed, the device confirmed it", then Tasmota 16.0.0 on UART with `WifiManager active for 3 minutes` and the web server on 192.168.4.1. Not tried: project file, C6, way back, slot 0.
+
 ## Runs on the C3 board 2026-11-29, and why the way back fails
 
 ESP32-C3 board, `S1G3` 2.2.0, each run from an erased flash plus the `devkit` image, over the board's access points.
