@@ -229,7 +229,7 @@ class RealMessagesTests(unittest.TestCase):
     def check(self, **fake):
         with tempfile.TemporaryDirectory() as tmp:
             package = made_up_package(Path(tmp))
-            shelly = FakeShelly(**{"ver": "2.2.0", **fake})        # 2.2.0: the layout the DuoBulbG3 profile is for
+            shelly = FakeShelly(**{"ver": profile.load_profile("DuoBulbG3").variants()[-1].layout_since, **fake})      # a firmware with the profile's layout
             self.addCleanup(shelly.addCleanup)
             log = []
             try:

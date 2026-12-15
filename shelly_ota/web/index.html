@@ -945,7 +945,8 @@ function stalledFor(view) {
   if (!job || !view || view.at !== 1 || view.percent === null || view.percent >= 100) { moved = null; return 0; }
   const now = Date.now();
   if (!moved || moved.job !== job.number || moved.percent !== view.percent)
-    moved = { job: job.number, percent: view.percent, at: now, step: moved && moved.job === job.number ? (now - moved.at) / 1000 : 0 };
+    moved = { job: job.number, percent: view.percent, at: now,
+             step: moved && moved.job === job.number ? Math.max(moved.step, (now - moved.at) / 1000) : 0 };
   const waited = Math.floor((now - moved.at) / 1000);
   return waited >= Math.max(60, 3 * moved.step) ? waited : 0;
 }
@@ -1058,7 +1059,7 @@ function renderBar() {
 
 function again() {          // the next Shelly of the same kind, or another one
   clearTimeout(watcher);
-  Object.assign(S, { step: 0, after: null, connected: null, checked: false, fix: null, checkWarnings: [] });
+  Object.assign(S, { step: 0, after: null, connected: null, dev: null, checked: false, fix: null, checkWarnings: [] });
   typed = ""; password = ""; seen = []; heroesFor = ""; job = null; rounds = 0; L.open = false;
   $("read-result").hidden = true;
   save(); render(); tick();
@@ -1347,7 +1348,7 @@ async function finished() {
       watchAfter();
     } else note($("flash-result"), "bad", job.cancelled ? "Cancelled: the device did not get the whole package. See that it still answers, then run the check again." : "Not flashed. Read the message, then run the check again.", job.cancelled ? "" : errorText());
   } else if (job.action === "restore") {
-    S.checked = false; S.connected = null; S.dev = null;      // the firmware changed: its version is read again
+    S.checked = false; S.connected = null; S.dev = null; seen = [];      // the firmware changed: its version is read again
     if (ok) {
       S.fix = null; S.step = 2;
       note($("connect-result"), "ok", "Shelly's firmware was sent and the device restarts with it. It may be in its own Wi-Fi under 192.168.33.1 (with the password that Wi-Fi had before), or have another address now (\"Search my network\" finds it).");
@@ -1448,7 +1449,7 @@ function renderLog() {
   $("redact").setAttribute("aria-pressed", L.redact);
   const hidden = Object.entries(r.hidden).map(([what, n]) => n + " × " + what).join(", ");
   $("hidden-sum").textContent = !L.redact ? "Shown as it is. The copy still hides your data."
-    : hidden ? "Hidden: " + hidden + ". It cannot catch everything: read it once before you post it." : "Read it once before you post it.";
+    : hidden ? "Hidden: " + hidden + ". It cannot catch everything (a password of 3 characters or less is found only as a separate word): read it once before you post it." : "Read it once before you post it.";
   const key = [r.raw.length, r.raw[r.raw.length - 1], L.redact, L.problems, L.open].join("|");
   if (key === linesFor || !L.open) return;
   linesFor = key;
