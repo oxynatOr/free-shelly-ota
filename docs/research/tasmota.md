@@ -342,3 +342,11 @@ ESP32-C3 board, `S1G3` 2.2.0, each run from an erased flash plus the `devkit` im
   `Committing update`, `restore` ok, Shelly's loader boots `app 1`. Also in a run before it up to the commit.
 - One `restore` whose download broke off (`DATA_LOSS`) after `Installing BL`: the board looped on `Booting app 1`.
 - Several `send`s to this board's access point broke off at about 20 % (weak link); repeating them worked.
+
+## Way back on the C6 board after the web assistant install 2026-12-15
+
+Board `Mini1G4` (2.2.0), installed with the web assistant (project file, slot 1), no Tasmota update in between. Tasmota's access point is named after the host name (`c6-web-test` here, not
+`tasmota-XXXXXX-NNNN`) because the project's `backlog:` changed it. Steps as in `docs/tasmota.md`: reset (the access point is open for 3 minutes), Shelly's `Mini1G4.bin` 2.2.0 through
+`/up` and `/u2` with `curl` (first write), no reset. UART: Shelly started under Tasmota's table (`pt @ 0x10000`, `boot part: app_0`), `Commit after 90 seconds`, `Committing update (slot 1)`.
+Then `python ota.py restore Mini1G4`: installer wrote slot 1, replaced the bootloader (current `00000001`), 100 %, committed; after a reset `Shelly OS loader 1.0.3`, `Booting app 1`, Shelly's access point up.
+The web page found the board and its check passed against a Tasmota package (new warning text shown), but its restore button only comes with a slot-0, slot or layout message, so the restore itself was run from the command line.

@@ -76,7 +76,7 @@ Shelly's firmware (restore) first, then check again. After the flash it does not
 next. The way back is not part of the page: Tasmota is no longer Shelly, so the "restore" button cannot reach it (see [below](#going-back-to-shelly-experimental)).
 Run on the ESP32-C3 board (2026-12-15, `S1G3` from a fresh Shelly 2.2.0, release image): model found by itself, build, check, flash, then
 Tasmota 16.0.0 answered on its own network. Run on the ESP32-C6 board (2026-12-15, `Mini1G4` from a fresh Shelly 2.2.0) with a project file (no `wifi:`, one `backlog:` line):
-the page compiled it in Docker, check and flash passed, and Tasmota 16.0.0 started with the host name from the `backlog:` line and its own network. Not run on a real device.
+the page compiled it in Docker, check and flash passed, and Tasmota 16.0.0 started with the host name from the `backlog:` line and its own network. Way back on the same C6 board (2026-12-15): first upload after the install, Shelly's app through Tasmota's web update, 2 minutes, then `restore` (run from the command line: the page offers its restore button only after a slot or layout message, not for this case); Shelly's loader 1.0.3 booted `app 1`. Not run on a real device.
 
 ## Without compiling: Tasmota's release images
 
