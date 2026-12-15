@@ -67,6 +67,15 @@ You need Docker (running), a cached official package (`python ota.py fetch DEVIC
 
 With a `wifi:` block Tasmota joins your network right after the restart; without one it opens its own access point.
 
+### In the web assistant (`ota.py web`)
+
+For an ESP32-C3 or C6 model the "What should go on it?" step has a **Tasmota (experimental)** choice: the release image (nothing to compile, no Wi-Fi
+in the package) or your project file (compiled in Docker, so Docker must be running; the package then holds your Wi-Fi password). The check and the flash
+send a Tasmota package with `--slot-swap` by themselves. The page has no `--accept-no-way-back`: for slot 0 it says what `send` says and offers
+Shelly's firmware (restore) first, then check again. After the flash it does not look for the device (Tasmota has no ESPHome name); it lists what to do
+next. The way back is not part of the page: Tasmota is no longer Shelly, so the "restore" button cannot reach it (see [below](#going-back-to-shelly-experimental)).
+Not run on a board yet.
+
 ## Without compiling: Tasmota's release images
 
 ```

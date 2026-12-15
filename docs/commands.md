@@ -537,6 +537,7 @@ partition CSV for a build made elsewhere. The address ends in a token that is ne
 start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
 `restore`), one at a time, and the questions of `send` stay questions. The `yes` you type on the last page answers the flash
 question; if `send` then warns about something the check did not say, it is shown first and asked again.
+For an ESP32-C3 or C6 model it also builds [Tasmota](tasmota.md#in-the-web-assistant-otapy-web) packages (experimental) and sends them with `--slot-swap`.
 
 What the page does on its own, all of it read only:
 

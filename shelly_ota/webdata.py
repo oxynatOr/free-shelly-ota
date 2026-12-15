@@ -16,7 +16,7 @@ import zipfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint, pinout, profile, rpc, secrets_check, sender, skeleton
+from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint, pinout, profile, rpc, secrets_check, sender, skeleton, tasmota
 
 DEVICE_PAGES = MODULE_DIR / "docs" / "devices"
 PARTITIONS = MODULE_DIR / "partitions"
@@ -118,6 +118,15 @@ def package_state(p, version: str = "") -> tuple[bool, str | None]:
     return cached, installed if mine != variants[-1] else None
 
 
+def tasmota_fits(p) -> bool:
+    """Whether `build --tasmota` accepts this profile (ESP32-C3 and C6 with a big enough app slot, not an unsuitable device)."""
+    try:
+        tasmota.check_device(p)
+    except builder.OtaError:
+        return False
+    return True
+
+
 def profiles(device: str = "", version: str = "") -> list[dict]:
     """`device`, `version`: the chosen profile and the firmware its Shelly reports, if the page knows it."""
     known = states()
@@ -137,6 +146,7 @@ def profiles(device: str = "", version: str = "") -> list[dict]:
             "beta": p.channel == "beta",
             "category": category(name),
             "zigbee": "zigbee" in p.display_name.lower(),
+            "tasmota": tasmota_fits(p),
         })
     return out
 
@@ -233,7 +243,7 @@ def package_summary(path: Path, name: str) -> dict:
         with zipfile.ZipFile(official) as z:
             parts = json.loads(z.read("manifest.json"))["parts"]
         replaces_boot = "boot" in manifest["parts"] and manifest["parts"]["boot"].get("cs_sha256") != parts.get("boot", {}).get("cs_sha256")
-    return {"version": str(manifest["version"]), "parts": list(manifest["parts"]),
+    return {"version": str(manifest["version"]), "parts": list(manifest["parts"]), "tasmota": tasmota.is_tasmota_package(Path(path)),
             "wipes": "nvs" in manifest["parts"], "replaces_boot": replaces_boot,
             "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()}
 
@@ -244,7 +254,8 @@ def tools() -> dict:
         runner = compile_.pick_runner()
     except compile_.CompileError:
         runner = None
-    return {"runner": runner, "docker_running": compile_.docker_running() if runner == "docker" else None,
+    docker = shutil.which("docker") is not None       # Tasmota is only built in Docker, whatever pick_runner chose
+    return {"runner": runner, "docker_running": compile_.docker_running() if docker else None, "docker": docker,
             "ca_file": str(CA_FILE) if CA_FILE.is_file() else None,
             "any_cached": any(firmware.FW_DIR.glob("*/*/*.zip"))}
 

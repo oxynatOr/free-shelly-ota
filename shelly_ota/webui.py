@@ -20,7 +20,7 @@ import webbrowser
 import zipfile
 from pathlib import Path
 
-from . import MODULE_DIR, builder, profile, redact, ui, webdata, webjob, webview
+from . import MODULE_DIR, builder, profile, redact, tasmota, ui, webdata, webjob, webview
 
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
 LOGO = MODULE_DIR / "docs" / "assets" / "logo.png"
@@ -86,11 +86,18 @@ VERSION = re.compile(r"[0-9]+(\.[0-9]+){1,3}(-[a-z0-9]+)?")
 def job_arguments(action: str, form: dict) -> list[str]:
     """The `ota.py` arguments of one step of the page. There is no way from here to --yes, --force (for send) or
     --ignore-slot: the questions of `send` stay questions."""
-    if action in ("build", "compile"):
+    if action in ("build", "compile", "tasmota", "tasmota_release"):
         argv = ["build", _device(form)]
+        if action in ("tasmota", "tasmota_release"):
+            try:
+                tasmota.check_device(profile.load_profile(argv[1]))      # refused here, before a compile or a download
+            except builder.OtaError as e:
+                raise BadRequest(str(e)) from e
         if action == "compile":
             argv.append("--compile=" + _file(form, "yaml", YAML))
-        else:
+        elif action == "tasmota":
+            argv.append("--tasmota=" + _file(form, "yaml", YAML))
+        elif action == "build":
             app = _file(form, "app", ".bin", required=False)
             if app:
                 argv.append(app)
@@ -105,6 +112,8 @@ def job_arguments(action: str, form: dict) -> list[str]:
                 raise BadRequest(str(e)) from e
         if form.get("replace") is True:
             argv.append("--force")       # for build: replace the package of the same name
+        if action == "tasmota_release":
+            argv.append("--tasmota-release")      # last: it takes an optional release tag, and none follows
         return argv
     if action == "fetch":
         argv = ["fetch", _device(form), "--refresh"]
@@ -125,6 +134,10 @@ def job_arguments(action: str, form: dict) -> list[str]:
         return ["ca"]
     if action in ("check", "flash"):
         argv = ["send", _device(form), _file(form, "zip", ".zip"), _address(form)]
+        if tasmota.is_tasmota_package(Path(argv[2])):
+            # Tasmota's bootloader starts app_0: the swap is what makes an install into slot 1 start. It is not a question of the
+            # page: without it `send` refuses slot 1, and --accept-no-way-back (slot 0) is not offered from here.
+            argv.append("--slot-swap")
         return argv + _port(form) + (["--dry-run"] if action == "check" else ["--log-file"])
     if action == "restore":
         return ["restore", _device(form), _address(form), *_port(form), "--log-file"]

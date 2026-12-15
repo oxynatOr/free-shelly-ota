@@ -529,6 +529,7 @@ def _build_tasmota(args, p, wanted) -> None:
                                tag=args.tag, secrets=secrets, fail_on_secrets=args.fail_on_secrets)
     builder.write_report(result)
     ui.say(f"OK: {result.output}")
+    webjob.emit("result", {"zip": str(Path(result.output).resolve())})
     _print_build_result(result, secrets, args, output)
 
 
@@ -558,6 +559,7 @@ def _build_tasmota_release(args, p, wanted) -> None:
                            tag=args.tag, release=release)
     builder.write_report(result)
     ui.say(f"OK: {result.output}")
+    webjob.emit("result", {"zip": str(Path(result.output).resolve())})
     _print_build_result(result, None, args, output)
 
 
