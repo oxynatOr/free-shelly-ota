@@ -316,7 +316,14 @@ reset. `app_0` was read as running after the third update; the partition was not
 
 `python ota.py web`, ESP32-C3 board from `erase-flash` plus the `devkit` image (`S1G3` 2.2.0), PC on the board's own network. The page read the model by itself, built the package with
 "Tasmota (experimental)", release image (nothing downloaded, cached), check all rows fine with `--slot-swap` added by the server ("the installer will write to slot 1"), flash: download to 100 %,
-"update installed, the device confirmed it", then Tasmota 16.0.0 on UART with `WifiManager active for 3 minutes` and the web server on 192.168.4.1. Not tried: project file, C6, way back, slot 0.
+"update installed, the device confirmed it", then Tasmota 16.0.0 on UART with `WifiManager active for 3 minutes` and the web server on 192.168.4.1. Not tried: way back, slot 0.
+
+## Web assistant on the C6 board with a project file 2026-12-15
+
+`python ota.py web`, ESP32-C6 board from `erase-flash` plus the `devkit` image (`Mini1G4` 2.2.0), PC on the board's own network. Project file with `environment: tasmota32c6` and one
+`backlog: "Hostname ..."` line, no `wifi:` (so no password in the package). Page: model found by itself, "Tasmota (experimental)", release image unticked, path typed into the project field,
+"Compile Tasmota and build package" (Docker, about 4 minutes with the cache volume; the log line showed up in the page), check all rows fine, flash to 100 %, "update installed, the device confirmed it".
+UART afterwards: Tasmota 16.0.0 built the same day from this project, `WifiManager active for 3 minutes`, web server on `<hostname from backlog>` at 192.168.4.1. Not tried: way back, slot 0.
 
 ## Runs on the C3 board 2026-11-29, and why the way back fails
 
