@@ -65,7 +65,7 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 > Never share or commit the ZIP ([Credential check](docs/credential-check.md)). While `send` runs, its temporary web server
 > hands the ZIP to anyone on your network who asks for its exact file name, so use a network you trust.
 
-Prefer clicking? `python ota.py web` (on Windows: double-click `web.cmd`) opens a [flash assistant](docs/commands.md#web) in the browser. It is new and has not flashed a real device yet.
+Prefer clicking? `python ota.py web` (on Windows: double-click `web.cmd`) opens a [flash assistant](docs/commands.md#web) in the browser. It is new: so far it has flashed one real device (a Multicolor Bulb Gen3 on Shelly 1.8.99), so the warnings of `send` apply.
 
 
 ## Supported devices
