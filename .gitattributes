@@ -1,2 +1,4 @@
 # shell scripts run inside Linux containers
 *.sh text eol=lf
+# cmd.exe wants CRLF
+*.cmd text eol=crlf

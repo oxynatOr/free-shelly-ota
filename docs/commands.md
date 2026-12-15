@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
@@ -24,6 +24,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Deploy | [`restore`](#restore) | Send the cached official firmware back |
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
 | Deploy | [`log`](#log) | Show the device's live debug log |
+| Deploy | [`web`](#web) | Flash assistant in the browser |
 | Tools | [`inspect`](#inspect) | Show and verify a ZIP |
 | Tools | [`devkit`](#devkit) | Write a flash image of a package for a dev board and print the `esptool` commands |
 | Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file for `--cafile` |
@@ -73,12 +74,12 @@ file.
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
 | `DEVICE` | yes | | Profile name |
-| `APP.bin` | yes, unless `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
+| `APP.bin` | yes, unless `--esphome-factory` or `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
 | `--compile YAML` | no | none | Compile this ESPHome config first and use its `firmware.ota.bin` as `APP.bin` and its `firmware.factory.bin` as `--esphome-factory`; the YAML is also checked (`--esphome-yaml`). Give it instead of `APP.bin`. See [Compile](#compile) |
 | `--runner auto\|esphome\|docker` | no | `auto` | Only with `--compile`: how ESPHome is run. `auto` takes the `esphome` command from the PATH, else Docker |
 | `--image NAME:TAG` | no | a fixed ESPHome version | Only with `--compile` and Docker: the ESPHome image |
 | `--esphome-yaml YAML` | no | none | Also check the partition offset and `partitions:` CSV of this config, and run the [credential check](credential-check.md) |
-| `--esphome-factory FACTORY.bin` | no | none | Also ship ESPHome's bootloader and a clean `otadata` taken from this factory image (same build as `APP.bin`). See [Bootloader and slots](bootloader-and-slots.md) |
+| `--esphome-factory FACTORY.bin` | no | none | Also ship ESPHome's bootloader and a clean `otadata` taken from this factory image (same build as `APP.bin`). Without `APP.bin` the app is taken from it too. See [One file](#one-file-the-factory-image) and [Bootloader and slots](bootloader-and-slots.md) |
 | `--layout SINCE` | no | your table | Only for a profile with [several flash layouts](../devices/README.md#several-flash-layouts): build for `base` or the layout whose `since:` in the profile is `SINCE`. Without it the CSV of the ESPHome config or `factory.bin` decides; with neither, the newest cached official package does. Gen3 and Pro devices whose layout Shelly 2.2.x changed have two |
 | `--pt-addr ADDR` | no | none | **Experimental, seen working on dev boards, and on a real device with a plain send.** Only with `--esphome-factory`, from an ESPHome build that leaves `CONFIG_PARTITION_TABLE_OFFSET` unset: ship Shelly's partition table at `ADDR` (only `0x8000`) instead of where Shelly's is, which stays untouched. Needed for `send --slot-swap`; at Shelly's own address the installer keeps the table in a journal ESPHome's bootloader does not read. Going back to Shelly's firmware afterwards worked on two dev boards (ESPHome OTA of Shelly's app image, then `restore`, [how](slot-swap.md#the-way-back-over-the-network-seen-on-two-boards)) ([details](slot-swap.md)) |
 | `--boot-min-version VER` | no | profile value, else one patch above Shelly's | Only with `--esphome-factory`: the bootloader `min_version` in the manifest. The installer writes only a newer bootloader. `keep` leaves it, which probably makes the installer skip the bootloader |
@@ -108,6 +109,17 @@ file.
 
 `--esphome-yaml` also warns if `allow_partition_access` is missing in the `ota:` block, with and without `--esphome-factory`:
 ESPHome needs it to update the bootloader later (without `--esphome-factory` also to avoid falling back to the previous image).
+
+### One file: the factory image
+
+If you build elsewhere (for example in the ESPHome add-on), the `factory.bin` is enough:
+
+```
+python ota.py build PlugMG3 --esphome-factory firmware.factory.bin
+```
+
+The app sits in the factory image where the device has its app slot, and `build` takes it from there. Your build therefore
+needs Shelly's partition table, as it does with both files. The `ota.bin` alone is not enough for this: it has no bootloader.
 
 ### Compile
 
@@ -500,6 +512,58 @@ Shows the live debug log of a Shelly without sending anything:
 
 `--replay FILE` shows a saved log without a device: a `--log-file` file, or the output of `--log-level raw`, at the level you
 choose: `python ota.py log --replay logs/x.send.log --log-level normal`.
+
+## web
+
+> [!NOTE]
+> New. Tried on one real device so far (Multicolor Bulb Gen3 from Shelly 1.8.99, with and without a password), otherwise against a simulated one. The warnings of [`send`](#send) apply.
+
+```
+python ota.py web
+```
+
+On Windows a double-click on `web.cmd` does the same. Starts a flash assistant on `127.0.0.1`, for this PC only, and opens it in the browser. Five steps: the device, the
+firmware (your `.factory.bin`, a ZIP or your YAML to compile), connect, check, flash. It can also download Shelly's
+package (with a CA file, or without the TLS check if you tick that), start a YAML from a skeleton and show the `esp32:` block and
+partition CSV for a build made elsewhere. The address ends in a token that is new at every
+start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
+`restore`), one at a time, and the questions of `send` stay questions. The `yes` you type on the last page answers the flash
+question; if `send` then warns about something the check did not say, it is shown first and asked again.
+
+What the page does on its own, all of it read only:
+
+- While no model is chosen it asks `192.168.33.1` every 5 seconds and now and then searches the network. It never picks a model for you.
+- On the connect step it asks the address every 5 seconds until the Shelly answers. A password field appears only if the device has one;
+  the password is kept in memory and not saved.
+- After the flash it waits until the Shelly's address stops answering, then looks for ESPHome with mDNS (`_esphomelib._tcp.local`) for
+  about three minutes. It takes only the device whose MAC ends the Shelly's ID, so your config needs `api:` and the PC has to be back in
+  your own network. "Not seen yet" does not mean that the flash failed. This search is tested with made-up answers only; it has
+  not been tried on a real network yet.
+
+The log below the steps can be copied for a report. That copy, and the view with **Hide my data**, replace IP and MAC addresses, the
+device ID, folders, your own file names, Wi-Fi names, host names and the passwords the page knows with placeholders. It cannot catch
+everything: read it before you post it. **Save full log** keeps the log as it is.
+
+| Option | Required | Default | Description |
+| --- | --- | --- | --- |
+| `--port PORT` | no | any free one | Port of the page (the Shelly still downloads from port 8000) |
+| `--no-browser` | no | off | Only print the address |
+
+**Search for devices** (steps 1 and 3) sends one mDNS question for `_shelly._tcp.local` on every network connection of the PC
+and reads who answers. It finds Gen2 and later while they run Shelly's firmware, in the same network only, and a firewall can
+swallow the answers. The address field always works without it.
+
+What the page tells apart:
+
+| Case | What it does |
+| --- | --- |
+| First-generation Shelly | Says that it is not supported |
+| No answer | Reminds you that a battery device sleeps until its button is pressed |
+| Zigbee profile | Shows the [`ble wifi`](#ble) command: that firmware has no Wi-Fi |
+| Shelly's firmware too old for the package, or it would write to the other slot | Offers to send Shelly's own firmware (`restore`), then check again |
+| Port 8000 in use | Offers another port |
+
+`--force`, `--ignore-slot`, `--yes` and `--slot-swap` are not available there on purpose.
 
 ---
 

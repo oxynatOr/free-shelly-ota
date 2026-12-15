@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, ui
+from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, ui, webjob
 from .builder import OtaError, read_official_manifest, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
@@ -529,7 +529,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
          wait: float = DEFAULT_WAIT, sleep: Callable[[float], None] = time.sleep,
          ask: Callable[[str], str] = input, out: Callable[[str], None] = ui.say, restoring: bool = False,
          level: Level = Level.verbose, logfile: logview.LogFile | None = None,
-         session: logview.Session | None = None, slot_swap: Path | None = None) -> bool:
+         session: logview.Session | None = None, slot_swap: Path | None = None,
+         on_downloaded: Callable[[], None] | None = None) -> bool:
     """Returns True if the device downloaded the whole ZIP (or on a successful dry run).
 
     A device that has only just started refuses the update ("Not committed"). send() notices that from the uptime and
@@ -545,6 +546,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     `slot_swap` (EXPERIMENTAL, issue #111): a directory the caller owns and removes. With it, a package that carries
     ESPHome's bootloader goes out with a partition table in which the slot the installer will write to is ota_0 (see
     slotswap); the swapped copy is written there. None (the default) sends the package exactly as it is.
+
+    `on_downloaded` is called once the device has the whole ZIP: from then on stopping send() does not stop the update.
     """
     session = session or logview.Session(level=level, out=out, logfile=logfile)
     say = session.say
@@ -756,6 +759,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                 dl = DownloadWatch(srv.size)
                 last_sample = 0.0
                 told_cap = False
+                told_step = -1   # `ota.py web` has no live line: it gets one per 10 % while the device's log gives none
                 on_screen = session.out is ui.say
                 while not srv.served.wait(0.5):   # short steps, so Ctrl+C works at once (also on Windows)
                     if session.result == "error":
@@ -765,6 +769,9 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                         last_sample = now
                         dl.add(now, srv.bytes_sent)
                         eta = dl.eta()
+                        if webjob.active() and not session.update_seen and dl.percent() // 10 > told_step:
+                            told_step = dl.percent() // 10
+                            say(Level.normal, f"Download {dl.percent()} %")
                         if on_screen and not session.update_seen and eta is not None:   # the device's own bar wins once it shows
                             ui.live(f"Download {dl.percent()} %, about {ui.duration(eta)} left (Ctrl+C to stop)")
                         if eta is not None and now + eta > deadline:
@@ -800,6 +807,10 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                 if on_screen:
                     ui.live_end()
                 if srv.served.is_set():
+                    if on_downloaded is not None:
+                        on_downloaded()
+                    if 0 <= told_step < 10 and not session.update_seen:
+                        say(Level.normal, "Download 100 %")   # or the page keeps showing the download
                     say(Level.normal, "The device downloaded the ZIP and installs it now.")
                 sleep(1)
                 # The device confirms with its own "update succeeded" a few seconds after the download. That is only known if
