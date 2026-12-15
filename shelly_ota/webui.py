@@ -178,8 +178,7 @@ class Server(http.server.ThreadingHTTPServer):
         with self._lock:
             lines = self.history + lines
             private = list(self.private)
-        names = set(profile.list_devices())
-        names |= {profile.load_profile(n).package_name for n in names}
+        names = {p.name for p in webdata.all_profiles()} | {p.package_name for p in webdata.all_profiles()}
         clean, hidden = redact.redact(lines, private, names)
         return {"lines": clean, "raw": lines, "hidden": hidden}
 
@@ -244,7 +243,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if not 0 <= length <= (MAX_UPLOAD if upload else MAX_BODY):
             return self._fail(413, "Request too large.")
         # read before refusing: Windows resets a connection that is closed with data still unread, and the answer is lost
-        body = self.rfile.read(length)
+        try:
+            body = self.rfile.read(length)
+        except OSError:          # the browser went away or stopped sending: nobody is left to answer
+            return
         if not self._own_host():
             return
         if not self._token_ok():

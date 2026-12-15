@@ -45,7 +45,12 @@ def redact(lines: list[str], known: list[tuple[str, str]] = (), plain_names: set
     plain = {n.lower() for n in plain_names} | {"manifest", "secrets", "app", "boot", "bootloader", "firmware", "package"}
     # longest first, so that a value inside another one does not leave a rest behind
     exact = sorted(((k, v) for k, v in known if len(v) >= MIN_KNOWN), key=lambda kv: -len(kv[1]))
-    alone = {v: re.compile(r"(?<![\w])" + re.escape(v) + r"(?![\w])") for _, v in exact if len(v) < WHOLE_WORD}
+    kinds = {}
+    for kind, value in exact:
+        kinds.setdefault(value, kind)
+    # one pass over all values, so that a value cannot match inside a placeholder written for another one
+    parts = [(re.escape(v) if len(v) >= WHOLE_WORD else r"(?<![\w])" + re.escape(v) + r"(?![\w])") for v in kinds]
+    known_re = re.compile("|".join(parts)) if parts else None
 
     def hide(kind: str, value: str) -> str:
         found.setdefault(kind, set()).add(value.lower())
@@ -53,10 +58,8 @@ def redact(lines: list[str], known: list[tuple[str, str]] = (), plain_names: set
 
     out = []
     for line in lines:
-        for kind, value in exact:
-            if value not in line:
-                continue
-            line = alone[value].sub(lambda m, k=kind, v=value: hide(k, v), line) if value in alone else line.replace(value, hide(kind, value))
+        if known_re:
+            line = known_re.sub(lambda m: hide(kinds[m[0]], m[0]), line)
         for kind, pattern in _PATTERNS:
             line = pattern.sub(lambda m: _replace(m, kind, hide), line)
         line = _FILE.sub(lambda m: m[0] if m[1].lower() in plain else hide("file name", m[1]) + "." + m[2], line)

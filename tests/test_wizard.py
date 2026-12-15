@@ -59,6 +59,10 @@ class RedactTests(unittest.TestCase):
     def test_short_value_inside_a_word_stays(self):
         self.assertEqual(redact.redact(["tablet"], [("password", "tab")])[0], ["tablet"])
 
+    def test_a_value_does_not_match_inside_a_placeholder(self):
+        lines, _ = redact.redact(["key=hunter2x pass=word"], [("password", "hunter2x"), ("secret", "pass"), ("secret", "word")])
+        self.assertEqual(lines, ["key=<password> <secret>=<secret>"])
+
     def test_versions_and_sizes_stay(self):
         line = "Shelly 2.0.1 (20260101-120000/2.0.1-g1234abc), 1234567 bytes, Update 40 %"
         self.assertEqual(self.one(line), line)

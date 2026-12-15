@@ -21,7 +21,7 @@ from pathlib import Path
 
 from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, firmware, gen1, lint, logview, logwatch,
                         pinout, profile, rpc, secrets_check, sender, ui,
-                        webjob, webui)
+                        webjob)
 from shelly_ota.logview import Level
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
@@ -786,6 +786,7 @@ def cmd_clean(args) -> None:
 
 
 def cmd_web(args) -> None:
+    from shelly_ota import webui      # only here: the other commands do not load the web page's code
     webui.run(port=args.port, open_browser=not args.no_browser)
 
 

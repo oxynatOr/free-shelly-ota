@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import io
 import json
@@ -42,6 +43,12 @@ def states() -> dict[str, str]:
         if name and state:
             found[name.group(1)] = state
     return found
+
+
+@functools.lru_cache(maxsize=None)
+def all_profiles() -> tuple:
+    """Every profile, read once: they do not change while the server runs."""
+    return tuple(profile.load_profile(name) for name in profile.list_devices())
 
 
 def category(name: str) -> str:
@@ -115,8 +122,8 @@ def profiles(device: str = "", version: str = "") -> list[dict]:
     """`device`, `version`: the chosen profile and the firmware its Shelly reports, if the page knows it."""
     known = states()
     out = []
-    for name in profile.list_devices():
-        p = profile.load_profile(name)
+    for p in all_profiles():
+        name = p.name
         page = name if (DEVICE_PAGES / f"{name}.md").is_file() else p.package_name
         cached, from_version = package_state(p, version if name == device else "")
         out.append({
@@ -164,8 +171,8 @@ def read_device(address: str) -> dict:
         return {"found": False, "error": str(e), "gen1": gen1}
     app = str(info.get("app", "?"))
     matches, usual = [], []
-    for name in profile.list_devices():
-        p = profile.load_profile(name)
+    for p in all_profiles():
+        name = p.name
         if app.lower() in (p.name.lower(), p.update_id.lower()):
             matches.append(name)
             if p.channel != "beta":          # a -beta profile is a choice to make, never the preselection
@@ -225,7 +232,7 @@ def package_summary(path: Path, name: str) -> dict:
     if official:
         with zipfile.ZipFile(official) as z:
             parts = json.loads(z.read("manifest.json"))["parts"]
-        replaces_boot = manifest["parts"].get("boot", {}).get("cs_sha256") != parts.get("boot", {}).get("cs_sha256")
+        replaces_boot = "boot" in manifest["parts"] and manifest["parts"]["boot"].get("cs_sha256") != parts.get("boot", {}).get("cs_sha256")
     return {"version": str(manifest["version"]), "parts": list(manifest["parts"]),
             "wipes": "nvs" in manifest["parts"], "replaces_boot": replaces_boot,
             "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()}

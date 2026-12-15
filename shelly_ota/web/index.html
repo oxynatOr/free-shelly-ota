@@ -841,7 +841,9 @@ function renderPackage(p) {
 async function renderAddon(p) {
   if (!p || S.mode !== "bin" || !$("addon").open || esp32For === p.name) return;
   esp32For = p.name;
-  const layouts = (await api("/api/esp32", { device: p.name })).layouts;
+  let layouts;
+  try { layouts = (await api("/api/esp32", { device: p.name })).layouts; }
+  catch (e) { if (esp32For === p.name) esp32For = null; return fatal(e); }
   if (esp32For !== p.name) return;
   $("addon-layouts").replaceChildren(...layouts.map(l => {
     const d = el("div"), pre = el("pre", l.block), row = el("div", undefined, "row");
@@ -866,8 +868,15 @@ function download(name, text) {
   URL.revokeObjectURL(a.href);
 }
 
+let refreshes = 0;
 async function refresh() {          // after a download: what is cached now
-  try { profiles = (await api("/api/profiles", { device: S.device, version: deviceVersion() })).profiles; tools = await api("/api/tools"); }
+  const mine = ++refreshes;
+  try {
+    const reply = await api("/api/profiles", { device: S.device, version: deviceVersion() });
+    const now = await api("/api/tools");
+    if (mine !== refreshes) return;       // a newer question is on its way: this answer is old
+    profiles = reply.profiles; tools = now;
+  }
   catch (e) { fatal(e); }
   if (tools.ca_file && !S.cafile) { S.cafile = tools.ca_file; $("cafile").value = S.cafile; }
   render();
@@ -1059,7 +1068,8 @@ function renderBar() {
 
 function again() {          // the next Shelly of the same kind, or another one
   clearTimeout(watcher);
-  Object.assign(S, { step: 0, after: null, connected: null, dev: null, checked: false, fix: null, checkWarnings: [] });
+  Object.assign(S, { step: 0, after: null, connected: null, dev: null, checked: false, fix: null, checkWarnings: [], ip: DEFAULT_IP });
+  $("ip0").value = $("ip2").value = DEFAULT_IP;
   typed = ""; password = ""; seen = []; heroesFor = ""; job = null; rounds = 0; L.open = false;
   $("read-result").hidden = true;
   save(); render(); tick();

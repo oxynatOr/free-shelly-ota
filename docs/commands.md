@@ -537,7 +537,8 @@ What the page does on its own, all of it read only:
   the password is kept in memory and not saved.
 - After the flash it waits until the Shelly's address stops answering, then looks for ESPHome with mDNS (`_esphomelib._tcp.local`) for
   about three minutes. It takes only the device whose MAC ends the Shelly's ID, so your config needs `api:` and the PC has to be back in
-  your own network. "Not seen yet" does not mean that the flash failed.
+  your own network. "Not seen yet" does not mean that the flash failed. This search is tested with made-up answers only; it has
+  not been tried on a real network yet.
 
 The log below the steps can be copied for a report. That copy, and the view with **Hide my data**, replace IP and MAC addresses, the
 device ID, folders, your own file names, Wi-Fi names, host names and the passwords the page knows with placeholders. It cannot catch
