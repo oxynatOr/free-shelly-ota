@@ -1095,7 +1095,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--force", action="store_true", help="overwrite an existing output file")
     ca.set_defaults(func=cmd_ca)
 
-    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --esphome-factory FACTORY.bin | --compile YAML | --tasmota YAML | --tasmota-release) [options]",
+    b = _command(sub, "build", usage="ota.py build DEVICE (APP.bin | --esphome-factory FACTORY.bin | --compile YAML |\n                       --tasmota YAML | --tasmota-release) [options]",
                  epilog=_epilog("build PlugMG3 app.ota.bin --esphome-factory app.factory.bin", "build"))
     b.add_argument("device", metavar="DEVICE", help=dev_help)
     b.add_argument("app", type=Path, nargs="?", metavar="APP.bin",
