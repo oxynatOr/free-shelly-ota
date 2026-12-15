@@ -73,10 +73,11 @@ For an ESP32-C3 or C6 model the "What should go on it?" step has a **Tasmota (ex
 in the package) or your project file (compiled in Docker, so Docker must be running; the package then holds your Wi-Fi password). The check and the flash
 send a Tasmota package with `--slot-swap` by themselves. The page has no `--accept-no-way-back`: for slot 0 it says what `send` says and offers
 Shelly's firmware (restore) first, then check again. After the flash it does not look for the device (Tasmota has no ESPHome name); it lists what to do
-next. The way back is not part of the page: Tasmota is no longer Shelly, so the "restore" button cannot reach it (see [below](#going-back-to-shelly-experimental)).
+next. The page cannot reach a device that runs Tasmota. For the way back the check step shows a note with the steps (Shelly's app through Tasmota's own update page, wait, join Shelly's network) and a
+"Send Shelly's firmware (restore)" button for when Shelly answers again (see [below](#going-back-to-shelly-experimental)).
 Run on the ESP32-C3 board (2026-12-15, `S1G3` from a fresh Shelly 2.2.0, release image): model found by itself, build, check, flash, then
 Tasmota 16.0.0 answered on its own network. Run on the ESP32-C6 board (2026-12-15, `Mini1G4` from a fresh Shelly 2.2.0) with a project file (no `wifi:`, one `backlog:` line):
-the page compiled it in Docker, check and flash passed, and Tasmota 16.0.0 started with the host name from the `backlog:` line and its own network. Way back on the same C6 board (2026-12-15): first upload after the install, Shelly's app through Tasmota's web update, 2 minutes, then `restore` (run from the command line: the page offers its restore button only after a slot or layout message, not for this case); Shelly's loader 1.0.3 booted `app 1`. Not run on a real device.
+the page compiled it in Docker, check and flash passed, and Tasmota 16.0.0 started with the host name from the `backlog:` line and its own network. Way back on the same C6 board (2026-12-15): first upload after the install, Shelly's app through Tasmota's web update, 2 minutes, then `restore` (run from the command line; the page's button for this case was added afterwards and only checked on its own, not yet on a board); Shelly's loader 1.0.3 booted `app 1`. Not run on a real device.
 
 ## Without compiling: Tasmota's release images
 

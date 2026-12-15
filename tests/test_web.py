@@ -273,6 +273,33 @@ class TasmotaWebTests(unittest.TestCase):
         argv = webui.job_arguments(action, {"device": "S1G3", **form})
         return argv, ota.build_parser().parse_args(argv)
 
+    def test_the_restore_from_the_way_back_note_sends_shellys_firmware_and_nothing_else(self):
+        # the button on the check step starts the same job as the one of the fix box: no --yes, no slot flag, no way-back flag
+        form = {"zip": self.zip, "ip": "192.168.33.1", "port": "8000"}
+        argv, args = self.parsed("restore", form)
+        self.assertEqual(argv[0], "restore")
+        for flag in ("--yes", "--force", "--ignore-slot", "--slot-swap", "--accept-no-way-back"):
+            self.assertNotIn(flag, argv)
+        self.assertEqual((args.ip, args.yes), ("192.168.33.1", False))
+
+    def test_the_page_has_the_way_back_note_for_tasmota_packages(self):
+        page = webui.PAGE.read_text(encoding="utf-8")
+        self.assertIn('id="tasmota-back"', page)
+        self.assertIn('id="restore-back"', page)
+        # shown only for a Tasmota package, started like the restore button of the fix box, disabled while a job runs or without a device
+        self.assertIn('$("tasmota-back").hidden = !(sum && sum.tasmota)', page)
+        self.assertIn('$("restore").onclick = $("restore-back").onclick', page)
+        self.assertRegex(page, r'\$\("restore-back"\)\.disabled = !!running\(\) \|\| busy \|\| !S\.connected')
+        note = re.search(r'<div class="note warn" id="tasmota-back".*?</div></div>', page, re.S).group(0)
+        for word in ("cannot reach a device that runs Tasmota", "first", "2 minutes", "erases the settings", "Dev boards only"):
+            self.assertIn(word, note)
+
+    def test_every_element_the_page_script_looks_up_exists(self):
+        page = webui.PAGE.read_text(encoding="utf-8")
+        ids = set(re.findall(r'\bid="([^"]+)"', page))
+        used = set(re.findall(r'\$\("([a-z0-9-]+)"\)', page))
+        self.assertEqual(sorted(used - ids), [], "elements the script asks for, missing in the markup")
+
     def test_a_project_file_is_built_with_tasmota(self):
         argv, args = self.parsed("tasmota", {"yaml": self.yaml, "tag": "t", "replace": True})
         self.assertEqual(argv[:3], ["build", "S1G3", "--tasmota=" + self.yaml])

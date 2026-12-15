@@ -383,6 +383,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
         <div class="note info"><svg><use href="#i-alert"/></svg><span>Windows may ask about the firewall now. Allow Python, also for <b>public</b> networks (the Shelly's Wi-Fi counts as one): TCP <span id="tcp-port">8000</span> and UDP 9514. Then run the check again.</span></div>
         <div class="row" id="port-row" hidden><span>Another program uses the port. Try this one:</span><label class="field"><input id="port" inputmode="numeric" aria-label="Port"></label></div>
         <div class="row"><button id="check" type="button" class="btn primary">Run check</button></div>
+        <div class="note warn" id="tasmota-back" hidden><svg><use href="#i-alert"/></svg><div><b>Coming back from Tasmota (experimental)?</b>
+          <p>This page cannot reach a device that runs Tasmota. It works once Shelly's firmware answers here again: upload Shelly's own app image (<code>Mini1G4.bin</code> style, inside the official package) through Tasmota's <b>Firmware Upgrade</b> page, as the <b>first</b> upload after the install (or after you put Shelly's boot state record back), wait at least 2 minutes without a reset, join Shelly's network and let this page find it. Then the button sends Shelly's official firmware and its bootloader. It erases the settings. Dev boards only; see <code>docs/tasmota.md</code>.</p>
+          <div class="row"><button id="restore-back" type="button" class="btn danger">Send Shelly's firmware (restore)</button></div></div></div>
       </section>
 
       <!-- 5 Flash -->
@@ -688,6 +691,8 @@ function render() {
 
   $("fix").hidden = !S.fix || S.step < 3 || running();
   if (S.fix) { $("fix-title").textContent = FIXES[S.fix][0]; $("fix-text").textContent = FIXES[S.fix][1]; }
+  $("restore-back").disabled = !!running() || busy || !S.connected;
+  $("restore-back").title = S.connected ? "" : "Connect to the Shelly first (step 3).";
   for (const id of ["read", "connect", "check", "restore", "search-net0", "search-net2", "unlock-button"]) $(id).disabled = !!running() || busy;
   renderJob();
   renderLog();
@@ -1006,6 +1011,7 @@ function renderFlash(p) {
   ] : []).map(([k, v]) => { const d = el("div"); d.append(el("small", k), el("b", v)); return d; }));
   $("yes").value = typed;
   $("tasmota-before").hidden = !(sum && sum.tasmota);
+  $("tasmota-back").hidden = !(sum && sum.tasmota) || !!S.fix;
   if (!shows) return;
 
   const a = S.after;
@@ -1602,7 +1608,7 @@ $("eye").onclick = () => {
 $("check").onclick = () => { S.checked = false; start("check", sendForm()); };
 $("yes").oninput = e => { typed = e.target.value.trim().toLowerCase(); render(); };
 $("yes").onkeydown = e => { if (e.key === "Enter" && !$("go").disabled) $("go").click(); };
-$("restore").onclick = () => start("restore", { device: S.device, ip: S.ip, password, port: S.port });
+$("restore").onclick = $("restore-back").onclick = () => start("restore", { device: S.device, ip: S.ip, password, port: S.port });
 $("port").oninput = e => { S.port = e.target.value.trim(); S.checked = false; save(); };
 $("port").onchange = render;
 async function cancelJob() {
