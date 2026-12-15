@@ -152,6 +152,9 @@ pre { text-align: left; background: var(--raised); border: 1px solid var(--line)
 .meter { display: block; height: .45rem; border-radius: 99px; background: var(--panel); margin-top: .5rem; overflow: hidden; }
 .meter i { display: block; height: 100%; background: var(--accent); transition: width .4s; }
 .pct { font-variant-numeric: tabular-nums; }
+.steps { margin: .35rem 0 .35rem 1.1rem; padding: 0; }
+.steps li { margin: .15rem 0; }
+.left { display: block; font-weight: 400; font-size: .8em; color: var(--muted, inherit); }
 .spin { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .sum { display: grid; grid-template-columns: repeat(2, 1fr); gap: .7rem; margin-top: .6rem; }
@@ -391,7 +394,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
           <div id="esphome" class="hero" hidden><div class="ico"><svg><use href="#i-plug"/></svg></div>
             <div class="grow"><b id="esphome-name"></b><br><small id="esphome-ip"></small></div>
             <a class="btn primary" id="esphome-link" target="_blank" rel="noopener">Open its web page</a></div>
-          <div id="lost" class="note warn" hidden><svg><use href="#i-alert"/></svg><div><b>Try this:</b> look for ESPHome's own access point (wrong Wi-Fi data ends there), check your router's device list, or disconnect the Shelly from power for at least 30 s. Finding it here needs <code>api:</code> in your config.
+          <div id="lost" class="note warn" hidden><svg><use href="#i-alert"/></svg><div><b>Try this, in this order:</b>
+            <ol class="steps">
+              <li>Look in your Wi-Fi list for a network named like the <code>name:</code> in your YAML. If the Wi-Fi data was wrong, ESPHome opens it by itself (needs <code>ap:</code> in the config).</li>
+              <li>Join it, open <code>192.168.4.1</code> and enter your own Wi-Fi there (needs <code>captive_portal:</code>).</li>
+              <li>Otherwise look in your router's device list, or disconnect the Shelly from power for at least 30 s.</li>
+            </ol>
+            Finding it here needs <code>api:</code> in your config.
             <div class="row"><button class="btn small" id="search-again" type="button"><svg><use href="#i-search"/></svg>Search again</button></div></div></div>
         </div>
       </section>
@@ -874,7 +883,15 @@ const ROWS = {
   device: "Right device", layout: "Firmware layout", package: "Package", slot: "Update target slot", reach: "Shelly reaches this PC" };
 const ROW_WORDS = { ok: "fine", warn: "read the note", bad: "failed", skip: "not needed" };
 
+const ROW_NOTES = { layout: "The device runs Shelly", slot: "update target slot", reach: "could not check whether the device can reach" };
+const rowNote = (key, warns) => {
+  const text = (warns.find(w => w.includes(ROW_NOTES[key])) || "").replace(/^WARNING:\s*/, "");
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+const underRows = w => Object.values(ROW_NOTES).some(part => w.includes(part));
+
 function renderCheck() {
+  const warns = job && job.action === "check" && job.view ? warnings(job.lines) : S.checkWarnings;
   const rows = job && job.action === "check" && job.view ? job.view.rows
     : Object.keys(ROWS).map(key => ({ key, state: S.checked ? "ok" : "" }));
   const busyRow = job && job.action === "check" && !job.done ? rows.findIndex(r => !r.state) : -1;
@@ -884,6 +901,8 @@ function renderCheck() {
     mark.append(i === busyRow ? icon("load", "spin") : r.state === "ok" ? icon("check") : r.state === "bad" ? icon("cross")
       : r.state === "warn" ? icon("alert") : String(i + 1));
     name.append(el("b", ROWS[r.key]));
+    const why = r.state === "warn" ? rowNote(r.key, warns) : "";
+    if (why) name.append(el("br"), el("small", why, "muted"));
     li.append(mark, name, el("span", ROW_WORDS[r.state] || "", "muted"));
     return li;
   }));
@@ -903,6 +922,27 @@ const PHASES = [
   ["ESPHome comes up", "Switch this PC back to your home Wi-Fi: we look for the new device."]
 ];
 
+/* the pace is taken from the percentages seen so far: no guess before 10 %, and none when it stands still */
+let pace = null;
+function timeLeft(percent) {
+  if (!job || percent < 10 || percent >= 100) return "";
+  const now = Date.now();
+  if (!pace || pace.job !== job.number || percent < pace.percent) pace = { job: job.number, percent, at: now };
+  const done = percent - pace.percent, took = (now - pace.at) / 1000;
+  if (done < 5 || took < 5) return "";
+  const seconds = Math.round(took * (100 - percent) / done);
+  return seconds < 60 ? "about " + Math.max(5, Math.round(seconds / 5) * 5) + " s left" : "about " + Math.round(seconds / 60) + " min left";
+}
+
+/* seconds the download has stood still (0: it moves, or it is not in the phase where that matters) */
+let moved = null;
+function stalledFor(view) {
+  if (!job || !view || view.at !== 1 || view.percent === null || view.percent >= 100) { moved = null; return 0; }
+  const now = Date.now();
+  if (!moved || moved.job !== job.number || moved.percent !== view.percent) moved = { job: job.number, percent: view.percent, at: now };
+  return Math.floor((now - moved.at) / 1000);
+}
+
 function renderFlash(p) {
   const shows = !!S.after || flashing();
   $("before").hidden = shows;
@@ -911,7 +951,7 @@ function renderFlash(p) {
   $("summary4").replaceChildren(...(sum && p && S.zip ? [
     ["Device", p.title], ["Address", S.ip], ["Package", S.zip.name],
     ["Bootloader", sum.replaces_boot === true ? "replaced with ESPHome's" : sum.replaces_boot === false ? "Shelly's stays" : "cannot tell (no official package to compare with)"],
-    ["Settings on the device", sum.wipes ? "erased" : "not erased by this package"],
+    ["Settings on the device", sum.wipes ? "erased (Wi-Fi data, settings)" : "not erased by this package"],
   ] : []).map(([k, v]) => { const d = el("div"); d.append(el("small", k), el("b", v)); return d; }));
   $("yes").value = typed;
   if (!shows) return;
@@ -938,7 +978,10 @@ function renderFlash(p) {
       bar.style.width = view.percent + "%";
       meter.append(bar);
       name.append(meter);
-      li.append(el("b", view.percent + " %", "pct"));
+      const left = timeLeft(view.percent);
+      const pct = el("b", view.percent + " %", "pct");
+      if (left) pct.append(el("span", left, "left"));
+      li.append(pct);
     }
     return li;
   }));
@@ -951,6 +994,9 @@ function renderFlash(p) {
     : a ? (a.phase === "search" ? "The Shelly restarted. This PC can leave its Wi-Fi now."
                                 : "The Shelly has the package. Once it stops answering, this PC can leave its Wi-Fi.")
     : "Keep the Shelly powered and this PC in its Wi-Fi.";
+  const still = stalledFor(view);
+  if (still >= 60 && !a) $("flash-lead").textContent = "No progress for " + Math.floor(still / 60) + " min at " + view.percent
+    + " %. Keep waiting, or cancel and look whether the Shelly still answers.";
   $("flash-cancel").hidden = !(flashing() && job.cancellable);
   $("stop-search").hidden = !watching();
   $("esphome").hidden = !found;
@@ -1104,7 +1150,7 @@ async function unlock(d, ip) {
   if (reply.ok) connected(d);
   else { locked = true; password = ""; }
   save(); render();
-  if (!reply.ok) $("password").focus();
+  if (!reply.ok) { $("password").focus(); $("password").select(); }
 }
 
 /* the mDNS search; nothing is picked by itself */
@@ -1274,8 +1320,14 @@ async function finished() {
     S.checked = ok;
     lookForTrouble();
     S.checkWarnings = warnings(job.lines);
-    if (ok) { if (S.checkWarnings.length) note($("check-result"), "warn", "The check passed. Read this before you go on:", S.checkWarnings.join("\n\n")); }
-    else note($("check-result"), "bad", job.cancelled ? "Cancelled." : "The check failed. Fix what it says and run it again.", job.cancelled ? "" : errorText());
+    if (ok) { const more = S.checkWarnings.filter(w => !underRows(w));
+      if (more.length) note($("check-result"), "warn", "The check passed. Read this before you go on:", more.join("\n\n")); }
+    else {
+      const text = job.cancelled ? "" : errorText(), port = /Cannot start the web server on port (\d+)/.exec(text);
+      note($("check-result"), "bad", job.cancelled ? "Cancelled."
+        : port ? "Port " + port[1] + " is taken by another program or not allowed. Another port is filled in below: run the check again."
+        : "The check failed. Fix what it says and run it again.", text);
+    }
   } else if (job.action === "flash") {
     armed = false;
     typed = "";
