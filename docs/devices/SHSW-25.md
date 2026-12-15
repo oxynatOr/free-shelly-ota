@@ -16,7 +16,7 @@ A two-channel relay (or one roller shutter) with power metering.
 > by an owner. The relays were not switched under mains, and the meter has not been tried, see [Results](#results).
 
 > [!IMPORTANT]
-> **`ota.py` does not handle this device.** There is no profile: Gen1 has no ESP-IDF partition table and no RPC update, see
+> **Experimental: `ota.py gen1`.** There is no profile: Gen1 has no ESP-IDF partition table and no RPC update, see
 > [Research: Shelly Gen1](../research/gen1.md). The component and tools are in [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) and are experimental.
 
 ## Facts

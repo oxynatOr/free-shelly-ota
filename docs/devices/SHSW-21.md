@@ -15,7 +15,7 @@ Two relays with power metering, replaced by the 2.5.
 > **⚪ Not run through Shelly's updater.** This model's stock restarts in a loop on a bare dev board (a hard reset right after it moves its log to the second serial port; cause not found), so install and way back could not be rehearsed. The test image itself ran on that board when written straight into the slot. No real unit has been flashed.
 
 > [!IMPORTANT]
-> **`ota.py` does not handle this device.** There is no profile, see [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
+> **Experimental: `ota.py gen1`.** There is no profile, so the Gen2 to Gen4 commands do not handle this device; see [the Gen1 guide](../../experimental/gen1/INSTALL.md) and [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
 > [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) and are experimental.
 
 ## Facts

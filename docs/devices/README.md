@@ -103,7 +103,7 @@ does not match the profile. Details per device are on its page.
 
 ### Gen1 (ESP8266), in testing
 
-Gen1 has no profile, so `ota.py` cannot update these devices. Shelly's Gen1 update works differently (ESP8266, rBoot, no ESP-IDF partition table), and the way back to Shelly's firmware is different too. What is known and what is still open is in [Research: Shelly Gen1](../research/gen1.md).
+Gen1 has no profile: the Gen2 to Gen4 commands (`build`, `send`) do not handle these devices. The experimental `ota.py gen1` commands do: they install ESPHome, update it and go back to Shelly's firmware, see the [Gen1 guide](../../experimental/gen1/INSTALL.md) and [`gen1`](../commands.md#gen1). Shelly's Gen1 update works differently (ESP8266, rBoot, no ESP-IDF partition table), and the way back to Shelly's firmware is different too. What is known and what is still open is in [Research: Shelly Gen1](../research/gen1.md).
 
 🔬 here means: an ESP8266 dev board (a D1 mini) with the model's stock image took ESPHome through Shelly's own updater (`/ota?url=`), in the sequence described in the research page. One real Plug S has been flashed with the test image (🟡 in its row); one real H&T has run ESPHome with its own component (🟡, [page](SHHT-1.md)); one real Shelly 1, 1PM and 2.5 have run ESPHome, powered over UART (🟡 in their rows); no other Gen1 model has. 🟡 means the test image ran on a real unit and part of it was checked. ⚪ means the model was not run or does not run on the bare board.
 
