@@ -23,7 +23,7 @@ Where the project stands and where it goes next.
 
 - **Tasmota (experimental).** `build --tasmota` packs a Tasmota build into the package; it has run on an ESP32-C6 and an ESP32-C3 dev board, including Tasmota's own web update
   ([guide](docs/tasmota.md), [research notes](docs/research/tasmota.md)). Still open: a real device, the classic ESP32 (refused), GPIO templates that were tried on hardware, the way back after a slot 0
-  install, and the way back (over the network only before the first Tasmota update; UART otherwise).
+  install, and the way back (over the network after an install into slot 1, and after Tasmota updates only with Shelly's boot state record saved; UART otherwise).
 - **Slot swap on a real device.** `send --slot-swap` is seen on dev boards, but not on a unit in a wall: the one report so far could not read the target slot (the device's UDP log did not arrive). Needs a Gen3 or Gen4 unit with a readable slot and a UART adapter at hand; a small follow-up for `ota.py inspect` (a note instead of no warning for a table at 0x8000) is also open.
 - **Hardware checks** (these turn 🟡 into ✅): the Plug PM Gen3 readings (and the BL0942 RX pull-up found on the PM Mini),
   the Power Strip outlets and metering, the Duo Bulb's GPIOs (it runs over OTA, the pins are from the stock dump), the Plus Uni with this profile's `boot_min_version` 1.0.9

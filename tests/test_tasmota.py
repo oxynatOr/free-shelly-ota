@@ -310,7 +310,9 @@ class SendTextTests(unittest.TestCase):
             self.assertNotIn("ESPHome", text)
 
     def test_the_way_back_depends_on_the_slot(self):
-        self.assertIn("only before the first Tasmota update", sender.tasmota_way_back_text(1))
+        self.assertIn("boot state record", sender.tasmota_way_back_text(1))
+        self.assertIn("boot state record", sender.TASMOTA_SLOT_SWAP_WARNING)
+        self.assertNotIn("only before the first Tasmota update", sender.TASMOTA_SLOT_SWAP_WARNING)
         self.assertIn("only UART", sender.TASMOTA_SLOT_0_TEXT)
         for target in (0, None):
             self.assertIn("do not try the way back over the network", sender.tasmota_way_back_text(target))

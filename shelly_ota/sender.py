@@ -492,8 +492,9 @@ TASMOTA_SLOT_SWAP_WARNING = (
     "table so that slot 1 is the one Tasmota's bootloader starts: the app_0/app_1 subtypes are swapped, labels and addresses "
     "stay Shelly's. The installer writes that table to the new address in the package (Shelly's own table stays where it is). "
     "If it goes wrong, a serial connection and a flash dump are needed to bring the device back. Going back to Shelly's "
-    "firmware over the network worked on a dev board only before the first Tasmota update; after any update the board looped and only "
-    f"UART helped. Read {TASMOTA_DOC} before you try it.")
+    "firmware over the network worked on dev boards after an install into slot 1, and after Tasmota updates only if Shelly's boot "
+    "state record was saved right after the install and put back (tried on the ESP32-C3 only); otherwise the board loops and only UART "
+    f"helps. Read {TASMOTA_DOC} before you try it.")
 
 
 TASMOTA_SLOT_0_TEXT = ("The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back to Shelly over "
@@ -510,10 +511,11 @@ def tasmota_slot_0_refusal(device: str) -> str:
 
 
 def tasmota_way_back_text(target: int | None) -> str:
-    """The way back from Tasmota, by the slot the installer wrote. Only slot 1 has been tried, and only before any Tasmota update."""
+    """The way back from Tasmota, by the slot the installer wrote. Only slot 1 has been tried; after a Tasmota update it needs the saved boot state record."""
     if target == 1:
-        return ("Way back to Shelly (experimental): over the network only before the first Tasmota update; after one the dev board "
-                f"looped and only UART helped. See {TASMOTA_DOC}.")
+        return ("Way back to Shelly (experimental): over the network it worked on dev boards after this install; once Tasmota has been "
+                "updated, only with Shelly's boot state record saved right after the install and put back (tried on the ESP32-C3 only), "
+                f"otherwise the board loops and only UART helps. Save the record now. See {TASMOTA_DOC}.")
     where = "Tasmota runs from app_0" if target == 0 else "The slot Tasmota runs from is not known"
     return (f"{where}: do not try the way back over the network, it has not been tried from there; only UART is known to work. "
             f"See {TASMOTA_DOC}.")
