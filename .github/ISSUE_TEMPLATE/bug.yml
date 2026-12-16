@@ -9,6 +9,25 @@ body:
         For a flash that went wrong on a device, please use **Device report** instead; it asks for the details we need.
 
         Remove Wi-Fi names and passwords, API keys, the device cloud key (`key=...`) and MAC addresses from everything you paste.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part?
+      options:
+        - fetch / download
+        - add-device / profiles
+        - config
+        - build
+        - send
+        - restore
+        - gen1
+        - web (flash assistant)
+        - ble / log
+        - calib / devkit / ca / inspect
+        - documentation
+        - Other or not sure
+    validations:
+      required: true
   - type: input
     id: tool_version
     attributes:
@@ -20,7 +39,7 @@ body:
     id: system
     attributes:
       label: System
-      description: Operating system and Python version.
+      description: Operating system and Python version, for `ota.py web` also the browser.
       placeholder: "Windows 11, Python 3.12"
     validations:
       required: true

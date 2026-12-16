@@ -1,0 +1,81 @@
+name: Gen1 report
+description: You tried `ota.py gen1` on a Shelly Gen1 (experimental). Tell us how it went, also when it worked.
+title: "[Gen1 report] "
+labels: ["type: device-report", "gen: 1"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Gen1 support is **experimental**. A failure is as useful as a success. The way is described in [experimental/gen1/INSTALL.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experimental/gen1/INSTALL.md).
+
+        **Never connect a UART adapter to a device that is on mains.** Remove Wi-Fi names and passwords, IP and MAC addresses from everything you paste. Never upload a built ZIP or a flash backup.
+  - type: input
+    id: model
+    attributes:
+      label: Model
+      description: The `type` shown at `http://<device IP>/shelly`.
+      placeholder: "SHPLG-S"
+    validations:
+      required: true
+  - type: input
+    id: stock_version
+    attributes:
+      label: Shelly firmware on the device before the install
+      placeholder: "1.14.0"
+    validations:
+      required: true
+  - type: input
+    id: tool_version
+    attributes:
+      label: Tool and ESPHome version
+      description: Output of `python ota.py --version`, and your ESPHome version.
+    validations:
+      required: true
+  - type: checkboxes
+    id: steps
+    attributes:
+      label: What did you run?
+      options:
+        - label: "`gen1 send` (install from stock firmware)"
+        - label: "`gen1 push` (update a running ESPHome)"
+        - label: "`gen1 restore` (back to stock)"
+        - label: Flashed or recovered over UART
+  - type: dropdown
+    id: result
+    attributes:
+      label: Result
+      options:
+        - Worked
+        - The stock firmware came back
+        - The device does not start or does not show up (needs UART)
+        - A command was refused or stopped (see the output)
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: What the commands printed
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What the device really did
+      description: Does it boot, join Wi-Fi, switch, measure? After `restore`, are the stock settings still there? How was it powered?
+    validations:
+      required: true
+  - type: textarea
+    id: config
+    attributes:
+      label: ESPHome config (without secrets)
+      render: yaml
+  - type: checkboxes
+    id: safety
+    attributes:
+      label: Safety net
+      options:
+        - label: I have a full flash backup of this device
+        - label: I removed passwords, keys, IP and MAC addresses from everything I pasted
+          required: true
