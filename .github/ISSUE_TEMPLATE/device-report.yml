@@ -8,6 +8,8 @@ body:
       value: |
         Thanks for testing. Reports of **successful** flashes are as useful as failures: they are how a device gets its check mark in the table.
 
+        For a Shelly **Gen1**, please use **Gen1 report** instead.
+
         **Before you paste anything:** remove Wi-Fi names and passwords, API keys, public IP addresses and MAC addresses. The device log of some models prints the **cloud key** of the device (`key=...`): delete that line. Never upload a built ZIP, it can contain your Wi-Fi password.
   - type: dropdown
     id: device
@@ -82,6 +84,21 @@ body:
     validations:
       required: true
   - type: input
+    id: model
+    attributes:
+      label: Model number
+      description: From the box or the `model` value of `http://<device IP>/rpc/Shelly.GetDeviceInfo`.
+      placeholder: "S3PL-00112EU"
+  - type: dropdown
+    id: target
+    attributes:
+      label: What did you flash?
+      options:
+        - A real Shelly
+        - A dev board with a devkit image (`ota.py devkit`)
+    validations:
+      required: true
+  - type: input
     id: tool_version
     attributes:
       label: Tool version
@@ -103,6 +120,7 @@ body:
       options:
         - build with --esphome-factory (ESPHome's bootloader in the package)
         - build without --esphome-factory (plain package)
+        - flash assistant in the browser (`ota.py web`)
         - restore (official firmware)
         - UART / esptool
     validations:
@@ -125,10 +143,34 @@ body:
     id: log
     attributes:
       label: Log file of `send ... --log-file`
-      description: "Paste the whole file that `--log-file` writes (logs/<name>.send.log), also when everything worked. The lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot` matter most."
+      description: "Paste the whole file that `--log-file` writes (logs/<name>.send.log), or with `ota.py web` the text of the button *Copy for a report*, also when everything worked. The lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot` matter most."
       render: shell
     validations:
       required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works with ESPHome?
+      description: Tick only what you tried. Leave the rest empty.
+      options:
+        - label: Wi-Fi
+        - label: A later ESPHome OTA
+        - label: Relay or light output (switches the load)
+        - label: Button or switch input
+        - label: LED
+        - label: Power metering
+        - label: Temperature or other sensors
+        - label: Dimming
+  - type: dropdown
+    id: power_cycle
+    attributes:
+      label: Did you need a power cycle after the flash?
+      description: On some models the relay or LED only works after the power was off once.
+      options:
+        - "Not checked"
+        - "No, everything worked right away"
+        - "Yes, something only worked after a power cycle (say what below)"
+        - "Still not working after a power cycle"
   - type: textarea
     id: what
     attributes:

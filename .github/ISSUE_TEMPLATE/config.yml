@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Testers wanted
+    url: https://github.com/oxynatOr/free-shelly-ota/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22
+    about: Open calls for tests on real hardware. Answer in the issue of the call, a result that failed is useful too.
   - name: Documentation and device pages
     url: https://github.com/oxynatOr/free-shelly-ota/tree/main/docs
     about: Config, commands, log lines and pitfalls for every device. Please check the device page and Troubleshooting first.

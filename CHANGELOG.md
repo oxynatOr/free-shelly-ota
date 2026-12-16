@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Issue forms: a new *Gen1 report*; *Device report* also asks for the model number, real device or dev board, the flash assistant, what works with ESPHome and whether a power cycle was needed; *Bug* asks which part of the tool. Not breaking: GitHub forms and one link in the Gen1 guide.
+- *Testers wanted* link in the issue chooser and in `CONTRIBUTING.md`: the open issues with the label `help wanted`. Not breaking: links only.
 - `experimental/gen1/INSTALL.md`: one guide for a Shelly Gen1 with `ota.py gen1` (backup, build, install, update, way back). `TESTING.md` and `PLUGS-TEST.md` now point to it instead of listing the Docker and tool commands themselves. **Not breaking:** documentation; the single tools work as before.
 - Note in the guide, on the Dimmer 2 page and in `example-shellydimmer2-dim.yaml`: that dimming image is too large for the slot with ESPHome 2026.11.3 and fits with 2026.10.0. All other Gen1 example configs build with `ota.py gen1 build` and 2026.11.3 (checked 2026-12-14, built only). **Not breaking:** documentation.
 - `ota.py gen1 push <MODEL>` and `ota.py gen1 restore` (experimental): update a Gen1 that runs ESPHome with `gen1_ota`, or start its stock firmware again, without the single tools. Both wait and report what answers afterwards. Tried on a dev board with the Plug 2 stock (2026-12-14), including a wrong password and an update with an image that crashes (the stock firmware came back and `push` said so); not on a real plug. **Not breaking:** new commands; `gen1_ota.py` works as before. **Visible with it:** `gen1 send` now also finds the stock firmware on its own network after a fallback.
