@@ -27,6 +27,7 @@
 | Outlets, buttons, LED ring and both meter chips | ✅ work ([Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)); the outlets need one full power loss after the first flash ([pad hold](#notes-for-this-device)) |
 | Thread (OpenThread), with a later OTA over Thread | ✅ works ([Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180)) |
 | Metering on two strips under load | ✅ tested by miguelangel-nubla ([devices.esphome.io PR #1811](https://github.com/esphome/devices.esphome.io/pull/1811)) |
+| Metering against a multimeter, one strip, about 3.65 A | ✅ 3 to 4 % high with `multiply: 4.0` ([Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180#issuecomment-7801718258); [details](#notes-for-this-device)) |
 
 > [!NOTE]
 > **Package 2.1.0**
@@ -228,14 +229,28 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
   </details>
 
-- **Metering is not verified.** With `multiply: 4.0` one lamp read about 15 % too high.
+- **Meter calibration: `multiply: 4.0` read 3 to 4 % high on one strip.**
 
   <details>
   <summary>Details</summary>
 
-  **Metering:** with `multiply: 4.0` (channel B: `-4.0`, see above) a 57 W halogen lamp read 65 to 67 W on all four outlets, about 15 %
-  too high and the same on every outlet. It was not checked against a reference meter, so the factor is **not verified**; a
-  calibration against a known load is still open.
+  **Metering** (measured by [Laboe3000](https://github.com/Laboe3000), [#180](https://github.com/oxynatOr/free-shelly-ota/issues/180#issuecomment-7801718258),
+  reported 2026-12-17): a multimeter (AC current) against ESPHome, a toaster of about 850 W on one outlet after the other. Reference
+  power is 231.2 V (same multimeter) times the measured current. The last two columns are the `multiply` values that would match,
+  instead of 4.0 (outlets 3 and 1 are channel B, so their value is negative).
+
+  | Outlet | Multimeter | ESPHome with 4.0 | Matching `multiply`, current | Matching `multiply`, power |
+  | --- | --- | --- | --- | --- |
+  | 1 | 3.66 A | 3.77 A / 873.4 W | 3.883 | 3.875 |
+  | 2 | 3.64 A | 3.81 A / 878.6 W | 3.822 | 3.831 |
+  | 3 | 3.64 A | 3.75 A / 866.9 W | 3.883 | 3.883 |
+  | 4 | 3.64 A | 3.78 A / 875.6 W | 3.852 | 3.845 |
+
+  Voltage: ESPHome showed 233.6 V against 231.2 V (factor 0.99).
+
+  This is **one unit at one load** (about 3.65 A). Small loads are not calibrated: a 3.2 W LED lamp showed 2.8 to 5 W. An earlier
+  reading of 65 to 67 W on a 57 W halogen lamp was, by the reporter's account, mostly what the lamp really draws; the "about 15 %
+  too high" this page stated before was not a metering error. Calibrate your own strip if the numbers matter.
 
   </details>
 
@@ -256,7 +271,7 @@ package, reads the update target slot. Command reference: [Commands](../commands
   <details>
   <summary>Details</summary>
 
-  Not reported: the `Update target slot` and `Will write to slot` lines of `send`, his ESPHome config (the field of the report was empty),
+  Not reported: the `Update target slot` and `Will write to slot` lines of `send`, their ESPHome config (the field of the report was empty),
   and whether he has UART access.
 
   </details>
