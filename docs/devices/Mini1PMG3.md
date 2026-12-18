@@ -26,7 +26,7 @@ This is the Mini with a relay; the measuring-only [PM Mini Gen3](MiniPMG3.md) is
 | What | Result |
 | --- | --- |
 | Two units from stock 1.4.0 with the 2.1.0 package and `--esphome-factory` | ✅ rebooted into ESPHome by itself and joined Wi-Fi ([#82](https://github.com/oxynatOr/free-shelly-ota/issues/82)) |
-| The 2.2.1 layout | 🟡 partly checked, one unit with ESPHome, a later ESPHome OTA, relay and meter ([broglea](https://github.com/broglea), [andrewagner86](https://github.com/andrewagner86), [2.2.1 layout](#221-layout)) |
+| The 2.2.1 layout | 🟡 partly checked, two units with ESPHome, a later ESPHome OTA, relay and meter ([broglea](https://github.com/broglea), [qw3rtn](https://github.com/qw3rtn), [andrewagner86](https://github.com/andrewagner86), [2.2.1 layout](#221-layout)); the relay of one unit needed a power cycle |
 
 > [!NOTE]
 > **Packages**
@@ -150,6 +150,13 @@ package, reads the update target slot. Command reference: [Commands](../commands
 > **Match the package to the firmware.** `send` refuses a package of the 2.2.1 layout on firmware before 2.2.0-beta2 (`layouts:`,
 > `--force` overrides). A package of the first layout on 2.2.1 only gets a warning (on a dev board with `PlugSG3` it ran).
 
+> [!NOTE]
+> **Relay silent after the flash?** On one unit ESPHome and Wi-Fi ran at once, but the relay only switched after a power cycle
+> (disconnect the device from power for at least 30 s, see the report below).
+
+> [!NOTE]
+> **From a factory firmware 1.x:** the update API offers such a device (1.1.99) the package 1.3.3, which has a 1.x layout (table at `0x8000`, app slot `0x280000`) that the profile does not know. Update to 2.2.1 with Shelly's own updater first, then flash.
+
 > [!IMPORTANT]
 > **Relay on, but no current?** One unit with this layout showed that after the first ESPHome build. The follow-up config released
 > the GPIO5 pad hold; the cause is not confirmed.
@@ -205,6 +212,21 @@ To use the 2.2.1 layout:
 - The first ESPHome build showed the relay on with zero current and power. The follow-up config released the GPIO5 pad hold after setting the output off, enabled GPIO5 input for readback, and calibrated the line voltage against the stock reading on that unit. The cause of the first symptom is not confirmed.
 
 **Not checked:** a physical reset, the electrical protection trip points, and other hardware units.
+
+</details>
+
+<details>
+<summary>Partly checked with ESPHome, a second unit (<code>S3SW-001P8EU</code>, thanks to <a href="https://github.com/qw3rtn">qw3rtn</a>)</summary>
+
+**Partly checked with ESPHome, a second unit (2026-12-18, `S3SW-001P8EU`, [#220](https://github.com/oxynatOr/free-shelly-ota/issues/220), thanks to [qw3rtn](https://github.com/qw3rtn)):**
+
+- The unit came with factory firmware 1.1.99 and was updated to 2.2.1 (`20261113-111619/2.2.1-gffa2ea1`) with Shelly's own updater first.
+- Built with `--compile` and `--esphome-factory` against `Mini1PMG3-stock-2.2.1.csv`. The installer wrote to slot 0 and replaced the bootloader (`Boot: cur 010003ff, new 00000000, min 010009ff, update? 1`, loader 1.0.3). The update was confirmed; two eFuse writes failed with code 5636, the same as in the report above.
+- The unit came up as the ESPHome access point, Wi-Fi was set up through the captive portal, and a later ESPHome OTA took effect.
+- Working: Wi-Fi, relay (switches the load), button or switch input, power metering, temperature sensor.
+- **The relay only switched after a power cycle**; ESPHome and Wi-Fi worked at once.
+
+**Not checked:** the LED and dimming (not part of this report).
 
 </details>
 
