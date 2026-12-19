@@ -74,7 +74,7 @@ Prefer clicking? `python ota.py web` (on Windows: double-click `web.cmd`) opens 
 
 ## Supported devices
 
-**63 profiles:** ✅ 17 confirmed · 🟡 6 partly checked · 🔬 25 DevKit-tested · ⚪ 15 never flashed
+**63 profiles:** ✅ 18 confirmed · 🟡 6 partly checked · 🔬 24 DevKit-tested · ⚪ 15 never flashed
 
 Click a device for its page. Each generation lists up to eight devices that ran on real hardware (✅ or 🟡), newest profile first; beta variants are left out. The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
