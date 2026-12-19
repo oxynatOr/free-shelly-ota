@@ -20,6 +20,7 @@ Levels (a message or entry is shown when the session's level is at least its own
 from __future__ import annotations
 
 import collections
+import dataclasses
 import enum
 import json
 import re
@@ -230,6 +231,7 @@ class Session:
         # --slot-swap (experimental): the slot the partition table was swapped for. If the installer then names another slot in
         # "Will write to slot N", that is said at once: the swapped table would make the other slot the one that starts.
         self.slot_swap_target: int | None = None
+        self.firmware_name = "ESPHome"      # what the package installs; send() sets "Tasmota" for such a package
         # --slot-swap: the installer's log line that says it writes the table to the new address (set by _check_slot_swap).
         self.table_moved = False
         self._tail: collections.deque[tuple[LogRecord | str, Entry]] = collections.deque(maxlen=tail)
@@ -259,7 +261,12 @@ class Session:
             self._take(item)
 
     def _take(self, item: LogRecord | str) -> None:
-        entry = classify(item) if isinstance(item, LogRecord) else Entry("info", Level.debug, item)
+        if isinstance(item, LogRecord):
+            entry = classify(item)
+            if entry.kind == "warn" and self.firmware_name != "ESPHome":   # the tool's own wording, not the device's line
+                entry = dataclasses.replace(entry, text=entry.text.replace("ESPHome", self.firmware_name))
+        else:
+            entry = Entry("info", Level.debug, item)
         with self._lock:
             self._tail.append((item, entry))
             if self.logfile:
@@ -286,9 +293,9 @@ class Session:
         if m and int(m.group(1)) != self.slot_swap_target and "slot_swap" not in self._shown_keys:
             self._shown_keys.add("slot_swap")
             self.say(Level.quiet, f"WARNING: the installer writes to slot {m.group(1)}, but --slot-swap made the partition table "
-                                  f"for slot {self.slot_swap_target} (read before the update). With this table ESPHome's "
+                                  f"for slot {self.slot_swap_target} (read before the update). With this table {self.firmware_name}'s "
                                   f"bootloader starts app_{self.slot_swap_target}, which is not the slot being written. "
-                                  "If the device does not start ESPHome, a serial connection and a flash dump are needed.")
+                                  f"If the device does not start {self.firmware_name}, a serial connection and a flash dump are needed.")
 
     def _show(self, item: LogRecord | str, entry: Entry) -> None:
         if self.level >= Level.debug:

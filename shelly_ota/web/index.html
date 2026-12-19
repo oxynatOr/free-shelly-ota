@@ -303,6 +303,17 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
           <button type="button" class="option" id="mode-bin"><svg><use href="#i-up"/></svg><b>I have .bin files</b><span>From ESPHome or the add-on</span></button>
           <button type="button" class="option" id="mode-zip"><svg><use href="#i-zip"/></svg><b>I have a ZIP</b><span>Made by <code>build</code> before</span></button>
           <button type="button" class="option" id="mode-compile"><svg><use href="#i-code"/></svg><b>Compile my YAML</b><span>On this PC</span></button>
+          <button type="button" class="option" id="mode-tasmota" hidden><svg><use href="#i-plug"/></svg><b>Tasmota (experimental)</b><span>Instead of ESPHome</span></button>
+        </div>
+        <div id="tasmota-options" hidden>
+          <div class="note warn"><svg><use href="#i-alert"/></svg><span><b>Experimental.</b> Tasmota instead of ESPHome has run on ESP32-C3 and C6 dev boards only, never on a real device. Have a UART adapter and a flash backup, and read <code>docs/tasmota.md</code> first.</span></div>
+          <label class="check"><input type="checkbox" id="tasmota-release"> Tasmota's own release image: nothing to compile, no Wi-Fi in the package (the Shelly opens its own network)</label>
+          <div id="tasmota-project" hidden>
+            <div class="row"><label class="field"><svg><use href="#i-code"/></svg><input id="tasmota-yaml" placeholder="Path of your Tasmota project file (.yaml)" aria-label="Path of your Tasmota project file"></label>
+              <button class="btn" type="button" id="tasmota-browse">Browse</button></div>
+            <div class="note warn"><svg><use href="#i-alert"/></svg><span>The package holds the Wi-Fi password of your project file. Never share it.</span></div>
+          </div>
+          <div id="tasmota-docker" class="note warn" hidden></div>
         </div>
         <div id="compile-options">
           <div id="no-runner" class="note warn" hidden></div>
@@ -372,6 +383,9 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
         <div class="note info"><svg><use href="#i-alert"/></svg><span>Windows may ask about the firewall now. Allow Python, also for <b>public</b> networks (the Shelly's Wi-Fi counts as one): TCP <span id="tcp-port">8000</span> and UDP 9514. Then run the check again.</span></div>
         <div class="row" id="port-row" hidden><span>Another program uses the port. Try this one:</span><label class="field"><input id="port" inputmode="numeric" aria-label="Port"></label></div>
         <div class="row"><button id="check" type="button" class="btn primary">Run check</button></div>
+        <div class="note warn" id="tasmota-back" hidden><svg><use href="#i-alert"/></svg><div><b>Coming back from Tasmota (experimental)?</b>
+          <p>This page cannot reach a device that runs Tasmota. It works once Shelly's firmware answers here again: upload Shelly's own app image (<code>Mini1G4.bin</code> style, inside the official package) through Tasmota's <b>Firmware Upgrade</b> page, as the <b>first</b> upload after the install (or after you put Shelly's boot state record back), wait at least 2 minutes without a reset, join Shelly's network and let this page find it. Then the button sends Shelly's official firmware and its bootloader. It erases the settings. Dev boards only; see <code>docs/tasmota.md</code>.</p>
+          <div class="row"><button id="restore-back" type="button" class="btn danger">Send Shelly's firmware (restore)</button></div></div></div>
       </section>
 
       <!-- 5 Flash -->
@@ -381,6 +395,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
           <p class="lead">This replaces Shelly's firmware.</p>
           <div class="sum" id="summary4"></div>
           <div class="note bad"><svg><use href="#i-alert"/></svg><span><b>No sure way back over the network.</b> Only UART always brings Shelly's firmware back: have a UART adapter and a flash backup. Do not cut the power while it updates.</span></div>
+          <div class="note bad" id="tasmota-before" hidden><svg><use href="#i-alert"/></svg><div><b>Tasmota (experimental): read this first.</b><ul><li>Tried on ESP32-C3 and C6 dev boards only, never on a real device.</li><li>The way back to Shelly over the network needs two things: the install goes into slot 1 (the check does that with <code>--slot-swap</code>) and Shelly's boot state record is still there. A Tasmota update destroys the record: save it right after the install (command in <code>docs/tasmota.md</code>).</li><li>No GPIO template, so relay, button and meter do nothing until you set one. Shelly's protections are gone (over-temperature cut-off, calibration).</li><li>Settings of an earlier Tasmota on this device survive, including its Wi-Fi password. Shelly's own data stays readable in the flash.</li></ul></div></div>
           <div id="flash-result" class="note" hidden></div>
           <h2>Type "yes" to go on</h2>
           <div class="row"><label class="field" id="yes-field"><input id="yes" autocomplete="off" autocapitalize="off" aria-label="Type yes"></label></div>
@@ -394,6 +409,13 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
           <div id="esphome" class="hero" hidden><div class="ico"><svg><use href="#i-plug"/></svg></div>
             <div class="grow"><b id="esphome-name"></b><br><small id="esphome-ip"></small></div>
             <a class="btn primary" id="esphome-link" target="_blank" rel="noopener">Open its web page</a></div>
+          <div id="tasmota-after" class="note info" hidden><svg><use href="#i-alert"/></svg><div><b>Do this next:</b>
+            <ol class="steps">
+              <li>Without Wi-Fi in the package the Shelly opens a network named <code>tasmota-…</code> (3 minutes, then it restarts). Join it, open <code>192.168.4.1</code> and enter your Wi-Fi. With Wi-Fi in the package look in your router's device list.</li>
+              <li>Set the GPIOs (Configuration, Configure Module or a template): relay, button and meter do nothing before that.</li>
+              <li>Set a web password: it is empty by default.</li>
+              <li>Want the way back later? Save Shelly's boot state record now, before any Tasmota update (the Berry command is in <code>docs/tasmota.md</code>). The way back itself is not done here: once Shelly answers again, the check step has a note with a restore button.</li>
+            </ol></div></div>
           <div id="lost" class="note warn" hidden><svg><use href="#i-alert"/></svg><div><b>Try this, in this order:</b>
             <ol class="steps">
               <li>Look in your Wi-Fi list for a network named like the <code>name:</code> in your YAML. If the Wi-Fi data was wrong, ESPHome opens it by itself (needs <code>ap:</code> in the config).</li>
@@ -471,13 +493,13 @@ const token = new URLSearchParams(location.hash.slice(1)).get("token") || "";
 let profiles = [];
 /* after: what is watched once the Shelly has the package ({phase, id, name, ip, confirmed, tries}) */
 const S = { step: -1, device: null, ack: false, ip: DEFAULT_IP, mode: "bin", cat: "All", app: null, factory: null, zip: null,
-            summary: null, yaml: "", compileYaml: "", folder: "", skeletonName: "", tag: "", cafile: "", connected: null,
+            summary: null, yaml: "", compileYaml: "", tasmotaYaml: "", tasmotaRelease: true, folder: "", skeletonName: "", tag: "", cafile: "", connected: null,
             checked: false, exists: false, fix: null, port: "", checkWarnings: [], after: null, dev: null };
 let password = "";          // never stored
 let typed = "";             // the "yes" on the last step
 let locked = false;         // the device on step 3 wants its password
 let seen = [];              // what step 1 found: devices, read only
-let tools = { runner: null, docker_running: null, ca_file: null, any_cached: false };
+let tools = { runner: null, docker: false, docker_running: null, ca_file: null, any_cached: false };
 let esp32For = null;        // the profile whose add-on block is shown
 let job = null;             // { number, action, lines, next, question, done, view, ... }
 let asked = 0;              // the question on screen
@@ -597,6 +619,7 @@ function nextElement() {
   if (S.step === 1) {
     if (S.zip && S.summary) return $("go");
     if (S.mode !== "zip" && !cached()) return !$("fetch").disabled ? $("fetch") : !$("make-ca").hidden ? $("make-ca") : $("cafile");
+    if (S.mode === "tasmota") return !S.tasmotaRelease && !S.tasmotaYaml.trim() ? $("tasmota-yaml") : S.exists ? $("replace") : $("build").disabled ? null : $("build");
     if (S.mode === "compile" && !S.compileYaml.trim()) return $("compile-yaml");
     if (S.mode === "compile" || (S.mode === "bin" && S.factory)) return S.exists ? $("replace") : $("build").disabled ? null : $("build");
     return $("drop");
@@ -609,11 +632,11 @@ function nextElement() {
 
 const subtitle = i => {
   const p = selected();
-  return [p ? p.title : "Which Shelly?", S.zip && S.summary ? "Package ready" : "Your ESPHome build",
+  return [p ? p.title : "Which Shelly?", S.zip && S.summary ? "Package ready" : S.mode === "tasmota" ? "Your Tasmota build" : "Your ESPHome build",
           S.connected ? S.ip : "The Shelly's Wi-Fi", S.checked || S.after ? "All good" : "Nothing is sent",
           S.after && !watching() ? "Finished" : "Over the air"][i];
 };
-const stepDone = i => i < 4 ? !!S.after || (!missing(i) && i < S.step) : !!S.after && S.after.phase === "found";
+const stepDone = i => i < 4 ? !!S.after || (!missing(i) && i < S.step) : !!S.after && (S.after.phase === "found" || S.after.phase === "tasmota");
 
 function renderRail() {
   $("steps").replaceChildren(...STEPS.map((name, i) => {
@@ -635,7 +658,7 @@ function renderRail() {
 }
 
 function chip() {
-  if (S.after) return { found: [true, "ESPHome found"], lost: [false, "Not seen yet"], search: [false, "Looking for ESPHome"] }[S.after.phase]
+  if (S.after) return { tasmota: [true, "Tasmota sent"], found: [true, "ESPHome found"], lost: [false, "Not seen yet"], search: [false, "Looking for ESPHome"] }[S.after.phase]
     || [false, "Shelly is restarting"];
   if (S.connected) return [true, "Shelly connected"];
   if (seen.some(d => d.found)) return [true, "Shelly found"];
@@ -668,6 +691,8 @@ function render() {
 
   $("fix").hidden = !S.fix || S.step < 3 || running();
   if (S.fix) { $("fix-title").textContent = FIXES[S.fix][0]; $("fix-text").textContent = FIXES[S.fix][1]; }
+  $("restore-back").disabled = !!running() || busy || !S.connected;
+  $("restore-back").title = S.connected ? "" : "Connect to the Shelly first (step 3).";
   for (const id of ["read", "connect", "check", "restore", "search-net0", "search-net2", "unlock-button"]) $(id).disabled = !!running() || busy;
   renderJob();
   renderLog();
@@ -774,7 +799,9 @@ function heroes(d) {
 
 /* ---- step 2 ---- */
 function renderPackage(p) {
-  for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).setAttribute("aria-pressed", S.mode === mode);
+  if (S.mode === "tasmota" && !(p && p.tasmota)) S.mode = "bin";          // a model Tasmota does not fit
+  $("mode-tasmota").hidden = !(p && p.tasmota);
+  for (const mode of ["bin", "zip", "compile", "tasmota"]) $("mode-" + mode).setAttribute("aria-pressed", S.mode === mode);
   // without Shelly's package nothing can be built: then only the download is shown
   const need = S.mode !== "zip" && !!p && !p.cached;
   const older = S.mode !== "zip" && !!p && p.from_version;
@@ -782,12 +809,20 @@ function renderPackage(p) {
     : need ? (older ? "Your Shelly's firmware " + older + " has an older flash layout: first the package that fits it, then your ESPHome build."
                     : "One download first, then your ESPHome build.")
     : "Shelly's own package for this model is already on your PC.";
-  $("drop").hidden = S.mode === "compile" || need;
+  $("drop").hidden = S.mode === "compile" || S.mode === "tasmota" || need;
+  $("tasmota-options").hidden = S.mode !== "tasmota" || need;
+  $("tasmota-project").hidden = S.tasmotaRelease;
+  const dockerProblem = S.mode !== "tasmota" || S.tasmotaRelease ? ""
+    : !tools.docker ? "Tasmota is only compiled in Docker, and Docker was not found on this PC. Use the release image, or install Docker Desktop."
+    : tools.docker_running === false ? "Docker is installed but not running. Start Docker Desktop, then press the build button." : "";
+  if (dockerProblem) note($("tasmota-docker"), "warn", dockerProblem);
+  $("tasmota-docker").hidden = !dockerProblem;
   $("files").hidden = need;
   $("compile-options").hidden = S.mode !== "compile" || need;
   $("addon").hidden = S.mode !== "bin" || need;
   $("official").hidden = S.mode === "zip";
-  $("build-options").hidden = need || !(S.mode === "bin" ? S.factory : S.mode === "compile" && clean(S.compileYaml));
+  $("build-options").hidden = need || !(S.mode === "bin" ? S.factory : S.mode === "compile" ? clean(S.compileYaml)
+                                        : S.mode === "tasmota" && (S.tasmotaRelease || clean(S.tasmotaYaml)));
   $("yaml-row").hidden = S.mode !== "bin";
   $("get-official").hidden = !need;
   // the button is up front while it is needed, afterwards it moves into the folded part
@@ -795,6 +830,7 @@ function renderPackage(p) {
   $("download-title").textContent = need ? "Download options" : "Download Shelly's package again (other version, beta)";
   $("fetch").classList.toggle("primary", need);
   $("csv-row").hidden = !clean(S.compileYaml);
+  if (S.mode === "tasmota") $("lead1").textContent = need ? "One download first, then Tasmota (experimental)." : "Shelly's own package for this model is already on your PC. Tasmota goes into it.";
   $("drop-title").textContent = S.mode === "bin" ? "Drop your .factory.bin here (the .ota.bin is optional)" : "Drop your ZIP here";
 
   const tls = !!clean(S.cafile) || $("insecure").checked;
@@ -825,8 +861,11 @@ function renderPackage(p) {
     return row;
   }));
   $("secrets-note").hidden = S.mode !== "bin" || !!S.yaml.trim() || !!S.zip;
-  $("build").textContent = S.mode === "compile" ? "Compile and build package" : "Build package";
-  $("build").disabled = (S.mode === "compile" ? !clean(S.compileYaml) || !tools.runner : !S.factory) || !!running() || busy || !cached();
+  $("build").textContent = S.mode === "compile" ? "Compile and build package" : S.mode === "tasmota" ? (S.tasmotaRelease ? "Build Tasmota package" : "Compile Tasmota and build package") : "Build package";
+  const cannotBuild = S.mode === "compile" ? !clean(S.compileYaml) || !tools.runner
+    : S.mode === "tasmota" ? !S.tasmotaRelease && (!clean(S.tasmotaYaml) || !tools.docker || tools.docker_running === false)
+    : !S.factory;
+  $("build").disabled = cannotBuild || !!running() || busy || !cached();
   $("build").classList.toggle("primary", !(S.zip && S.summary));     // built: Continue is the main action now
   $("replace").hidden = !S.exists;
   if (S.exists) $("options").open = true;
@@ -834,7 +873,7 @@ function renderPackage(p) {
   const sum = S.summary;
   $("package-ready").hidden = !(S.zip && sum);
   if (S.zip && sum) note($("package-ready"), "ok", "Package ready: " + S.zip.name,
-    "Shelly base version " + sum.version + "\nParts: " + sum.parts.join(", "));
+    "Shelly base version " + sum.version + "\nParts: " + sum.parts.join(", ") + (sum.tasmota ? "\nThis is a Tasmota package: the check and the flash send it with --slot-swap." : ""));
 }
 
 /* the esp32: block and CSV for builds made elsewhere */
@@ -967,17 +1006,20 @@ function renderFlash(p) {
   const sum = S.summary;
   $("summary4").replaceChildren(...(sum && p && S.zip ? [
     ["Device", p.title], ["Address", S.ip], ["Package", S.zip.name],
-    ["Bootloader", sum.replaces_boot === true ? "replaced with ESPHome's" : sum.replaces_boot === false ? "Shelly's stays" : "cannot tell (no official package to compare with)"],
+    ["Bootloader", sum.replaces_boot === true ? "replaced with " + (sum.tasmota ? "Tasmota's" : "ESPHome's") : sum.replaces_boot === false ? "Shelly's stays" : "cannot tell (no official package to compare with)"],
     ["Settings on the device", sum.wipes ? "erased (Wi-Fi data, settings)" : "not erased by this package"],
   ] : []).map(([k, v]) => { const d = el("div"); d.append(el("small", k), el("b", v)); return d; }));
   $("yes").value = typed;
+  $("tasmota-before").hidden = !(sum && sum.tasmota);
+  $("tasmota-back").hidden = !(sum && sum.tasmota) || !!S.fix;
   if (!shows) return;
 
   const a = S.after;
   const view = flashing() && job.view ? job.view : null;
-  const at = a ? { restart: 3, search: 4, found: 5, lost: 4 }[a.phase] : view ? view.at : 0;
+  const tas = !!a && a.phase === "tasmota", tasPkg = !!(sum && sum.tasmota);
+  const at = a ? { restart: 3, search: 4, found: 5, lost: 4, tasmota: 5 }[a.phase] : view ? view.at : 0;
   const unconfirmed = !!a && !a.confirmed;
-  $("phases").replaceChildren(...PHASES.map((f, i) => {
+  $("phases").replaceChildren(...PHASES.map((f, i) => tasPkg && i === 4 ? ["Tasmota comes up", "Join its own network or look in your router: see below."] : f).map((f, i) => {
     let state = i < at ? "ok" : i === at ? "run" : "";
     if (a && a.phase === "lost" && i === 4) state = "warn";
     if (unconfirmed && i === 2) state = "warn";
@@ -1004,9 +1046,10 @@ function renderFlash(p) {
   }));
 
   const found = a && a.phase === "found", lost = a && a.phase === "lost";
-  $("flash-title").textContent = found ? "Your Shelly runs on ESPHome now" : lost ? (a.confirmed ? "Flashed, but not seen yet" : "Sent, but not seen yet")
+  $("flash-title").textContent = tas ? "Tasmota was sent" : found ? "Your Shelly runs on ESPHome now" : lost ? (a.confirmed ? "Flashed, but not seen yet" : "Sent, but not seen yet")
     : !a ? "Flashing…" : a.phase === "search" ? "Waiting for ESPHome…" : "Restarting…";
-  $("flash-lead").textContent = found ? (a.confirmed ? "Confirmed by the Shelly, and found again in your network." : "Found again in your network.")
+  $("flash-lead").textContent = tas ? "The Shelly restarts with Tasmota. This PC can leave its Wi-Fi now. The page does not look for it: Tasmota has no ESPHome name."
+    : found ? (a.confirmed ? "Confirmed by the Shelly, and found again in your network." : "Found again in your network.")
     : lost ? (a.confirmed ? "The Shelly confirmed the update. It has not shown up in this network." : "The Shelly has the package but did not confirm the update, and it has not shown up in this network.")
     : a ? (a.phase === "search" ? "The Shelly restarted. This PC can leave its Wi-Fi now."
                                 : "The Shelly has the package. Once it stops answering, this PC can leave its Wi-Fi.")
@@ -1017,6 +1060,7 @@ function renderFlash(p) {
   $("flash-cancel").hidden = !(flashing() && job.cancellable);
   $("stop-search").hidden = !watching();
   $("esphome").hidden = !found;
+  $("tasmota-after").hidden = !tas;
   if (found) {
     $("esphome-name").textContent = a.name;
     $("esphome-ip").textContent = a.ip + " · ESPHome (the web page needs web_server: in your config)";
@@ -1109,6 +1153,8 @@ const SLEEPS = "A battery device sleeps: press its button, then try again.";
 const gen1Text = type => "This is a first-generation Shelly (" + type + "). The assistant does not support it.";
 /* what only Shelly's own firmware can put right, found by the check or the flash */
 const FIXES = {
+  tasmota_slot0: ["The installer would write to slot 0",
+    "Tasmota installed there has no way back to Shelly over the network, only UART. For an install with a way back: send Shelly's own firmware once (the button below), wait about two minutes, connect and check again. Nothing was sent."],
   slot: ["The device would write to the other slot",
     "Send Shelly's own firmware once: that puts Shelly's bootloader back and moves the stock firmware over. It erases the settings. Then connect and check again."],
   layout: ["The Shelly's firmware is too old for this package",
@@ -1116,7 +1162,7 @@ const FIXES = {
 };
 function lookForTrouble() {
   const text = job.lines.join(" ");
-  S.fix = text.includes("would write to slot") ? "slot" : text.includes("has the old flash layout") ? "layout" : null;
+  S.fix = text.includes("The installer writes to slot 0, so Tasmota") ? "tasmota_slot0" : text.includes("would write to slot") ? "slot" : text.includes("has the old flash layout") ? "layout" : null;
   if (text.includes("Cannot start the web server on port")) {
     S.port = String((Number(S.port) || 8000) + 10);
     $("port").value = S.port;
@@ -1232,15 +1278,16 @@ async function usePackage(path, name) {
 
 async function build(replace) {
   S.exists = false; S.zip = null; S.summary = null; S.checked = false;
-  if (S.mode === "compile") await start("compile", { device: S.device, yaml: clean(S.compileYaml), tag: S.tag.trim(), replace });
+  if (S.mode === "tasmota") await start(S.tasmotaRelease ? "tasmota_release" : "tasmota", { device: S.device, yaml: clean(S.tasmotaYaml), tag: S.tag.trim(), replace });
+  else if (S.mode === "compile") await start("compile", { device: S.device, yaml: clean(S.compileYaml), tag: S.tag.trim(), replace });
   else await start("build", { device: S.device, factory: S.factory.path, app: S.app ? S.app.path : "",
                               yaml: clean(S.yaml), tag: S.tag.trim(), replace });
 }
 
 /* ---- jobs ---- */
-const TITLES = { build: "Building the package", compile: "Compiling and building", fetch: "Downloading Shelly's package", ca: "Making the CA file", check: "Check (nothing is sent)", flash: "Flashing", restore: "Sending Shelly's firmware" };
+const TITLES = { build: "Building the package", compile: "Compiling and building", tasmota: "Compiling Tasmota and building", tasmota_release: "Building the Tasmota package", fetch: "Downloading Shelly's package", ca: "Making the CA file", check: "Check (nothing is sent)", flash: "Flashing", restore: "Sending Shelly's firmware" };
 /* the steps a finished job is still shown in */
-const HOME = { build: [1], compile: [1], fetch: [1], ca: [1], check: [], flash: [], restore: [2, 3] };
+const HOME = { build: [1], compile: [1], tasmota: [1], tasmota_release: [1], fetch: [1], ca: [1], check: [], flash: [], restore: [2, 3] };
 const sendForm = () => ({ device: S.device, zip: S.zip ? S.zip.path : "", ip: S.ip, password, port: S.port });
 
 async function start(action, form) {
@@ -1319,7 +1366,7 @@ async function finished() {
   if (job.action === "fetch" || job.action === "ca") {
     if (!ok && !job.cancelled) note($("upload-error"), "bad", job.action === "ca" ? "The CA file was not written." : "Not downloaded. In the Shelly's Wi-Fi there is no internet: switch back to your home Wi-Fi.", errorText());
     else if (ok) await refresh();
-  } else if (job.action === "build" || job.action === "compile") {
+  } else if (["build", "compile", "tasmota", "tasmota_release"].includes(job.action)) {
     if (ok && job.result.zip) {
       try {
         await usePackage(job.result.zip, job.result.zip.split(/[\\/]/).pop());
@@ -1351,7 +1398,11 @@ async function finished() {
     typed = "";
     S.checked = false;                                  // once per passed check
     lookForTrouble();
-    if (ok && job.lines.some(l => /^\s*Done:/.test(l))) {
+    if (ok && job.lines.some(l => /^\s*Done:/.test(l)) && S.summary && S.summary.tasmota) {
+      // Tasmota is not ESPHome: nothing to look for in the network (no mDNS name, no api:), the next steps are the user's
+      S.after = { phase: "tasmota", id: "", ip: S.ip, confirmed: !!(job.view && job.view.confirmed), tries: 0 };
+      save();
+    } else if (ok && job.lines.some(l => /^\s*Done:/.test(l))) {
       const d = S.connected;
       S.after = { phase: "restart", id: d ? d.id : "", ip: S.ip, confirmed: !!(job.view && job.view.confirmed), tries: 0 };
       save();
@@ -1497,12 +1548,13 @@ $("search").oninput = () => renderModels();
 $("ip0").oninput = () => { seen = []; heroesFor = ""; $("read-result").hidden = true; render(); };
 $("ip2").oninput = () => { S.ip = $("ip2").value.trim(); S.connected = null; S.dev = null; S.checked = false; locked = false; $("connect-result").hidden = true; save(); render(); };
 $("ack").onchange = e => { S.ack = e.target.checked; save(); render(); };
-for (const mode of ["bin", "zip", "compile"]) $("mode-" + mode).onclick = () => {
+for (const mode of ["bin", "zip", "compile", "tasmota"]) $("mode-" + mode).onclick = () => {
   if (S.mode !== mode) { Object.assign(S, { mode, zip: null, summary: null, checked: false, exists: false }); $("upload-error").hidden = true; }
-  if (mode === "compile") api("/api/tools").then(t => { tools = t; render(); }).catch(fatal);
+  if (mode === "compile" || mode === "tasmota") api("/api/tools").then(t => { tools = t; render(); }).catch(fatal);
   save(); render();
 };
 const field = (id, key) => { $(id).oninput = e => { S[key] = e.target.value; S.exists = false; save(); render(); }; };
+field("tasmota-yaml", "tasmotaYaml"); $("tasmota-release").onchange = e => { S.tasmotaRelease = e.target.checked; S.exists = false; save(); render(); };
 field("compile-yaml", "compileYaml"); field("skeleton-folder", "folder"); field("skeleton-name", "skeletonName"); field("cafile", "cafile");
 const setField = (id, key, value) => { $(id).value = S[key] = value; save(); render(); };
 $("insecure").onchange = render;
@@ -1513,6 +1565,7 @@ $("fetch").onclick = () => start("fetch", { device: S.device, cafile: clean(S.ca
                                             from_version: $("from-version").value.trim() || (!$("beta").checked && selected().from_version) || "" });
 $("make-ca").onclick = () => start("ca", {});
 $("cafile-browse").onclick = () => browse("pem", folderOf(S.cafile), p => setField("cafile", "cafile", p));
+$("tasmota-browse").onclick = () => browse("yaml", folderOf(S.tasmotaYaml), p => setField("tasmota-yaml", "tasmotaYaml", p));
 $("yaml-browse").onclick = () => browse("yaml", folderOf(S.compileYaml), p => setField("compile-yaml", "compileYaml", p));
 $("folder-browse").onclick = () => browse("folder", clean(S.folder), p => setField("skeleton-folder", "folder", p));
 $("make-skeleton").onclick = async () => {
@@ -1555,7 +1608,7 @@ $("eye").onclick = () => {
 $("check").onclick = () => { S.checked = false; start("check", sendForm()); };
 $("yes").oninput = e => { typed = e.target.value.trim().toLowerCase(); render(); };
 $("yes").onkeydown = e => { if (e.key === "Enter" && !$("go").disabled) $("go").click(); };
-$("restore").onclick = () => start("restore", { device: S.device, ip: S.ip, password, port: S.port });
+$("restore").onclick = $("restore-back").onclick = () => start("restore", { device: S.device, ip: S.ip, password, port: S.port });
 $("port").oninput = e => { S.port = e.target.value.trim(); S.checked = false; save(); };
 $("port").onchange = render;
 async function cancelJob() {
@@ -1599,6 +1652,7 @@ async function init() {
   $("ip0").value = $("ip2").value = S.ip;
   $("yaml").value = S.yaml; $("tag").value = S.tag; $("cafile").value = S.cafile;
   $("port").value = S.port;
+  $("tasmota-yaml").value = S.tasmotaYaml; $("tasmota-release").checked = S.tasmotaRelease;
   $("compile-yaml").value = S.compileYaml; $("skeleton-folder").value = S.folder; $("skeleton-name").value = S.skeletonName;
   try {
     profiles = (await api("/api/profiles")).profiles;

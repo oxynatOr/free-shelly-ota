@@ -76,6 +76,9 @@ file.
 | `DEVICE` | yes | | Profile name |
 | `APP.bin` | yes, unless `--esphome-factory` or `--compile` | | ESPHome app binary (the `.ota.bin`, not the merged image) |
 | `--compile YAML` | no | none | Compile this ESPHome config first and use its `firmware.ota.bin` as `APP.bin` and its `firmware.factory.bin` as `--esphome-factory`; the YAML is also checked (`--esphome-yaml`). Give it instead of `APP.bin`. See [Compile](#compile) |
+| `--tasmota-release [TAG]` | no | `v16.0.0` | Experimental: pack Tasmota's own release images instead of compiling (no Wi-Fi is set; with `--download` they are fetched from GitHub and checked against the listed SHA-256). ESP32-C3 and ESP32-C6 only; instead of `APP.bin`. See [Tasmota](tasmota.md#without-compiling-tasmotas-release-images) |
+| `--allow-unsuitable` | no | off | With `--tasmota` or `--tasmota-release`: build also for a device Tasmota is not expected to work on ([which](tasmota.md#which-devices)). For tests |
+| `--tasmota YAML` | no | none | Experimental: compile Tasmota in Docker with the Wi-Fi, IP and MQTT defaults of this project file and pack it into the official package; instead of `APP.bin`. ESP32-C3 and ESP32-C6 profiles only. Do not count on a way back over the network: it works only as long as Tasmota was never updated and otherwise ends in a boot loop. See [Tasmota](tasmota.md) |
 | `--runner auto\|esphome\|docker` | no | `auto` | Only with `--compile`: how ESPHome is run. `auto` takes the `esphome` command from the PATH, else Docker |
 | `--image NAME:TAG` | no | a fixed ESPHome version | Only with `--compile` and Docker: the ESPHome image |
 | `--esphome-yaml YAML` | no | none | Also check the partition offset and `partitions:` CSV of this config, and run the [credential check](credential-check.md) |
@@ -142,6 +145,10 @@ The config is checked first (before the compile, which takes minutes), then comp
 - **The `esphome` command** keeps its own cache (`~/.cache/esphome`) and writes the build files next to the YAML. Under WSL keep the YAML in the Linux home (`~/...`), not on `/mnt/c` or `/mnt/i`, which is slow.
 - **Image.** The Docker image has a fixed ESPHome version, not `latest`, so the same YAML gives the same build next month. `--image NAME:TAG` takes another one. The `esphome` command is whatever version you installed; for two comparable packages use the same version for both.
 - **Not with `APP.bin`.** Either give the binary or `--compile`; `--runner` and `--image` need `--compile`.
+
+### Tasmota
+
+`--tasmota YAML` is the Tasmota counterpart of `--compile`: the project file (`environment:`, `wifi:`, `static_ip:`, `mqtt:`, `backlog:`) becomes a `user_config_override.h`, Tasmota is built in Docker (own image, volume `free-shelly-tasmota-cache`) and packed with its own bootloader and Shelly's partition table moved to `0x8000`. `--runner`, `--image`, `--esphome-factory`, `--esphome-yaml`, `--drop` and `APP.bin` do not go with it. `--secrets`, `--boot-min-version`, `--fail-on-secrets`, `--tag`, `-o`, `--force` and `--dry-run` do (a dry run checks the project and compiles nothing). Experimental, one dev board so far: [Tasmota](tasmota.md).
 
 ## gen1
 
@@ -260,6 +267,7 @@ warns and goes on, because the download is what counts. A device without `HTTP.G
 | `--yes` | no | off | Do not ask before flashing |
 | `--dry-run` | no | off | Check the device (also whether it can reach this PC), send nothing |
 | `--ignore-slot` | no | off | Send even if the installer would write to a slot that ESPHome's bootloader does not start |
+| `--accept-no-way-back` | no | off | Tasmota packages: send also when the installer writes to slot 0. Without it `send` stops there, because there is no [way back](tasmota.md#going-back-to-shelly-experimental) from slot 0 |
 
 <details>
 <summary>More options</summary>
@@ -529,6 +537,7 @@ partition CSV for a build made elsewhere. The address ends in a token that is ne
 start; keep the window open, Ctrl+C stops the server. The page runs the same commands as the terminal (`build`, `send`,
 `restore`), one at a time, and the questions of `send` stay questions. The `yes` you type on the last page answers the flash
 question; if `send` then warns about something the check did not say, it is shown first and asked again.
+For an ESP32-C3 or C6 model it also builds [Tasmota](tasmota.md#in-the-web-assistant-otapy-web) packages (experimental) and sends them with `--slot-swap`.
 
 What the page does on its own, all of it read only:
 

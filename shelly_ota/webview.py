@@ -15,6 +15,8 @@ _PERCENT = re.compile(r"\s*(?:Update|Download)\D{0,12}?(\d{1,3}) ?%")
 # a part of an error message -> the row that failed
 _FAILURES = (
     ("would write to slot", "slot"),
+    ("The installer writes to slot 0, so Tasmota", "slot"),
+    ("--slot-swap needs the update target slot", "slot"),
     ("has the old flash layout", "layout"),
     ("cannot reach this PC", "reach"),
     ("Cannot start the web server", "reach"),
@@ -35,6 +37,8 @@ def check_rows(lines: list[str], done: bool, passed: bool) -> list[dict]:
     if "WARNING: The device runs Shelly" in text:
         state["layout"] = "warn"
     if "Update target slot: 0" in text:
+        state["package"] = state["slot"] = "ok"
+    elif "--slot-swap: the installer will write to slot" in text or "--slot-swap: nothing to swap" in text:
         state["package"] = state["slot"] = "ok"
     elif "update target slot could not be read" in text or "does not reveal the update target slot" in text:
         state["package"], state["slot"] = "ok", "warn"
