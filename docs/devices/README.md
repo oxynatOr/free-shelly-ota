@@ -59,7 +59,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [Plug M Gen3, beta layout](PlugMG3.md#beta-layout) | `PlugMG3-beta` | `0x10000` | `0x300000` | ✅ | Shelly 2.2.0-beta2 only |
 | [Plug PM Gen3 (no relay)](PlugPMG3.md) | `PlugPMG3` | `0x10000` | `0x280000` | 🟡 | Flashed over OTA, readings not checked. Measures only, no relay; 2.2.0 layout (`0x300000`): DevKit-tested |
 | [Duo Bulb Gen3](DuoBulbG3.md) | `DuoBulbG3` | `0x10000` | `0x280000` | 🟡 | Flashed over OTA and runs; the GPIOs (PWM, from the stock dump) are not confirmed on the hardware; 2.2.0 layout (`0x300000`): DevKit-tested |
-| [Mini 1PM Gen3](Mini1PMG3.md) | `Mini1PMG3` | **`0xf000`** | `0x2a0000` | 🟡 | Flashed over OTA (two units); a second OTA, the relay under load and the meter not checked; 2.2.1 layout (`0x300000`): partly checked |
+| [Mini 1PM Gen3](Mini1PMG3.md) | `Mini1PMG3` | **`0xf000`** | `0x2a0000` | ✅ | Confirmed on the 2.2.1 layout (`0x300000`); first layout: a second OTA, the relay under load and the meter not reported |
 | [1PM Gen3](S1PMG3.md) | `S1PMG3` | **`0xf000`** | `0x2c0000` | 🟡 | Flashed over OTA with the reporter's own tooling, not `ota.py`; meter not checked; 2.2.0 layout (`0x300000`): DevKit-tested |
 | [The Pill](Pill.md) | `Pill` | `0x10000` | `0x280000` | 🔬 | 2.2.0 layout (`0x300000`): DevKit-tested |
 | [1L Gen3](S1LG3.md) | `S1LG3` | `0x10000` | `0x2b0000` | 🔬 | 2.2.0 layout (`0x300000`): DevKit-tested |

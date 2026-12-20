@@ -2,8 +2,8 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
-![State of the 2.2.1 layout: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
+![State of the 2.2.1 layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -15,7 +15,7 @@ This is the Mini with a relay; the measuring-only [PM Mini Gen3](MiniPMG3.md) is
 
 | Fact | Value |
 | --- | --- |
-| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **State** | ✅ confirmed on the 2.2.1 layout ([what ran](#what-ran-on-real-hardware)) |
 | **Profile** | `Mini1PMG3` (both flash layouts, see [2.2.1 layout](#221-layout)) |
 | **Package** | 2.2.1 (stable); the [first layout](#221-layout) needs 2.1.x or older |
 | **Partition table** | `0xf000`, app slot `0x2a0000` before Shelly 2.2.0-beta2, `0x300000` in 2.2.0-beta2 and from 2.2.1 (the 2.2.0 package was not read) |
@@ -26,7 +26,7 @@ This is the Mini with a relay; the measuring-only [PM Mini Gen3](MiniPMG3.md) is
 | What | Result |
 | --- | --- |
 | Two units from stock 1.4.0 with the 2.1.0 package and `--esphome-factory` | ✅ rebooted into ESPHome by itself and joined Wi-Fi ([#82](https://github.com/oxynatOr/free-shelly-ota/issues/82)) |
-| The 2.2.1 layout | 🟡 partly checked, two units with ESPHome, a later ESPHome OTA, relay and meter ([broglea](https://github.com/broglea), [qw3rtn](https://github.com/qw3rtn), [andrewagner86](https://github.com/andrewagner86), [2.2.1 layout](#221-layout)); the relay of one unit needed a power cycle |
+| The 2.2.1 layout | ✅ two units with ESPHome, a later ESPHome OTA, relay and meter, the LED on one ([broglea](https://github.com/broglea), [qw3rtn](https://github.com/qw3rtn), [andrewagner86](https://github.com/andrewagner86), [2.2.1 layout](#221-layout)); the relay of one unit needed a power cycle |
 
 > [!NOTE]
 > **Packages**
@@ -132,7 +132,8 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 ## Notes for this device
 
-- **Not checked yet:** a second (ESPHome) OTA, which is what proves that the bootloader step took effect, the relay under a load (it is almost silent without one, like the Mini 1 Gen3) and the BL0942 readings. The state goes to confirmed with a report on these.
+- **Confirmed on the 2.2.1 layout:** a later (ESPHome) OTA, the relay under a load and the meter ([2.2.1 layout](#221-layout)). On the first layout these are not reported.
+- **No dimming:** the device switches with a relay only.
 - Please report the file written by `--log-file`, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
 
 <details>
@@ -223,10 +224,10 @@ To use the 2.2.1 layout:
 - The unit came with factory firmware 1.1.99 and was updated to 2.2.1 (`20261113-111619/2.2.1-gffa2ea1`) with Shelly's own updater first.
 - Built with `--compile` and `--esphome-factory` against `Mini1PMG3-stock-2.2.1.csv`. The installer wrote to slot 0 and replaced the bootloader (`Boot: cur 010003ff, new 00000000, min 010009ff, update? 1`, loader 1.0.3). The update was confirmed; two eFuse writes failed with code 5636, the same as in the report above.
 - The unit came up as the ESPHome access point, Wi-Fi was set up through the captive portal, and a later ESPHome OTA took effect.
-- Working: Wi-Fi, relay (switches the load), button or switch input, power metering, temperature sensor.
+- Working: Wi-Fi, relay (switches the load), button or switch input, power metering, temperature sensor, LED.
 - **The relay only switched after a power cycle**; ESPHome and Wi-Fi worked at once.
 
-**Not checked:** the LED and dimming (not part of this report).
+The LED works too ([comment in #220](https://github.com/oxynatOr/free-shelly-ota/issues/220#issuecomment-7885860702), 2026-12-20). The device cannot dim: it switches with a relay only.
 
 </details>
 
