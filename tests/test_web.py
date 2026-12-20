@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
 from needs_fw import base_zip, needs_fw  # noqa: E402
-from shelly_ota import profile, sender, ui, webdata, webjob, webui  # noqa: E402
+from shelly_ota import profile, sender, tasmota, tasmota_release, ui, webdata, webjob, webui, webview  # noqa: E402
 from test_bootswap import make_factory, with_digest  # noqa: E402
 from test_builder import fake_app  # noqa: E402
 from test_sender import FakeShelly  # noqa: E402
@@ -257,6 +257,117 @@ class BuildHookTests(unittest.TestCase):
         with mock.patch.object(webjob, "emit") as emit, mock.patch.object(ui, "say"):
             ota.cmd_build(args)
         emit.assert_called_once_with("result", {"zip": str((tmp / "out.zip").resolve())})
+
+
+class TasmotaWebTests(unittest.TestCase):
+    """The page builds and sends Tasmota packages the way the command line does, without a flag of its own for the risky parts."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        for name in ("project.yaml", "p.zip"):
+            (self.tmp / name).write_bytes(b"x")
+        self.yaml, self.zip = str((self.tmp / "project.yaml").resolve()), str((self.tmp / "p.zip").resolve())
+
+    def parsed(self, action, form):
+        argv = webui.job_arguments(action, {"device": "S1G3", **form})
+        return argv, ota.build_parser().parse_args(argv)
+
+    def test_the_restore_from_the_way_back_note_sends_shellys_firmware_and_nothing_else(self):
+        # the button on the check step starts the same job as the one of the fix box: no --yes, no slot flag, no way-back flag
+        form = {"zip": self.zip, "ip": "192.168.33.1", "port": "8000"}
+        argv, args = self.parsed("restore", form)
+        self.assertEqual(argv[0], "restore")
+        for flag in ("--yes", "--force", "--ignore-slot", "--slot-swap", "--accept-no-way-back"):
+            self.assertNotIn(flag, argv)
+        self.assertEqual((args.ip, args.yes), ("192.168.33.1", False))
+
+    def test_the_page_has_the_way_back_note_for_tasmota_packages(self):
+        page = webui.PAGE.read_text(encoding="utf-8")
+        self.assertIn('id="tasmota-back"', page)
+        self.assertIn('id="restore-back"', page)
+        # shown only for a Tasmota package, started like the restore button of the fix box, disabled while a job runs or without a device
+        self.assertIn('$("tasmota-back").hidden = !(sum && sum.tasmota)', page)
+        self.assertIn('$("restore").onclick = $("restore-back").onclick', page)
+        self.assertRegex(page, r'\$\("restore-back"\)\.disabled = !!running\(\) \|\| busy \|\| !S\.connected')
+        note = re.search(r'<div class="note warn" id="tasmota-back".*?</div></div>', page, re.S).group(0)
+        for word in ("cannot reach a device that runs Tasmota", "first", "2 minutes", "erases the settings", "Dev boards only"):
+            self.assertIn(word, note)
+
+    def test_every_element_the_page_script_looks_up_exists(self):
+        page = webui.PAGE.read_text(encoding="utf-8")
+        ids = set(re.findall(r'\bid="([^"]+)"', page))
+        used = set(re.findall(r'\$\("([a-z0-9-]+)"\)', page))
+        self.assertEqual(sorted(used - ids), [], "elements the script asks for, missing in the markup")
+
+    def test_a_project_file_is_built_with_tasmota(self):
+        argv, args = self.parsed("tasmota", {"yaml": self.yaml, "tag": "t", "replace": True})
+        self.assertEqual(argv[:3], ["build", "S1G3", "--tasmota=" + self.yaml])
+        self.assertEqual((str(args.tasmota), args.tag, args.force, args.tasmota_release), (self.yaml, "t", True, None))
+
+    def test_the_release_image_needs_no_project_file(self):
+        argv, args = self.parsed("tasmota_release", {})
+        self.assertEqual(argv, ["build", "S1G3", "--tasmota-release"])
+        self.assertIsNone(args.tasmota)
+        self.assertIsNotNone(args.tasmota_release)
+        with self.assertRaises(webui.BadRequest):
+            webui.job_arguments("tasmota", {"device": "S1G3"})         # a project build without the file
+
+    def test_a_model_tasmota_does_not_fit_is_refused_before_a_build(self):
+        for device in ("Plus2PM", "Plus1Mini", "HTG3"):
+            for action, form in (("tasmota", {"yaml": self.yaml}), ("tasmota_release", {})):
+                with self.subTest(device=device, action=action), self.assertRaises(webui.BadRequest):
+                    webui.job_arguments(action, {"device": device, **form})
+
+    def test_the_profile_list_says_which_models_fit(self):
+        fits = {r["name"]: r["tasmota"] for r in webdata.profiles()}
+        self.assertTrue(fits["S1G3"] and fits["Mini1G4"])
+        self.assertFalse(any(fits[n] for n in ("Plus2PM", "Plus1Mini", "HTG3")))
+
+    def test_a_tasmota_package_is_checked_and_sent_with_slot_swap(self):
+        form = {"zip": self.zip, "ip": "192.168.33.1"}
+        for tasmota_package in (True, False):
+            with mock.patch.object(tasmota, "is_tasmota_package", return_value=tasmota_package):
+                for action in ("check", "flash"):
+                    _, args = self.parsed(action, form)
+                    self.assertEqual(args.slot_swap, tasmota_package, (action, tasmota_package))
+                    self.assertFalse(args.accept_no_way_back)       # never from the page
+                _, restore = self.parsed("restore", form)
+                self.assertFalse(getattr(restore, "slot_swap", False))
+
+    def test_the_summary_says_whether_the_package_is_tasmota(self):
+        with mock.patch.object(sender, "official_zip_for", return_value=None):
+            package = made_up_package(self.tmp, parts=("app", "nvs"))
+            self.assertFalse(webdata.package_summary(package, "DuoBulbG3")["tasmota"])
+            with mock.patch.object(tasmota, "is_tasmota_package", return_value=True):
+                self.assertTrue(webdata.package_summary(package, "DuoBulbG3")["tasmota"])
+
+    def test_the_tools_say_whether_docker_is_there(self):
+        with mock.patch.object(webdata.shutil, "which", return_value=None):
+            self.assertFalse(webdata.tools()["docker"])
+
+    def test_the_check_rows_know_the_tasmota_slot_messages(self):
+        def rows(lines, passed):
+            return {r["key"]: r["state"] for r in webview.check_rows(lines, True, passed)}
+        refused = rows(["ZIP: p.zip (2.1.0)", "Update target slot: 0 (the slot Tasmota's bootloader starts).",
+                        "Error: The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back"], False)
+        self.assertEqual((refused["slot"], refused["reach"]), ("bad", ""))
+        swapped = rows(["ZIP: p.zip (2.1.0)", "WARNING: --slot-swap: the installer will write to slot 1. This send carries a partition table"], True)
+        self.assertEqual((swapped["package"], swapped["slot"]), ("ok", "ok"))
+
+    def test_a_tasmota_build_tells_the_page_where_the_package_is(self):
+        out = self.tmp / "out.zip"
+        out.write_bytes(b"x")
+        result = mock.Mock(output=out)
+        args = ota.build_parser().parse_args(["build", "S1G3", "--tasmota-release", "-o", str(out), "--force"])
+        images = mock.Mock(app=Path("a.bin"), bootloader=Path("b.bin"))
+        with mock.patch.object(webjob, "emit") as emit, mock.patch.object(ui, "say"), \
+                mock.patch.object(ota, "_official_for_build", return_value=Path("official.zip")), \
+                mock.patch.object(tasmota_release, "fetch", return_value=images), \
+                mock.patch.object(tasmota, "build", return_value=result), \
+                mock.patch.object(ota.builder, "write_report"), mock.patch.object(ota, "_print_build_result"):
+            ota.cmd_build(args)
+        emit.assert_called_once_with("result", {"zip": str(out.resolve())})
 
 
 class SendHookTests(unittest.TestCase):
