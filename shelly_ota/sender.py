@@ -434,6 +434,17 @@ def plain_package_text(name: str, forced: bool = False) -> str:
             f"  python ota.py build {name} app.ota.bin --esphome-factory app.factory.bin ...\n\n" + ending)
 
 
+def unknown_package_text(name: str, forced: bool = False) -> str:
+    """The message when no official ZIP is cached to compare the package with: the refusal, or with --force the warning."""
+    ending = ("  --force given: sending anyway, without these checks." if forced else
+              "  Then send again. Only if you are sure about the package and have UART at hand: add --force.")
+    return (f"NO OFFICIAL {name} PACKAGE IN THE CACHE to compare this one with.\n"
+            "  Without it send cannot tell whether the package carries ESPHome's bootloader, and it does not check whether the "
+            "installer writes to the slot that bootloader starts. If one of them is wrong, only UART may help.\n\n"
+            "  Get the official package (nothing is sent to the device):\n\n"
+            f"  python ota.py fetch {name} --insecure\n\n" + ending)
+
+
 def _core_version(version: str) -> tuple[int, int, int] | None:
     """(2, 2, 0) from '2.2.0-beta2' or '1.8.99-plugmg3prod0'; None if the text does not start with x.y.z."""
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", version or "")
@@ -696,10 +707,11 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                     "bootloader back and moves the stock firmware to the other slot:\n\n"
                     f"  python ota.py restore {profile.name}\n\n"
                     "  Then send again.")
-    else:
-        say(Level.normal, f"NOTE: no official {profile.name} ZIP cached, so it was not checked whether this package replaces "
-                          "Shelly's bootloader. Fetch it and try again, or look at the package with 'ota.py inspect':\n\n"
-                          f"  python ota.py fetch {profile.name} --insecure")
+    elif not restoring:   # restore sends the official package itself: nothing to compare
+        if not force:
+            server.httpd.server_close()
+            raise OtaError(unknown_package_text(profile.name))
+        say(Level.quiet, "WARNING: " + unknown_package_text(profile.name, forced=True))
     session.expect_new_loader = quiet_about_kept_loader(boot_replaced, keeps_loader, restoring)
     note = secrets_check.report_note(zip_path)
     if note:

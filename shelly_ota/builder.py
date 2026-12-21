@@ -82,6 +82,18 @@ def check_app_image(app: bytes, platform: str, slot_size: int, slot_name: str) -
     return warnings
 
 
+def check_app_complete(app: bytes, name: str) -> None:
+    """Raise OtaError if the image is cut off or altered: segments, checksum and appended SHA-256 have to fit.
+
+    Nothing later would notice: the manifest hash is made from these very bytes, so the device accepts them too."""
+    from . import bootswap  # imported here: bootswap itself needs OtaError from this module
+    try:
+        bootswap.verify_image(app, "app image")
+    except OtaError as e:
+        raise OtaError(f"{name} is damaged or incomplete: {e}\n"
+                       "  Fix: copy or download the file again, or compile again. Nothing was built.") from e
+
+
 def read_official_manifest(zf: zipfile.ZipFile, expected_name: str | None = None) -> dict:
     """Load manifest.json from an official ZIP and verify every part against its cs_sha256/size."""
     names = zf.namelist()
@@ -216,6 +228,8 @@ def build(profile: Profile, app_path: Path | None, official_zip: Path, output: P
     else:
         app = app_path.read_bytes()
     warnings = check_app_image(app, profile.platform, profile.app_slot_size, profile.app_ptn)
+    if app_path is not None:   # the app out of a factory image has been verified above
+        check_app_complete(app, app_path.name)
     if PARTITION_ACCESS_MARKER not in app:
         warnings.append("The image does not look like it was built with 'allow_partition_access: true' under 'ota: - platform: esphome' "
                         "(the text 'Partition access allowed' is missing). Without it ESPHome cannot update the bootloader or the "
