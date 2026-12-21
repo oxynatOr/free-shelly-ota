@@ -32,7 +32,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch S3EMG3 --insecure
+python ota.py fetch S3EMG3
 python ota.py build S3EMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send S3EMG3 out/S3EMG3-app-<date>.zip --ip <device IP>
 ```
@@ -72,7 +72,7 @@ ota:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch S3EMG3 --insecure
+   python ota.py fetch S3EMG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

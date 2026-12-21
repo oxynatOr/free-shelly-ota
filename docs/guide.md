@@ -152,7 +152,7 @@ Your own YAML decides what the device does. Rules that make the update work:
 ### Option A: one command
 
 ```
-python ota.py fetch <Profile> --insecure
+python ota.py fetch <Profile>
 python ota.py build <Profile> --compile my-device.yaml
 ```
 
@@ -162,7 +162,7 @@ python ota.py build <Profile> --compile my-device.yaml
 
 ```
 esphome compile my-device.yaml
-python ota.py fetch <Profile> --insecure
+python ota.py fetch <Profile>
 python ota.py build <Profile> firmware.ota.bin --esphome-factory firmware.factory.bin --esphome-yaml my-device.yaml
 ```
 
@@ -170,7 +170,7 @@ python ota.py build <Profile> firmware.ota.bin --esphome-factory firmware.factor
 
 ### What to watch in the output
 
-- `fetch` needs `--insecure` (or `--cafile PEM` with Shelly's CA, which keeps TLS on; [`ca`](commands.md#ca) writes that PEM from a package); the hash in the download URL is still checked. It keeps the package in `fw/` (keep that folder: Shelly can remove a version from its
+- `fetch` checks the connection to Shelly's servers and the hash in the download URL ([how](commands.md#fetch)). It keeps the package in `fw/` (keep that folder: Shelly can remove a version from its
   server, as happened with the Plug M Gen3 2.0.1 and 2.1.0).
 - `build` checks magic byte, chip id, segments, that the image fits the slot, the bootloader header and the partition table. A refusal is a reason to stop, not to force.
   The most common refusals are in [Build refuses to replace the bootloader](troubleshooting.md#build-refuses-to-replace-the-bootloader).
@@ -316,7 +316,7 @@ Off the main path, on [their own page](guide-special-cases.md):
 
 ```
 python ota.py list                                        # profiles and cached firmware
-python ota.py fetch <Profile> --insecure                  # get the official package
+python ota.py fetch <Profile>                             # get the official package
 python ota.py build <Profile> --compile my.yaml           # compile and build (or use app.ota.bin ...)
 python ota.py inspect out/<file>.zip --device <Profile>   # look inside
 python ota.py send <Profile> out/<file>.zip --ip <IP> --dry-run

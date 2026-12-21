@@ -47,7 +47,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlugAZ --cafile /path/to/shelly-ca.pem
+python ota.py fetch PlugAZ
 python ota.py build PlugAZ firmware.ota.bin --esphome-factory firmware.factory.bin --esphome-yaml plugaz.yaml
 python ota.py send PlugAZ out/<package>.zip --ip <device-IP>
 ```
@@ -107,16 +107,13 @@ belong in the separate `esphome-configs` project (see the [developer guide](../g
 ## Flash it
 
 ```sh
-python ota.py fetch PlugAZ --cafile /path/to/shelly-ca.pem
+python ota.py fetch PlugAZ
 python ota.py build PlugAZ firmware.ota.bin --esphome-factory firmware.factory.bin --esphome-yaml plugaz.yaml
 python ota.py send PlugAZ out/<package>.zip --ip <device-IP> --dry-run
 python ota.py send PlugAZ out/<package>.zip --ip <device-IP> --log-file
 ```
 
-`--cafile PEM` verifies TLS using your Shelly CA certificate. If you do not
-have it, `python ota.py fetch PlugAZ --insecure` skips certificate
-verification; the URL hash checks transfer integrity, not authenticity.
-See [fetch](../commands.md#fetch).
+`fetch` checks that the package comes from Shelly's servers, see [fetch](../commands.md#fetch).
 
 Use the two binaries from the same build (or the pair from the linked
 export recipe).
@@ -214,7 +211,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `P
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch PlugAZ --insecure`
+1. **Fetch** the package: `python ota.py fetch PlugAZ`
    - a device on older firmware: `python ota.py restore PlugAZ` first, then `send PlugAZ`
 2. **Build against its table:** copy `partitions/PlugAZ-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
 3. **Then** `python ota.py build PlugAZ app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugAZ`.

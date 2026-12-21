@@ -152,9 +152,10 @@ class CaCommandTests(unittest.TestCase):
         self.assertFalse(out.parent.exists())
 
     def test_default_output_is_fw_shelly_ca_pem_beside_not_inside_fw_shelly(self):
-        with mock.patch.object(ota, "MODULE_DIR", self.dir):
+        with mock.patch.object(firmware, "FW_DIR", self.dir / "fw" / "shelly"):
             self.run_ca("--zip", self.zip)
-        self.assertTrue((self.dir / "fw" / "shelly-ca.pem").is_file())
+            self.assertTrue((self.dir / "fw" / "shelly-ca.pem").is_file())
+            self.assertIn("already there", self.run_ca("--zip", self.zip))      # fetch may have written it before
 
     def test_expired_root_warns(self):
         with mock.patch.object(cacert, "expired", return_value=True):

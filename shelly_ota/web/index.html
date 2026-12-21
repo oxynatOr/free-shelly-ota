@@ -286,10 +286,10 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
         <p class="lead" id="lead1"></p>
         <div id="official">
           <div id="get-official" class="note info"><svg><use href="#i-alert"/></svg><span><b>First: Shelly's package for this model.</b><br>The new package is built on it. This needs internet, so get it before you join the Shelly's Wi-Fi.</span></div>
-          <div class="row" id="fetch-row"><button id="fetch" class="btn primary" type="button">Download Shelly's package</button><span class="muted" id="why-fetch"></span></div>
+          <div class="row" id="fetch-row"><button id="fetch" class="btn primary" type="button">Download Shelly's package</button></div>
           <details id="download-box">
             <summary id="download-title">Download options</summary>
-            <p class="muted">Shelly's servers use their own certificate authority. Best is a CA file that checks the connection.</p>
+            <p class="muted">The connection is checked against Shelly's own certificate authority; you need nothing for that. A CA file replaces it.</p>
             <div class="row"><label class="field"><input id="cafile" placeholder="CA file (.pem)" aria-label="CA file"></label>
               <button class="btn" type="button" id="cafile-browse">Browse</button>
               <button class="btn" type="button" id="make-ca" hidden>Make it from a cached package</button></div>
@@ -596,7 +596,7 @@ function nextElement() {
   }
   if (S.step === 1) {
     if (S.zip && S.summary) return $("go");
-    if (S.mode !== "zip" && !cached()) return !$("fetch").disabled ? $("fetch") : !$("make-ca").hidden ? $("make-ca") : $("cafile");
+    if (S.mode !== "zip" && !cached()) return $("fetch").disabled ? null : $("fetch");
     if (S.mode === "compile" && !S.compileYaml.trim()) return $("compile-yaml");
     if (S.mode === "compile" || (S.mode === "bin" && S.factory)) return S.exists ? $("replace") : $("build").disabled ? null : $("build");
     return $("drop");
@@ -797,10 +797,7 @@ function renderPackage(p) {
   $("csv-row").hidden = !clean(S.compileYaml);
   $("drop-title").textContent = S.mode === "bin" ? "Drop your .factory.bin here (the .ota.bin is optional)" : "Drop your ZIP here";
 
-  const tls = !!clean(S.cafile) || $("insecure").checked;
-  $("fetch").disabled = !p || !tls || !!running() || busy;
-  $("why-fetch").textContent = tls ? "" : "Give a CA file, or tick the box.";
-  if (need && !tls) $("download-box").open = true;
+  $("fetch").disabled = !p || !!running() || busy;
   $("make-ca").hidden = !!tools.ca_file || !tools.any_cached;
   $("make-ca").disabled = !!running() || busy;
 

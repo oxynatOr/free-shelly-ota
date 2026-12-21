@@ -57,7 +57,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlugPMG3 --insecure
+python ota.py fetch PlugPMG3
 python ota.py build PlugPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send PlugPMG3 out/PlugPMG3-app-<date>.zip --ip <device IP>
 ```
@@ -124,7 +124,7 @@ Read from the stock 2.0.1 firmware (a flash dump and the boot log of a real plug
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlugPMG3 --insecure
+   python ota.py fetch PlugPMG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -199,7 +199,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `P
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch PlugPMG3 --insecure`
+1. **Fetch** the package: `python ota.py fetch PlugPMG3`
    - a device on older firmware: `python ota.py restore PlugPMG3` first, then `send PlugPMG3`
 2. **Build against its table:** copy `partitions/PlugPMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 3. **Then** `python ota.py build PlugPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugPMG3`.

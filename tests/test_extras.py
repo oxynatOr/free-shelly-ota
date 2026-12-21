@@ -279,7 +279,7 @@ class VariantTests(unittest.TestCase):
         firmware.query_update_api = lambda uid, insecure=False, cafile=None: {"stable": {"url": "https://x/y"}, "alt": {}}
         self.addCleanup(setattr, firmware, "query_update_api", orig)
         with self.assertRaises(builder.OtaError):
-            firmware.fetch("NoSuchDevice", "Base", alt="Variant", fw_dir=Path(tempfile.mkdtemp()))
+            firmware.fetch("NoSuchDevice", "Base", alt="Variant", insecure=True, fw_dir=Path(tempfile.mkdtemp()))
 
 
 class RestoreNoteTests(unittest.TestCase):

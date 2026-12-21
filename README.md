@@ -45,7 +45,7 @@ You need a Shelly of a supported model on **Shelly's own firmware**, **Python 3.
 
 ```
 # download the official package
-python ota.py fetch PlugMG3 --insecure
+python ota.py fetch PlugMG3
 
 # compile your config and put the app into the package; the ZIP goes to out/
 python ota.py build PlugMG3 --compile my-plug.yaml
@@ -60,7 +60,7 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 ```
 
 - `PlugMG3` is the example; use your device's profile (the name is on its device page, see [Supported devices](#supported-devices)).
-- `--insecure` is needed because Shelly's servers use a private CA (unless you have that CA as a PEM file: `python ota.py ca` writes it from a package, and `--cafile PEM` keeps TLS on); the hash in the download URL still guards against transfer errors ([`fetch`](docs/commands.md#fetch)).
+- `fetch` checks that the package comes from Shelly's servers; you need nothing for that ([how](docs/commands.md#fetch)).
 - Add `--dry-run` first to check the device without sending anything ([`send`](docs/commands.md#send)).
 - A device without Wi-Fi (Zigbee firmware) needs [`ble wifi`](docs/commands.md#ble) first.
 

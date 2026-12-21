@@ -442,7 +442,7 @@ def unknown_package_text(name: str, forced: bool = False) -> str:
             "  Without it send cannot tell whether the package carries ESPHome's bootloader, and it does not check whether the "
             "installer writes to the slot that bootloader starts. If one of them is wrong, only UART may help.\n\n"
             "  Get the official package (nothing is sent to the device):\n\n"
-            f"  python ota.py fetch {name} --insecure\n\n"
+            f"  python ota.py fetch {name}\n\n"
             "  That needs the internet: if this PC is in the Shelly's own Wi-Fi, switch to your home Wi-Fi for it and back "
             "afterwards.\n" + ending)
 
@@ -622,7 +622,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     if slot_swap is not None and not official_zip:
         server.httpd.server_close()
         raise OtaError(f"--slot-swap needs the official {profile.name} ZIP in the cache, to tell that this package carries "
-                       f"ESPHome's bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name} --insecure")
+                       f"ESPHome's bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name}")
     boot_replaced: bool | None = None  # None: cannot tell (no cached official ZIP to compare with)
     keeps_loader = False  # an ESPHome app in a package that leaves Shelly's bootloader in place (no --esphome-factory)
     if official_zip:

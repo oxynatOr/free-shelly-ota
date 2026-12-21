@@ -52,7 +52,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch MiniPMG3 --insecure
+python ota.py fetch MiniPMG3
 python ota.py build MiniPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send MiniPMG3 out/MiniPMG3-app-<date>.zip --ip <device IP>
 ```
@@ -130,7 +130,7 @@ uart:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch MiniPMG3 --insecure
+   python ota.py fetch MiniPMG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -228,7 +228,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `M
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch MiniPMG3 --insecure`
+1. **Fetch** the package: `python ota.py fetch MiniPMG3`
    - a device on older firmware: `python ota.py restore MiniPMG3` first, then `send MiniPMG3`
 2. **Build against its table:** copy `partitions/MiniPMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
 3. **Then** `python ota.py build MiniPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send MiniPMG3`.

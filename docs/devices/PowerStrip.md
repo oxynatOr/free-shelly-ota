@@ -66,7 +66,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PowerStrip --insecure
+python ota.py fetch PowerStrip
 python ota.py build PowerStrip app.ota.bin --esphome-factory app.factory.bin --esphome-yaml shelly-power-strip-gen4.yaml
 python ota.py send PowerStrip out/PowerStrip-app-<date>.zip --ip <device IP>
 ```
@@ -128,7 +128,7 @@ The ADE7953 chip select and IRQ pins above were confirmed on the same strip: bot
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PowerStrip --insecure
+   python ota.py fetch PowerStrip
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
