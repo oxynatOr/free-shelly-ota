@@ -442,7 +442,9 @@ def unknown_package_text(name: str, forced: bool = False) -> str:
             "  Without it send cannot tell whether the package carries ESPHome's bootloader, and it does not check whether the "
             "installer writes to the slot that bootloader starts. If one of them is wrong, only UART may help.\n\n"
             "  Get the official package (nothing is sent to the device):\n\n"
-            f"  python ota.py fetch {name} --insecure\n\n" + ending)
+            f"  python ota.py fetch {name} --insecure\n\n"
+            "  That needs the internet: if this PC is in the Shelly's own Wi-Fi, switch to your home Wi-Fi for it and back "
+            "afterwards.\n" + ending)
 
 
 def _core_version(version: str) -> tuple[int, int, int] | None:

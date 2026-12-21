@@ -22,6 +22,7 @@ first, then `send` again.
 `send` compares your package with Shelly's own to see whether it carries ESPHome's bootloader, and only then knows that the target slot
 has to be checked. A package from another PC, or one built with `--official`, can be there without it. Run
 `python ota.py fetch <Device> --insecure` (or with `--cafile`), then `send` again; nothing is sent to the device by that.
+`fetch` needs the internet: if your PC is in the Shelly's own Wi-Fi (`192.168.33.1`), switch to your home Wi-Fi for it and back afterwards.
 
 ### `build` stops: the app image is damaged or incomplete
 

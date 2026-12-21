@@ -84,6 +84,7 @@ class NothingToCompareWithTests(TempDirTests):
                 self._send(ask=ask, **kw)
             self.assertIn("NO OFFICIAL S1PMG3 PACKAGE IN THE CACHE", str(cm.exception), kw)
             self.assertIn("ota.py fetch S1PMG3", str(cm.exception), kw)
+            self.assertIn("switch to your home Wi-Fi", str(cm.exception), kw)      # no internet in the Shelly's own network
         ask.assert_not_called()
         self.assertEqual(self.shelly.updates, [])
 
