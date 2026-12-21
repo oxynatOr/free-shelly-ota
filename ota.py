@@ -826,6 +826,7 @@ def send_options() -> argparse.ArgumentParser:
     g.add_argument("--yes", action="store_true", help="do not ask before flashing")
     g.add_argument("--force", action="store_true",
                    help="send even if the device model does not match, the package keeps Shelly's bootloader (no --esphome-factory), "
+                        "no official package is cached to compare it with, "
                         "or its flash layout is newer than the device's firmware")
     g.add_argument("--ignore-slot", action="store_true",
                    help="send even if the installer would write to a slot that ESPHome's bootloader does not start")

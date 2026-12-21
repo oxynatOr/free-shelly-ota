@@ -70,7 +70,7 @@ URL.
 ## build
 
 Replaces the app part and writes `out/<Device>-<app>-<date>.zip` plus `.sha256` and `.report.json`. The app is checked for
-magic byte, chip id, segment count and fit into the app slot. It never downloads on its own and never overwrites an input
+magic byte, chip id, segment count, fit into the app slot and its own checksum (a cut off or altered file is refused). It never downloads on its own and never overwrites an input
 file.
 
 | Option | Required | Default | Description |
@@ -239,6 +239,9 @@ For a package that replaces the bootloader, `send` first reads the update target
 app subtypes swapped in the package's partition table, which `build --pt-addr 0x8000` has moved to a new address
 ([how, and what is not tested](slot-swap.md)).
 
+Whether the bootloader is replaced is told by comparing the package with the official one in the cache. If none is cached, `send`
+(also with `--dry-run`) stops and names the `fetch` command; `--force` sends anyway, without the bootloader and slot checks.
+
 For a profile with [several flash layouts](../devices/README.md#several-flash-layouts) `send` reads the layout from the package; there is no option for it.
 It refuses a package of a later layout on firmware older than the first one with that layout (`from:` in the profile, else `since:`;
 `--force` overrides), and only warns when the package has an older layout than the firmware on the device.
@@ -268,7 +271,7 @@ warns and goes on, because the download is what counts. A device without `HTTP.G
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--force` | off | Send even if the device model does not match, or if the package keeps Shelly's bootloader (not built with `--esphome-factory`). Without `--force`, `send` stops in that case: the old image would come back after three starts, and only the first ESPHome OTA could change that ([why](bootloader-and-slots.md#without-esphomes-bootloader-plain-package)). `--force` also overrides the refusal of a package whose flash layout is newer than the device's firmware |
+| `--force` | off | Send even if the device model does not match, or if the package keeps Shelly's bootloader (not built with `--esphome-factory`). Without `--force`, `send` stops in that case: the old image would come back after three starts, and only the first ESPHome OTA could change that ([why](bootloader-and-slots.md#without-esphomes-bootloader-plain-package)). `--force` also overrides the refusal of a package whose flash layout is newer than the device's firmware, and the one when no official package is cached to compare with |
 | `--host IP` | auto | This PC's address as seen by the Shelly |
 | `--port PORT` | `8000` | Local web server port |
 | `--log-port PORT` | `9514` | UDP port for the debug log |
