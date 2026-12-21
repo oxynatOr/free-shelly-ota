@@ -147,21 +147,32 @@ def query_update_api(update_id: str, insecure: bool = False, from_version: str |
         raise OtaError(f"Update API returned non-JSON: {body[:200]!r}") from None
 
 
+_FOLDER_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}")
+
+
+def _folder_name(value, what: str) -> str:
+    """`value` from a manifest as the name of one folder; OtaError if it could lead anywhere else (../, a drive, a path)."""
+    if not isinstance(value, str) or not _FOLDER_NAME.fullmatch(value):
+        raise OtaError(f"The package has an unusable {what} in its manifest: {str(value)[:80]!r}. Nothing was stored.")
+    return value
+
+
 def store_zip(device: str, data: bytes, source: str, api_reply: dict | None = None, fw_dir: Path = FW_DIR) -> Path:
     """Verify `data` as an official OTA ZIP for `device` and store it under its manifest version."""
+    _folder_name(device, "name")
     tmp = fw_dir / device / ".incoming.zip"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     tmp.write_bytes(data)
     try:
         with zipfile.ZipFile(tmp) as zf:
             manifest = read_official_manifest(zf, device)
+            version = _folder_name(manifest["version"], "version")
     except zipfile.BadZipFile:
         tmp.unlink()
         raise OtaError("Downloaded file is not a valid ZIP.") from None
     except OtaError:
         tmp.unlink()
         raise
-    version = manifest["version"]
     target = fw_dir / device / version / f"{device}.zip"
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp.replace(target)

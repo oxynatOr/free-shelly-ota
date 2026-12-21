@@ -23,6 +23,7 @@ _FAILURES = (
     ("requires a password", "device"),
     ("No answer from the Shelly", "device"),
     ("KEEPS SHELLY'S BOOTLOADER", "package"),
+    ("PACKAGE IN THE CACHE to compare", "package"),
 )
 
 

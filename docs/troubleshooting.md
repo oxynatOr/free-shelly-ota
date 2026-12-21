@@ -17,6 +17,18 @@ Device-specific problems are on the [device pages](devices/README.md); the slot 
 See [The app must land in slot 0](bootloader-and-slots.md#the-app-must-land-in-slot-0). Run `python ota.py restore <Device>`
 first, then `send` again.
 
+### `send` stops: no official package in the cache
+
+`send` compares your package with Shelly's own to see whether it carries ESPHome's bootloader, and only then knows that the target slot
+has to be checked. A package from another PC, or one built with `--official`, can be there without it. Run
+`python ota.py fetch <Device> --insecure` (or with `--cafile`), then `send` again; nothing is sent to the device by that.
+`fetch` needs the internet: if your PC is in the Shelly's own Wi-Fi (`192.168.33.1`), switch to your home Wi-Fi for it and back afterwards.
+
+### `build` stops: the app image is damaged or incomplete
+
+The checksum inside the `.ota.bin` does not fit: the file is cut off or altered, for example by an interrupted download or copy.
+Copy or download it again, or compile again.
+
 ### `send` stops with `Not committed`
 
 ```
