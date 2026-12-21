@@ -32,7 +32,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch MiniEMG4 --insecure
+python ota.py fetch MiniEMG4
 python ota.py build MiniEMG4 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send MiniEMG4 out/MiniEMG4-app-<date>.zip --ip <device IP>
 ```
@@ -78,7 +78,7 @@ ota:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch MiniEMG4 --insecure
+   python ota.py fetch MiniEMG4
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

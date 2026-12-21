@@ -49,7 +49,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch HTG3 --insecure --channel beta
+python ota.py fetch HTG3 --channel beta
 python ota.py build HTG3 app.ota.bin --version 2.2.0-beta1 --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send HTG3 out/HTG3-app-<date>.zip --ip <device IP>
 ```
@@ -99,7 +99,7 @@ pogo pins or test clips work, or solder temporary wires.
    (see the notes; a `fetch` without `--channel beta` finds no release):
 
    ```
-   python ota.py fetch HTG3 --insecure --channel beta
+   python ota.py fetch HTG3 --channel beta
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`. A pre-release is only used with `--version` (or when it is all that is cached):

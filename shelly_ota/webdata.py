@@ -20,7 +20,7 @@ from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint
 
 DEVICE_PAGES = MODULE_DIR / "docs" / "devices"
 PARTITIONS = MODULE_DIR / "partitions"
-CA_FILE = MODULE_DIR / "fw" / "shelly-ca.pem"
+CA_FILE = firmware.root_file()
 BROWSE_SUFFIXES = {"yaml": (".yaml", ".yml"), "pem": (".pem", ".crt"), "folder": ()}
 MAX_ENTRIES = 500
 STATES = ("\u2705", "\U0001f7e1", "\U0001f52c", "\u26aa")          # best first; see docs/devices/README.md

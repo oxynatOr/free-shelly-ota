@@ -43,7 +43,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch S1PMG3 --insecure
+python ota.py fetch S1PMG3
 python ota.py build S1PMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send S1PMG3 out/S1PMG3-app-<date>.zip --ip <device IP>
 ```
@@ -88,7 +88,7 @@ ota:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch S1PMG3 --insecure
+   python ota.py fetch S1PMG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -163,7 +163,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `S
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch S1PMG3 --insecure`
+1. **Fetch** the package: `python ota.py fetch S1PMG3`
    - a device on older firmware: `python ota.py restore S1PMG3` first, then `send S1PMG3`
 2. **Build against its table:** copy `partitions/S1PMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0xf000"`.
 3. **Then** `python ota.py build S1PMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send S1PMG3`.

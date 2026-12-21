@@ -41,7 +41,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PowerStripZB --insecure
+python ota.py fetch PowerStripZB
 python ota.py build PowerStripZB app.ota.bin --esphome-factory app.factory.bin --esphome-yaml shelly-power-strip-gen4.yaml
 python ota.py send PowerStripZB out/PowerStripZB-app-<date>.zip --ip <device IP>
 ```
@@ -61,7 +61,7 @@ Use the config of the [Power Strip page](PowerStrip.md): same pins, same partiti
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PowerStripZB --insecure
+   python ota.py fetch PowerStripZB
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

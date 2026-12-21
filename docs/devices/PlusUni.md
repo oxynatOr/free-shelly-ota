@@ -54,7 +54,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlusUni --insecure
+python ota.py fetch PlusUni
 python ota.py build PlusUni app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send PlusUni out/PlusUni-app-<date>.zip --ip <device IP>
 ```
@@ -134,7 +134,7 @@ GPIO 36 to 39 are input-only pins of the ESP32 and have no pull-up of their own;
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlusUni --insecure
+   python ota.py fetch PlusUni
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

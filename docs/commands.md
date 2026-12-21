@@ -7,7 +7,7 @@
 The usual workflow is three steps:
 
 ```
-python ota.py fetch PlugMG3 --insecure                  # 1. get the official package
+python ota.py fetch PlugMG3                             # 1. get the official package
 python ota.py build PlugMG3 app.bin                     # 2. put your app into it
 python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the device
 ```
@@ -27,7 +27,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Deploy | [`web`](#web) | Flash assistant in the browser |
 | Tools | [`inspect`](#inspect) | Show and verify a ZIP |
 | Tools | [`devkit`](#devkit) | Write a flash image of a package for a dev board and print the `esptool` commands |
-| Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file for `--cafile` |
+| Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file (`fetch` does that by itself) |
 | Tools | `list` | Show devices and cached firmware |
 | Tools | `profiles` | List the profiles with their revision, check `devices/profiles.lock` (`--update-lock` writes it) |
 | Tools | [`clean`](#clean) | Delete old ZIPs in `out/` (needs `--yes`) |
@@ -52,8 +52,10 @@ Downloads the official package to `fw/shelly/<Device>/<version>/` (with a `meta.
 URL.
 
 > [!NOTE]
-> Shelly's servers use a private CA, so TLS verification fails; `--insecure` skips it. If you have that CA as a PEM file,
-> `--cafile PEM` checks against it instead and keeps TLS on; [`ca`](#ca) writes that PEM from a package.
+> Shelly's servers use a private CA that no PC knows, and this tool does not ship it. `fetch` takes it out of an official package and
+> accepts it only if it has the fingerprint fixed in the tool ([`ca`](#ca)). If no package is cached yet, the first one is downloaded
+> unchecked for that; then the update API is asked again with TLS checked, and the package is only stored if that reply confirms its
+> hash. The CA is kept in `fw/shelly-ca.pem` on your PC, so every later download is checked from the start.
 
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -62,8 +64,8 @@ URL.
 | `--version VER` | no | newest stable cached | Use this cached version (a pre-release such as `2.2.0-beta1` only with this option) |
 | `--channel stable\|beta` | no | `stable` | Release channel of the update API |
 | `--from-version VER` | no | none | Ask the update API as a device running VER would. The server answers per installed version, which the device sends in the `Shelly-Info` header; a request without it, or from a device that already runs the newest package, may list no stable release (the H&T Gen3 looked removed that way). `fetch HTG3 --from-version 1.4.4` gets the stable 2.0.1 |
-| `--insecure` | no | off | Skip the TLS check (the URL hash only guards against transfer errors) |
-| `--cafile PEM` | no | none | Check TLS against the CA certificates in this file only, not the system store; the file may hold several. Meant for Shelly's CA: Python 3.13 and newer refuse it in their strict check (`VERIFY_X509_STRICT`), because it has no `CA:TRUE`, so that one check is off for this download. Host name, chain and dates are still checked. The tool ships no CA file. Not together with `--insecure` |
+| `--insecure` | no | off | Skip the TLS check: nothing then proves that the package comes from Shelly (the URL hash only guards against transfer errors). Only for the case that Shelly changes its CA before this tool knows it |
+| `--cafile PEM` | no | Shelly's root CA, see above | Check TLS against the CA certificates in this file only, not the system store; the file may hold several. Meant for Shelly's CA: Python 3.13 and newer refuse it in their strict check (`VERIFY_X509_STRICT`), because it has no `CA:TRUE`, so that one check is off for this download. Host name, chain and dates are still checked. The tool ships no CA file. Not together with `--insecure` |
 
 ## build
 
@@ -453,13 +455,13 @@ Writes a flash image of a package, to play the whole update through on a dev boa
 
 ## ca
 
-Takes Shelly's root CA out of an official package and writes it as a PEM file, so `fetch` and `build --download` can keep TLS on
-(`--cafile`): `python ota.py ca`. Shelly's servers send only the leaf certificate; the root is in the `fs.img` of every package.
+Takes Shelly's root CA out of an official package and writes it as a PEM file: `python ota.py ca`. `fetch` and `build --download` do
+that by themselves; you need the command only to look at the certificate or to use it with other tools. Shelly's servers send only the leaf certificate; the root is in the `fs.img` of every package.
 The tool finds it by its fingerprint, not by parsing the file system, and writes nothing if the fingerprint does not match.
 
 ```
 python ota.py ca                                   # any cached package; writes fw/shelly-ca.pem
-python ota.py fetch PlugMG3 --cafile fw/shelly-ca.pem
+python ota.py ca -o shelly-ca.pem                  # to another file
 ```
 
 | Option | Default | What it does |
@@ -474,8 +476,7 @@ python ota.py fetch PlugMG3 --cafile fw/shelly-ca.pem
   `5A:7E:E2:FA:F8:2B:D4:3B:EE:F6:58:1F:48:BB:D4:A1:34:45:64:88:A7:90:4E:EC:52:A1:5C:57:2F:53:09:3E`; the command prints it, compare it by hand if you like (`openssl x509 -in fw/shelly-ca.pem -noout -fingerprint -sha256`).
 - **How we know.** Measured on 2026-11-03 in 108 cached packages: 107 hold this certificate as DER in `fs.img`, the old `MiniPMG3` 1.3.3 as PEM text.
   With it `openssl s_client` verified `updates.shelly.cloud`. Not confirmed: packages that were not in that cache.
-- **The first package.** If your only package came from `fetch --insecure`, TLS did not protect that download (only the hash in the URL
-  did, and it comes from the same reply). The fingerprint above is what the trust rests on, not the package the certificate came from.
+- **The first package.** The download the certificate is taken from is not protected by TLS yet. The fingerprint above is what the trust rests on, not the package the certificate came from.
 - **Expiry.** The root expires on 2030-08-02. The tool then prints a warning; a newer version of the tool carries the new fingerprint.
 - **Not in the repository.** The PEM is written on your PC from your package; `fw/` is not committed.
 
@@ -483,7 +484,7 @@ python ota.py fetch PlugMG3 --cafile fw/shelly-ca.pem
 
 `python ota.py profiles` lists the profile revisions and checks `devices/profiles.lock`; `--update-lock` records them.
 
-`python ota.py profiles --check-api --insecure` asks Shelly's update API what it offers for each profile (or only for `DEVICE`) and says
+`python ota.py profiles --check-api` asks Shelly's update API what it offers for each profile (or only for `DEVICE`) and says
 whether that version is cached, older than the cache, or new. An offered beta gets a line of its own, so a new flash layout shows up early. Only the app name goes to the server. Nothing is downloaded without
 `--download`; with it a new package is fetched and its flash layout and loader are compared with the profile. The command ends with an
 error if a profile needs attention.

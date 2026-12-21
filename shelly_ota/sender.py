@@ -609,7 +609,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     if slot_swap is not None and not official_zip:
         server.httpd.server_close()
         raise OtaError(f"--slot-swap needs the official {profile.name} ZIP in the cache, to tell that this package carries "
-                       f"ESPHome's bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name} --insecure")
+                       f"ESPHome's bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name}")
     boot_replaced: bool | None = None  # None: cannot tell (no cached official ZIP to compare with)
     keeps_loader = False  # an ESPHome app in a package that leaves Shelly's bootloader in place (no --esphome-factory)
     if official_zip:
@@ -699,7 +699,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     else:
         say(Level.normal, f"NOTE: no official {profile.name} ZIP cached, so it was not checked whether this package replaces "
                           "Shelly's bootloader. Fetch it and try again, or look at the package with 'ota.py inspect':\n\n"
-                          f"  python ota.py fetch {profile.name} --insecure")
+                          f"  python ota.py fetch {profile.name}")
     session.expect_new_loader = quiet_about_kept_loader(boot_replaced, keeps_loader, restoring)
     note = secrets_check.report_note(zip_path)
     if note:

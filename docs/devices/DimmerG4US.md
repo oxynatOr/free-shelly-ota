@@ -34,7 +34,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch DimmerG4US --insecure
+python ota.py fetch DimmerG4US
 python ota.py build DimmerG4US app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send DimmerG4US out/DimmerG4US-app-<date>.zip --ip <device IP>
 ```
@@ -99,7 +99,7 @@ ESPHome works with a plain ESP-IDF UART and a template float output (level = bri
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch DimmerG4US --insecure
+   python ota.py fetch DimmerG4US
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
