@@ -3,14 +3,14 @@
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
 ![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
-![State of the 2.2.0 layout: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![State of the 2.2.0 layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 ![Relay: none](https://img.shields.io/badge/relay-none-lightgrey.svg?style=flat-square)
 
 [🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
-The first device that was flashed and reported by someone else: thanks to [imsandli](https://github.com/imsandli) for the device report (October 2026) and the notes on this page. This device **only measures**: there is no relay in it. Do not confuse it with the [Mini 1PM Gen3](Mini1PMG3.md), which has one and is a different application in Shelly's update API (`Mini1PMG3`).
+The first device that was flashed and reported by someone else: thanks to [imsandli](https://github.com/imsandli) for the device report (October 2026) and the notes on this page. [mikehale](https://github.com/mikehale) reported the first run on a real device with the 2.2.0 layout ([#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)). This device **only measures**: there is no relay in it. Do not confuse it with the [Mini 1PM Gen3](Mini1PMG3.md), which has one and is a different application in Shelly's update API (`Mini1PMG3`).
 
 ## At a glance
 
@@ -31,7 +31,7 @@ The first device that was flashed and reported by someone else: thanks to [imsan
 | `send` from stock 2.0.1 with `--esphome-factory` | ✅ ESPHome boots ([imsandli](https://github.com/imsandli)) |
 | Six and more ESPHome OTAs | ✅ took effect |
 | BLE, Wi-Fi and the power meter | ✅ work |
-| The 2.2.0 layout | 🔬 dev board only ([2.2.0 layout](#220-layout)) |
+| `send` from stock 2.2.2 with `--esphome-factory`, [2.2.0 layout](#220-layout) | ✅ ESPHome boots, Wi-Fi and the power meter work, a later ESPHome OTA took effect ([mikehale](https://github.com/mikehale), [#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)); installed loader 1.0.4 replaced |
 
 ## Before you start
 
@@ -207,8 +207,9 @@ The `EFUSE write error` line also appeared on the [H&T Gen3](HTG3.md); the updat
 > nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
-> **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
-> ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
+> **Confirmed on a real device** (2026-12-22, stock 2.2.2, [#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)): `send` of a
+> `--esphome-factory` package wrote to slot 0, replaced the bootloader (`010004ff` to `010009ff`) and ESPHome started. Before that,
+> `restore` and `send` had run on an ESP32-C3 dev board ([Dev board runs](../devkit-runs.md)).
 
 Shelly's stable `2.2.0` for this device has a **different flash layout**. The `MiniPMG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
