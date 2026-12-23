@@ -22,7 +22,7 @@ Installing runs over the network, no soldering. A UART adapter is only your safe
 
 Shelly Gen1 (ESP8266) is experimental and has its own guide: [`experimental/gen1/INSTALL.md`](experimental/gen1/INSTALL.md).
 
-Prefer clicking to typing? `python ota.py web` (on Windows, double-click `web.cmd`) starts a flash assistant in the browser on this PC. It is experimental: tried against a simulated device only, not on a real one. See [`web`](docs/commands.md#web).
+Prefer clicking to typing? `python ota.py web` (on Windows, double-click `web.cmd`) starts a flash assistant in the browser on this PC. It is experimental: so far it has flashed one real device. See [`web`](docs/commands.md#web).
 
 > [!WARNING]
 > **Experimental.** The whole chain is confirmed on real devices only where the table below shows ✅.
@@ -94,7 +94,7 @@ All 18 Gen4 profiles: [device overview](docs/devices/README.md#gen4-esp32-c6)
 </details>
 
 <details>
-<summary><b>Gen3 (ESP32-C3)</b>: 26 profiles: ✅ 11 · 🟡 3 · 🔬 7 · ⚪ 5</summary>
+<summary><b>Gen3 (ESP32-C3)</b>: 26 profiles: ✅ 12 · 🟡 3 · 🔬 6 · ⚪ 5</summary>
 
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 

@@ -8,7 +8,7 @@ Where the project stands and where it goes next.
 
 > [!NOTE]
 > This is a plan, not a promise: the order changes when a test report or a new device shows up.
-> State: 2026-11-10, at release 0.8.0 (see the [CHANGELOG](CHANGELOG.md)).
+> State: 2026-12-22, at release 0.9.0 (see the [CHANGELOG](CHANGELOG.md)).
 
 ## Now
 
@@ -94,3 +94,5 @@ Items that stood under "Now" in an earlier version of this page.
 | Release 0.7.0 | [CHANGELOG](CHANGELOG.md#070---2026-10-29) |
 | `send --slot-swap` and `build --pt-addr` (experimental), `ota.py ca` for `--cafile`, 16 Plus and Pro profiles, `PlusI4` and the AZ Plug (61 in total), documentation site and guides | [CHANGELOG](CHANGELOG.md#080---2026-11-10) |
 | Release 0.8.0 | [CHANGELOG](CHANGELOG.md#080---2026-11-10) |
+| The flash layouts of Shelly 2.2.x for 25 devices, `ota.py web`, `ota.py gen1` (both experimental), `fetch` with the TLS check on, `ota.py config` and `calib`, the Plus Wall Dimmer and the Dimmer Gen4 US (63 profiles in total) | [CHANGELOG](CHANGELOG.md#090---2026-12-22) |
+| Release 0.9.0 | [CHANGELOG](CHANGELOG.md#090---2026-12-22) |
