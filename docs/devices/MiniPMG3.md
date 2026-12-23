@@ -31,7 +31,7 @@ The first device that was flashed and reported by someone else: thanks to [imsan
 | `send` from stock 2.0.1 with `--esphome-factory` | ✅ ESPHome boots ([imsandli](https://github.com/imsandli)) |
 | Six and more ESPHome OTAs | ✅ took effect |
 | BLE, Wi-Fi and the power meter | ✅ work |
-| `send` from stock 2.2.2 with `--esphome-factory`, [2.2.0 layout](#220-layout) | ✅ ESPHome boots, Wi-Fi and the power meter work ([mikehale](https://github.com/mikehale), [#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)); installed loader 1.0.4 replaced |
+| `send` from stock 2.2.2 with `--esphome-factory`, [2.2.0 layout](#220-layout) | ✅ ESPHome boots, Wi-Fi and the power meter work, a later ESPHome OTA took effect ([mikehale](https://github.com/mikehale), [#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)); installed loader 1.0.4 replaced |
 
 ## Before you start
 

@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- The 2.2.0 layout of the PM Mini Gen3 (`MiniPMG3`) is confirmed on a real device, reported by [mikehale](https://github.com/mikehale) ([#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)): OTA from stock 2.2.2, ESPHome boots, Wi-Fi and the power meter work. Before, it had only run on a dev board. **Not breaking:** documentation.
+- The 2.2.0 layout of the PM Mini Gen3 (`MiniPMG3`) is confirmed on a real device, reported by [mikehale](https://github.com/mikehale) ([#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)): OTA from stock 2.2.2, ESPHome boots, Wi-Fi and the power meter work, and a later ESPHome OTA took effect. Before, it had only run on a dev board. **Not breaking:** documentation.
 - i4 Gen3 (`I4G3`) is confirmed on a real device, reported by [julijane](https://github.com/julijane) ([#222](https://github.com/oxynatOr/free-shelly-ota/issues/222)): OTA from stock 2.0.3, later ESPHome OTA, inputs, button, LED and NTC. The device page has the pins, the LED power-cycle note and the update path from stock 1.2.2. **Not breaking:** documentation.
 - Issue forms: a new *Gen1 report*; *Device report* also asks for the model number, real device or dev board, the flash assistant, what works with ESPHome and whether a power cycle was needed; *Bug* asks which part of the tool. Not breaking: GitHub forms and one link in the Gen1 guide.
 - *Testers wanted* link in the issue chooser and in `CONTRIBUTING.md`: the open issues with the label `help wanted`. Not breaking: links only.
