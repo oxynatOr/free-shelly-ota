@@ -74,18 +74,19 @@ Prefer clicking? `python ota.py web` (on Windows: double-click `web.cmd`) opens 
 
 ## Supported devices
 
-**63 profiles:** ✅ 19 confirmed · 🟡 5 partly checked · 🔬 24 DevKit-tested · ⚪ 15 never flashed
+**63 profiles:** ✅ 19 confirmed · 🟡 6 partly checked · 🔬 23 DevKit-tested · ⚪ 15 never flashed
 
 Click a device for its page. Each generation lists up to eight devices that ran on real hardware (✅ or 🟡), newest profile first; beta variants are left out. The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
 <details>
-<summary><b>Gen4 (ESP32-C6)</b>: 18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1</summary>
+<summary><b>Gen4 (ESP32-C6)</b>: 18 profiles: ✅ 3 · 🟡 1 · 🔬 13 · ⚪ 1</summary>
 
 ![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 
 | Device | State |
 | --- | --- |
 | [1 Gen4](docs/devices/S1G4.md) | ✅ |
+| [2PM Gen4](docs/devices/S2PMG4.md) | 🟡 |
 | [Mini 1PM Gen4](docs/devices/Mini1PMG4.md) | ✅ |
 | [Power Strip 4 Gen4](docs/devices/PowerStrip.md) | ✅ |
 

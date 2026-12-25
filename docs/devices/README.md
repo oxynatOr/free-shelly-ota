@@ -75,7 +75,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 ### Gen4 (ESP32-C6)
 
-18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1
+18 profiles: ✅ 3 · 🟡 1 · 🔬 13 · ⚪ 1
 
 | Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -90,8 +90,8 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [EM Mini Gen4](MiniEMG4.md) | `MiniEMG4` | `0x10000` | `0x2f0000` | 🔬 |  |
 | [Power Strip 4 Gen4 (Zigbee)](PowerStripZB.md) | `PowerStripZB` | `0x10000` | `0x300000` | 🔬 |  |
 | [1 Gen4](S1G4.md) | `S1G4` | `0x10000` | `0x300000` | ✅ |  |
+| [2PM Gen4](S2PMG4.md) | `S2PMG4` | `0x10000` | `0x300000` | 🟡 | Meter, NTC, button and LED not checked |
 | [1PM Gen4](S1PMG4.md) | `S1PMG4` | `0x10000` | `0x300000` | 🔬 |  |
-| [2PM Gen4](S2PMG4.md) | `S2PMG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [1L Gen4](S1LG4.md) | `S1LG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [2L Gen4](S2LG4.md) | `S2LG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [EM Gen4](EMG4.md) | `EMG4` | `0x10000` | `0x300000` | ⚪ | 16 MB flash layout: its DevKit image needs a 16 MB board |

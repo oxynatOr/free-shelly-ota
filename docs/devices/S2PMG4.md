@@ -2,21 +2,31 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
 ![Generation: 4](https://img.shields.io/badge/gen-4-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C6](https://img.shields.io/badge/chip-ESP32--C6-blue.svg?style=flat-square)
 
-[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
+[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
 ## At a glance
 
 | Fact | Value |
 | --- | --- |
-| **State** | 🔬 DevKit-tested |
+| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
 | **Profile** | `S2PMG4` |
 | **Package** | 2.1.0 |
 | **Partition table** | `0x10000`, app slot `0x300000` |
 | **ESPHome device page** | [Shelly Plus 2PM Gen 4](https://devices.esphome.io/devices/shelly-plus-2pm-gen-4/) |
+
+## What ran on real hardware
+
+| What | Result |
+| --- | --- |
+| `send` with `--esphome-factory` from stock 2.2.2, December 2026 (package 2.1.0) | ✅ wrote to slot 0, replaced the bootloader (`010004ff` to `010009ff`), ESPHome started ([Laboe3000](https://github.com/Laboe3000), [#230](https://github.com/oxynatOr/free-shelly-ota/issues/230)) |
+| Later ESPHome OTA | ✅ took effect |
+| Relays and switch inputs, roller shutter motor | ✅ work |
+
+Not checked yet: power metering, NTC, button, status LED and Thread.
 
 ## Before you start
 
@@ -71,6 +81,22 @@ ota:
 > [!TIP]
 > The [ESPHome device page](https://devices.esphome.io/devices/shelly-plus-2pm-gen-4/) has a config to start from. Replace its `esp32:` block with the one above, or `build` refuses it.
 
+## Pins
+
+| Function | Pin | Status |
+| --- | --- | --- |
+| Relay 1 (O1) | GPIO5 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Relay 2 (O2) | GPIO3 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Switch input 1 (SW1) | GPIO11 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Switch input 2 (SW2) | GPIO10 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Button (inverted) | GPIO12 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| Status LED (inverted) | GPIO18 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| Power meter ADE7953 (I2C): SDA / SCL / IRQ | GPIO6 / GPIO7 / GPIO1 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| NTC | GPIO4 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+
+> **Source:** relays and switch inputs from a device report ([#230](https://github.com/oxynatOr/free-shelly-ota/issues/230)) on one unit with a roller shutter motor. The other pins are from
+> [automatous-io/shelly-gen4-esphome](https://github.com/automatous-io/shelly-gen4-esphome/blob/main/docs/GPIO.md), whose author reports them as checked on a real unit; nobody has confirmed them here.
+
 ## Flash it
 
 1. **Install the requirements** (once):
@@ -118,9 +144,34 @@ In the `--watch` log look for these lines, in this order:
 
 ## Notes for this device
 
-No device-specific findings yet. Please report the `--watch` log, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+The profile sets `boot_min_version: "1.0.9"`, so that the installer replaces Shelly's loader instead of skipping ESPHome's bootloader (`update? 0`). The unit of [#230](https://github.com/oxynatOr/free-shelly-ota/issues/230) had loader 1.0.4 (stock 2.2.2), not the 1.0.3 assumed for this family when the profile was made; it was replaced.
 
-The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly's loader 1.0.3, which would otherwise skip ESPHome's bootloader (`update? 0`).
+The installer reported refused eFuse writes (`FW signatures: want 07, got 00`); the update still succeeded.
+
+**Pad hold.** The config of [#230](https://github.com/oxynatOr/free-shelly-ota/issues/230) releases the hold of the relay and LED pins at boot. Whether the relays stay dead without it on this device is not reported. On the [1 Gen4](S1G4.md#pins) they did until a power cycle.
+
+```yaml
+esphome:
+  on_boot:
+    - priority: 900
+      then:
+        - lambda: |-
+            gpio_hold_dis(GPIO_NUM_5);
+            gpio_hold_dis(GPIO_NUM_3);
+            gpio_hold_dis(GPIO_NUM_18);
+```
+
+**Roller shutter.** Both relays with an interlock (`interlock_wait_time: 300ms`) and a `time_based` cover. With the default settings the shutter stood a bit lower after several down/up/stop cycles while the cover still believed it was open: the open command ended after about 0.15 s, because the position was already 100 %. For a motor with built-in end stops this fixed it:
+
+```yaml
+cover:
+  - platform: time_based
+    # ... your actions and durations
+    has_built_in_endstop: true
+    assumed_state: true
+```
+
+**Switch inputs.** Used as plain `binary_sensor` (mode `INPUT`, not inverted) with a double push button they gave one ON/OFF pair per press, without flicker. The reporter added `delayed_off: 100ms` as a precaution.
 
 A Tasmota template exists on [templates.blakadder.com](https://templates.blakadder.com/shelly_2PM_gen4.html). Its note: the temperature sensor needs `AdcParam1 2,10000,10000,3350` for accurate values.
 
