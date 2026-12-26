@@ -6,6 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- Lint (`ruff`, errors and likely bugs only) in CI and in `docker/check.sh ci`. **Not breaking:** development only.
 - The 2.2.0 layout of the PM Mini Gen3 (`MiniPMG3`) is confirmed on a real device, reported by [mikehale](https://github.com/mikehale) ([#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)): OTA from stock 2.2.2, ESPHome boots, Wi-Fi and the power meter work, and a later ESPHome OTA took effect. Before, it had only run on a dev board. **Not breaking:** documentation.
 - i4 Gen3 (`I4G3`) is confirmed on a real device, reported by [julijane](https://github.com/julijane) ([#222](https://github.com/oxynatOr/free-shelly-ota/issues/222)): OTA from stock 2.0.3, later ESPHome OTA, inputs, button, LED and NTC. The device page has the pins, the LED power-cycle note and the update path from stock 1.2.2. **Not breaking:** documentation.
 - Issue forms: a new *Gen1 report*; *Device report* also asks for the model number, real device or dev board, the flash assistant, what works with ESPHome and whether a power cycle was needed; *Bug* asks which part of the tool. Not breaking: GitHub forms and one link in the Gen1 guide.
@@ -36,6 +37,7 @@ All notable changes to this project are documented here. The format follows
 - `profiles --check-api --download` failed with `No https 'url' in update API reply` for a release the update API lists only when asked with a device version (seen with `PlusRGBWPM` 2.0.3): the download now asks the same way as the check. Not breaking.
 
 ### Changed
+- Internal restructuring: `send()` is split into steps, the import cycles are gone, shared code has one place, and `ota.py web` learns why a job failed from a fixed word instead of the message text. **Not breaking:** commands, output and packages are as before; one difference: the config check now ignores a comment behind a line of your partition CSV.
 - `fetch`, `build --download`, `partition-csv --download`, `profiles --check-api` and the flash assistant check TLS without `--insecure` or `--cafile`: the tool takes Shelly's root CA out of an official package, compares it with the fingerprint fixed in the tool and keeps it in `fw/shelly-ca.pem`. For the very first package the update API is asked again with TLS checked before anything is stored. The CA is still not shipped. **Not breaking** for `--insecure` and `--cafile`, which work as before; the documentation no longer uses them. **Changed:** without either option only Shelly's root is trusted, no longer the certificates of the PC, so behind a proxy that inspects TLS you need `--cafile` with the proxy's CA.
 - `partition-csv` asks a plain yes or no before a download, no longer how to check TLS. **Breaking** only for that question: `c` and `i` are no answers any more; use `--cafile` or `--insecure`.
 - `ota.py ca` is content if `fw/shelly-ca.pem` already holds the certificate. Not breaking.

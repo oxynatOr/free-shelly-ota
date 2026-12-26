@@ -16,6 +16,11 @@ if [ "$1" = docs ]; then
     exit 0
 fi
 
+if [ "$1" = ci ]; then      # as the lint job of .github/workflows/tests.yml
+    pip install -q ruff==0.17.8
+    ruff check --no-cache ota.py shelly_ota tests
+fi
+
 pip install -q -r requirements.txt
 if [ "$1" = fw ]; then
     ln -s /fw /work/fw

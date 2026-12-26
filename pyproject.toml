@@ -25,3 +25,14 @@ packages = ["shelly_ota"]
 
 [tool.setuptools.dynamic]
 version = { attr = "shelly_ota.__version__" }
+
+# Lint: errors and likely bugs only, no style rules. CI and `docker/check.sh ci` run it with the version named there.
+[tool.ruff]
+extend-exclude = ["experimental"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F", "B023", "B025"]
+ignore = ["E741"]                 # `l` for a line is used throughout
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E401", "E702", "E731", "F401", "F841", "B023"]

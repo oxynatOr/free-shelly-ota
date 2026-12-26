@@ -224,9 +224,9 @@ def reflow(text: str, columns: int) -> str:
         parts, para = [], []                              # what follows the first line: paragraphs, commands, list items
 
         def flush():
-            if para:
-                parts.append(("para", " ".join(para)))
-                para.clear()
+            if para:   # noqa: B023  (used before the loop moves on)
+                parts.append(("para", " ".join(para)))   # noqa: B023  (used before the loop moves on)
+                para.clear()   # noqa: B023  (used before the loop moves on)
 
         for line in lines[i + 1:last + 1]:
             if not line.strip():

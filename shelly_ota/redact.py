@@ -61,7 +61,7 @@ def redact(lines: list[str], known: list[tuple[str, str]] = (), plain_names: set
         if known_re:
             line = known_re.sub(lambda m: hide(kinds[m[0]], m[0]), line)
         for kind, pattern in _PATTERNS:
-            line = pattern.sub(lambda m: _replace(m, kind, hide), line)
+            line = pattern.sub(lambda m: _replace(m, kind, hide), line)   # noqa: B023  (used before the loop moves on)
         line = _FILE.sub(lambda m: m[0] if m[1].lower() in plain else hide("file name", m[1]) + "." + m[2], line)
         out.append(line)
     return out, {kind: len(values) for kind, values in found.items()}
