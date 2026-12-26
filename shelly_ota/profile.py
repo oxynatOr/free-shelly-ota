@@ -10,6 +10,7 @@ from pathlib import Path
 import yaml
 
 from . import MODULE_DIR
+from .versions import release_numbers
 
 DEVICES_DIR = MODULE_DIR / "devices"
 
@@ -74,10 +75,6 @@ def _to_int(value, key: str) -> int:
         raise ProfileError(f"'{key}' is not a valid integer: {value!r}") from None
 
 
-def _version_numbers(version: str) -> tuple:
-    return tuple(int(p) if p.isdigit() else 0 for p in version.split("."))
-
-
 def _read_layouts(file: str, name: str, raw: dict) -> tuple[Layout, ...]:
     entries = raw.get("layouts") or []
     if not isinstance(entries, list):
@@ -91,7 +88,7 @@ def _read_layouts(file: str, name: str, raw: dict) -> tuple[Layout, ...]:
         size = _to_int(entry["app_slot_size"], "app_slot_size")
         if size in sizes:   # the slot size is how a package or a CSV is told apart from the other layouts
             raise ProfileError(f"{file}: two layouts with app_slot_size 0x{size:x}; they cannot be told apart")
-        if layouts and _version_numbers(since) <= _version_numbers(layouts[-1].since):
+        if layouts and release_numbers(since) <= release_numbers(layouts[-1].since):
             raise ProfileError(f"{file}: 'layouts' must be listed oldest first (since)")
         sizes.add(size)
         first = str(entry["from"]) if entry.get("from") else None

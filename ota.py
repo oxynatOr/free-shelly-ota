@@ -20,7 +20,7 @@ import textwrap
 from pathlib import Path
 
 from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, firmware, gen1, lint, logview, logwatch,
-                        pinout, profile, rpc, secrets_check, sender, ui,
+                        partcsv, pinout, profile, rpc, secrets_check, sender, ui,
                         webjob)
 from shelly_ota.logview import Level
 
@@ -397,10 +397,9 @@ def _table_app_size(p, yaml_path, factory, cfg=None) -> int | None:
             config = cfg if cfg is not None else lint.load_file(yaml_path)
             name = (config.get("esp32") or {}).get("partitions")
             if isinstance(name, str) and (yaml_path.parent / name).is_file():
-                for line in (yaml_path.parent / name).read_text(encoding="utf-8").splitlines():
-                    cols = [c.strip() for c in line.split(",")]
-                    if not line.lstrip().startswith("#") and len(cols) > 4 and cols[0] == p.app_ptn:
-                        return lint._parse_size(cols[4])
+                written = partcsv.size_text((yaml_path.parent / name).read_text(encoding="utf-8"), p.app_ptn)
+                if written is not None:
+                    return partcsv.parse_size(written)
         except (OSError, ValueError, AttributeError, lint.yaml.YAMLError):
             pass
     if factory and factory.is_file():

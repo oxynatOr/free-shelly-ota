@@ -66,3 +66,21 @@ def require_zip(path, what: str = "OTA package") -> Path:
             f"  python ota.py devkit {device}\n\n"
             "  Then send an OTA ZIP to the board. The ZIP is the file that `build` writes to out/.")
     raise OtaError(f"{path.name} is not a ZIP file, so it is not an {what}.")
+
+
+def write_package(original: zipfile.ZipFile, output: Path, manifest: dict, replaced: dict[str, bytes],
+                  skip: frozenset[str] | set[str] = frozenset()) -> None:
+    """Write `output`: the files of `original` in their order, stored uncompressed, with `manifest` as manifest.json, the
+    content of `replaced` ({file name: bytes}) instead of the old one, and without the files in `skip`."""
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as result:
+        for entry in original.namelist():
+            if entry in skip:
+                continue
+            if entry == "manifest.json":
+                data = json.dumps(manifest, separators=(",", ":")).encode()
+            elif entry in replaced:
+                data = replaced[entry]
+            else:
+                data = original.read(entry)
+            result.writestr(entry, data)

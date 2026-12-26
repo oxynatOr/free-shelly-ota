@@ -2,8 +2,7 @@
 
 from pathlib import Path
 
-from shelly_ota import profile
-from shelly_ota.lint import _parse_size
+from shelly_ota import partcsv, profile
 
 BOARDS = {"esp32": ("ESP32", "esp32dev"), "esp32c3": ("ESP32C3", "esp32-c3-devkitm-1"),
           "esp32c6": ("ESP32C6", "esp32-c6-devkitc-1")}
@@ -13,10 +12,9 @@ STRAPPING = {"esp32": (0, 2, 5, 12, 15), "esp32c3": (2, 8, 9), "esp32c6": (4, 5,
 def _flash_mb(csv: Path) -> int:
     """The smallest common flash size that holds every partition of the CSV."""
     end = 0
-    for line in csv.read_text(encoding="utf-8").splitlines():
-        cells = [c.strip() for c in line.split("#")[0].split(",")]
-        if len(cells) >= 5 and cells[3] and cells[4]:
-            end = max(end, _parse_size(cells[3]) + _parse_size(cells[4]))
+    for cells in partcsv.rows(csv.read_text(encoding="utf-8")):
+        if cells[3] and cells[4]:
+            end = max(end, partcsv.parse_size(cells[3]) + partcsv.parse_size(cells[4]))
     return next(mb for mb in (4, 8, 16) if end <= mb * 0x100000)
 
 

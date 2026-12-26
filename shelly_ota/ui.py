@@ -304,6 +304,13 @@ def say(text: str = "", end: str = "\n") -> None:
             _draw()
 
 
+def write_raw(text: str) -> None:
+    """Write `text` as it is (no color, no wrapping), not in the middle of another message."""
+    with _lock:
+        sys.stdout.write(text)
+        sys.stdout.flush()
+
+
 def live(text: str) -> None:
     """Show `text` as the one line at the bottom that is replaced in place. Only on a terminal; otherwise nothing."""
     global _live_text

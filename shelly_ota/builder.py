@@ -17,7 +17,7 @@ from pathlib import Path
 from . import __version__, bootswap, buildinfo, secrets_check
 from .devicegen import parse_partitions
 from .errors import OtaError
-from .package import APP_DESC_MAGIC, read_official_manifest, replaces_boot, require_zip
+from .package import APP_DESC_MAGIC, read_official_manifest, replaces_boot, require_zip, write_package
 from .profile import Profile
 
 DROPPABLE_PARTS = ("boot", "pt", "otadata", "nvs", "fs")
@@ -283,20 +283,7 @@ def build(profile: Profile, app_path: Path | None, official_zip: Path, output: P
         if "otadata" in parts and "otadata" not in replaced:
             warnings.append("otadata part is included: boot slot state is reset to the official package's.")
 
-        output.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as result:
-            for entry in original.namelist():
-                if entry in skip_files:
-                    continue
-                if entry == "manifest.json":
-                    data = json.dumps(manifest, separators=(",", ":")).encode()
-                elif entry == app_name:
-                    data = app
-                elif entry in replacements:
-                    data = replacements[entry]
-                else:
-                    data = original.read(entry)
-                result.writestr(entry, data)
+        write_package(original, output, manifest, {app_name: app, **replacements}, skip_files)
 
     # Read back and verify what was actually written.
     with zipfile.ZipFile(output) as check:

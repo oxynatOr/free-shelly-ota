@@ -59,7 +59,7 @@ class DowngradeTests(unittest.TestCase):
 class CsvSizeTests(unittest.TestCase):
     def test_suffixes(self):
         for text, value in (("0x300000", 0x300000), ("3M", 0x300000), ("3072K", 0x300000), (" 16k ", 0x4000), ("x", None), ("", None)):
-            self.assertEqual(lint._parse_size(text), value, text)
+            self.assertEqual(lint.parse_size(text), value, text)
 
 
 class CompileLayoutTests(unittest.TestCase):

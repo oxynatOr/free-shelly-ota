@@ -25,6 +25,7 @@ from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotsw
 from .builder import OtaError, read_official_manifest, replaces_boot, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
+from .versions import has_layout
 
 DEFAULT_IP = "192.168.33.1"  # Shelly access-point default
 
@@ -431,20 +432,6 @@ def unknown_package_text(name: str, forced: bool = False) -> str:
             "afterwards.\n" + ending)
 
 
-def _core_version(version: str) -> tuple[int, int, int] | None:
-    """(2, 2, 0) from '2.2.0-beta2' or '1.8.99-plugmg3prod0'; None if the text does not start with x.y.z."""
-    m = re.match(r"(\d+)\.(\d+)\.(\d+)", version or "")
-    return (int(m[1]), int(m[2]), int(m[3])) if m else None
-
-
-def _has_layout(device_version: str, first: str) -> bool | None:
-    """Whether firmware `device_version` is `first` or later, pre-releases in order (beta1 < beta2 < release).
-    None: one of them cannot be read."""
-    if _core_version(device_version) is None or _core_version(first) is None:
-        return None
-    return firmware._version_key(device_version) >= firmware._version_key(first)
-
-
 def old_layout_text(profile: Profile, device_version: str, forced: bool = False) -> str | None:
     """Why a package must not go to a device whose firmware still has the old flash layout (None: fine or not applicable).
 
@@ -454,7 +441,7 @@ def old_layout_text(profile: Profile, device_version: str, forced: bool = False)
     if not profile.layout_since:
         return None
     first = profile.layout_from or profile.layout_since
-    if _has_layout(device_version, first):
+    if has_layout(device_version, first):
         return None
     shown = device_version or "unknown"
     return (f"The device runs Shelly {shown}, which has the old flash layout (or one that cannot be told), but this package is for the "
@@ -503,7 +490,7 @@ def newer_layout_text(profile: Profile, device_version: str) -> str | None:
     package ran, with Shelly's newer table left in flash)."""
     variants = profile.variants()
     mine = next((i for i, v in enumerate(variants) if v.app_slot_size == profile.app_slot_size), 0)
-    later = [v for v in variants[mine + 1:] if _has_layout(device_version, v.layout_from or v.layout_since)]
+    later = [v for v in variants[mine + 1:] if has_layout(device_version, v.layout_from or v.layout_since)]
     if not later:
         return None
     since = later[-1].layout_from or later[-1].layout_since

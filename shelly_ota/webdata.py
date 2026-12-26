@@ -17,6 +17,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from . import MODULE_DIR, builder, compile as compile_, discover, firmware, lint, pinout, profile, rpc, secrets_check, sender, skeleton
+from .versions import has_layout
 
 DEVICE_PAGES = MODULE_DIR / "docs" / "devices"
 PARTITIONS = MODULE_DIR / "partitions"
@@ -113,7 +114,7 @@ def package_state(p, version: str = "") -> tuple[bool, str | None]:
     if len(variants) == 1 or not core:
         return firmware.cached_zip(p.package_name, prerelease=prerelease) is not None, None
     installed = core.group()
-    mine = [v for i, v in enumerate(variants) if i == 0 or sender._has_layout(installed, v.layout_from or v.layout_since)][-1]
+    mine = [v for i, v in enumerate(variants) if i == 0 or has_layout(installed, v.layout_from or v.layout_since)][-1]
     cached = firmware.zip_for_layout(mine, prerelease=prerelease) is not None
     return cached, installed if mine != variants[-1] else None
 
