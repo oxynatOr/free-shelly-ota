@@ -15,7 +15,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
-from shelly_ota import builder, compile as compile_, firmware, lint, profile, sender  # noqa: E402
+from shelly_ota import builder, compile as compile_, firmware, layouts, lint, profile, sender  # noqa: E402
 
 
 class VersionTests(unittest.TestCase):
@@ -101,19 +101,19 @@ class ChannelTests(unittest.TestCase):
 
     def test_beta_only_on_request(self):
         with mock.patch.object(firmware, "zip_for_layout", return_value=None) as pick:
-            self.assertIsNone(ota._cached_official(self.p, self.p, None, "beta"))
+            self.assertIsNone(layouts.cached_official(self.p, self.p, None, "beta"))
         self.assertTrue(pick.call_args.kwargs["prerelease"])
         with mock.patch.object(firmware, "cached_zip", return_value=None) as cached:
-            ota._cached_official(self.p, None, None, "stable")
+            layouts.cached_official(self.p, None, None, "stable")
         self.assertFalse(cached.call_args.kwargs["prerelease"])
 
     def test_a_layout_only_a_beta_has_is_named_not_taken(self):
         found = lambda v, version=None, prerelease=False: Path("b.zip") if prerelease else None
         with mock.patch.object(firmware, "zip_for_layout", side_effect=found):
             with self.assertRaises(builder.OtaError) as cm:
-                ota._cached_official(self.p, self.p, None, "stable")
+                layouts.cached_official(self.p, self.p, None, "stable")
             self.assertIn("--channel beta", str(cm.exception))
-            self.assertEqual(ota._cached_official(self.p, self.p, None, "beta"), Path("b.zip"))
+            self.assertEqual(layouts.cached_official(self.p, self.p, None, "beta"), Path("b.zip"))
 
 
 class TableTests(unittest.TestCase):
@@ -144,7 +144,7 @@ class TableTests(unittest.TestCase):
                 factory[builder.RELOCATED_PT_ADDR:builder.RELOCATED_PT_ADDR + 32] = entry
                 (tmp / "factory.bin").write_bytes(bytes(factory))
                 with self.subTest(name=name, size=variant.app_slot_size):
-                    self.assertEqual(ota._table_app_size(variant, None, tmp / "factory.bin"), variant.app_slot_size)
+                    self.assertEqual(layouts.table_app_size(variant, None, tmp / "factory.bin"), variant.app_slot_size)
 
 
 if __name__ == "__main__":
