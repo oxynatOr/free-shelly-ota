@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, ui, webjob
-from .builder import OtaError, read_official_manifest, require_zip, variant_for_zip
+from .builder import OtaError, read_official_manifest, replaces_boot, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
 
@@ -628,8 +628,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     if official_zip:
         with zipfile.ZipFile(official_zip) as oz:
             official_parts = json.loads(oz.read("manifest.json"))["parts"]
-        official_boot = official_parts.get("boot", {}).get("cs_sha256")
-        boot_replaced = manifest["parts"].get("boot", {}).get("cs_sha256") != official_boot
+        boot_replaced = replaces_boot(manifest["parts"], official_parts)
         # the official package itself (restore, or sent by hand) keeps Shelly's bootloader by definition and is fine
         app_changed = manifest["parts"].get("app", {}).get("cs_sha256") != official_parts.get("app", {}).get("cs_sha256")
         keeps_loader = not boot_replaced and app_changed and not restoring

@@ -9,9 +9,24 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from needs_fw import base_zip, needs_fw  # noqa: E402
-from shelly_ota import builder, firmware, profile, sender  # noqa: E402
+from shelly_ota import builder, firmware, profile, sender, webdata  # noqa: E402
 from test_builder import fake_app  # noqa: E402
 from test_extras import FakeRpcShelly  # noqa: E402
+
+
+class ReplacesBootTests(unittest.TestCase):
+    """The one rule that `send` and the web page share."""
+
+    OFFICIAL = {"boot": {"cs_sha256": "a"}}
+
+    def test_another_loader_replaces_it(self):
+        self.assertTrue(builder.replaces_boot({"boot": {"cs_sha256": "c"}}, self.OFFICIAL))
+
+    def test_shellys_loader_stays(self):
+        self.assertFalse(builder.replaces_boot({"boot": {"cs_sha256": "a"}}, self.OFFICIAL))
+
+    def test_no_boot_part_leaves_the_loader_alone(self):
+        self.assertFalse(builder.replaces_boot({"app": {"cs_sha256": "c"}}, self.OFFICIAL))
 
 
 class PlainPackageTests(unittest.TestCase):
@@ -41,6 +56,17 @@ class PlainPackageTests(unittest.TestCase):
         self.assertIn("--esphome-factory", text)
         self.assertIn("--force", text)
         self.assertEqual(self.shelly.updates, [])   # nothing was sent
+
+    @needs_fw
+    def test_package_without_boot_part_is_refused_too(self):
+        dropped = self.tmp / "noboot.zip"
+        builder.build(self.profile, self.tmp / "app.bin", self.official, dropped, drop=("boot",))
+        with self.assertRaises(builder.OtaError) as cm:
+            self._send(dropped)
+        self.assertIn("KEEPS SHELLY'S BOOTLOADER", str(cm.exception))
+        self.assertEqual(self.shelly.updates, [])
+        self.assertFalse(any("replaces Shelly's bootloader" in l for l in self.lines), self.lines)
+        self.assertIs(webdata.package_summary(dropped, self.profile.name)["replaces_boot"], False)
 
     @needs_fw
     def test_dry_run_is_refused_too(self):

@@ -121,6 +121,14 @@ def read_official_manifest(zf: zipfile.ZipFile, expected_name: str | None = None
     return manifest
 
 
+def replaces_boot(parts: dict, official_parts: dict) -> bool:
+    """Whether a package with these manifest parts puts another bootloader on the device than the official one.
+
+    A package without a `boot` part (build --drop boot) writes no bootloader: Shelly's stays. `send` and the web page
+    both ask here."""
+    return "boot" in parts and parts["boot"].get("cs_sha256") != official_parts.get("boot", {}).get("cs_sha256")
+
+
 def package_layout_problems(profile: Profile, zf: zipfile.ZipFile, manifest: dict, allow_relocated: bool = False) -> list[str]:
     """Where the package's partition table differs from what the profile says (empty = fits or no table in the package).
 
