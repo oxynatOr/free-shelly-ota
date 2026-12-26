@@ -44,10 +44,6 @@ def should_color(mode: str, isatty: bool, env: Mapping[str, str]) -> bool:
     return isatty
 
 
-def is_enabled() -> bool:
-    return _enabled
-
-
 def why_off(mode: str, isatty: bool, env: Mapping[str, str]) -> str | None:
     """Why colors are off for this mode and environment, or None if they are on."""
     if mode == "never":
@@ -85,10 +81,9 @@ def configure(mode: str = "auto") -> bool:
     """Decide once whether to color. Returns the result."""
     global _enabled
     want = should_color(mode, sys.stdout.isatty(), os.environ)
-    if want and os.name == "nt" and mode != "always":
-        want = _enable_windows_vt()
-    elif want and os.name == "nt":
-        _enable_windows_vt()
+    if want and os.name == "nt":
+        switched = _enable_windows_vt()
+        want = switched or mode == "always"      # "always" colors even if the console says no
     _enabled = want
     return _enabled
 

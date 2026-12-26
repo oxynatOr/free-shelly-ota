@@ -361,7 +361,7 @@ class BootswapTests(unittest.TestCase):
         for kw, expected in cases:
             shelly = FakeRpcShelly(app="PlugMG3", **kw)
             self.addCleanup(shelly.close)
-            probe = sender.probe_target_slot(shelly.addr, "127.0.0.1", free_udp_port(), wait=1.5)
+            probe = sender.probe_slot(shelly.addr, "127.0.0.1", free_udp_port(), wait=1.5)
             self.assertEqual(probe[:2], expected[:2], kw)      # the datagram count is not part of what the line names
 
     def test_core_dump_pattern_matches_the_lines_seen_on_devices(self):

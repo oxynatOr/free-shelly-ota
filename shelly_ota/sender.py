@@ -321,8 +321,6 @@ def probe_slot(addr: str, host: str, log_port: int, *, wait: float = 8.0, tick: 
     return (found[0] if found else SlotProbe(None, None))._replace(datagrams=stats.datagrams)
 
 
-probe_target_slot = probe_slot     # the name main uses; it returns the same SlotProbe
-
 # What a device answers when its RPC HTTP.GET cannot connect (seen in a device report: "Connection error: -13").
 CONNECTION_ERROR_RE = re.compile(r'Connection error[^"}\\(]*')   # not the "(code -103)" that RpcError appends
 
@@ -386,20 +384,6 @@ def package_info(zip_path: Path, profile: Profile) -> list[str]:
 def matches_compatible(app: str, pattern: str | None) -> bool:
     """Does the app name fit the manifest's `compatible` value: one fnmatch pattern or a comma separated list of them."""
     return any(fnmatch.fnmatchcase(app, p.strip()) for p in (pattern or "").split(",") if p.strip())
-
-
-class BootWatch:
-    """Passes device log lines on and warns once if the updater says it keeps Shelly's bootloader (update? 0)."""
-
-    def __init__(self, out: Callable[[str], None], expect_new_loader: bool):
-        self.out, self.expect_new_loader, self.skipped = out, expect_new_loader, False
-
-    def feed(self, text: str) -> None:
-        self.out(text)
-        boot = logwatch.parse_boot_line(text)
-        if boot and not boot["update"] and self.expect_new_loader and not self.skipped:
-            self.skipped = True
-            self.out(logwatch.boot_skipped_warning(boot))
 
 
 def official_zip_for(profile, version, fw_dir=firmware.FW_DIR):

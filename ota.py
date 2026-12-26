@@ -734,7 +734,6 @@ def cmd_ble(args) -> None:
     if args.action == "wifi":
         ssid, password = rest[0], rest[1] if len(rest) > 1 else ""
         if password == "-":
-            import getpass
             password = getpass.getpass("Wi-Fi password: ")
         ip = ble.provision_wifi(address, ssid, password, wait=0 if args.no_wait else args.wait)
         if ip:
@@ -1214,8 +1213,6 @@ def main() -> None:
         sys.exit(ui.error("No answer: the input was closed."))
     except (builder.OtaError, profile.ProfileError, zipfile.BadZipFile, json.JSONDecodeError, OSError) as e:
         sys.exit(ui.error(e))
-    except KeyboardInterrupt:
-        sys.exit(ui.error("Interrupted (Ctrl+C)."))
 
 
 if __name__ == "__main__":
