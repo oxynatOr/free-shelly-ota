@@ -374,7 +374,8 @@ def cmd_build(args) -> None:
     output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, named_after, tag=builder.check_tag(args.tag))
     would_replace = output.exists() and args.output is None and not args.force
     if would_replace and not args.dry_run:
-        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.")
+        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.",
+                               cause="exists")
     if args.compile:
         compiled = _compile_for_build(args, p)
         if compiled:
@@ -417,7 +418,7 @@ def cmd_build(args) -> None:
                     f"No official {p.name} package with this flash layout ({p.csv_name}, app slot 0x{p.app_slot_size:x}) in "
                     f"{firmware.FW_DIR / p.package_name}.\n  Fix: 'ota.py fetch {p.name}' gets the newest package, which may "
                     f"have another layout; an older one: add --from-version <installed version> to that fetch. Or pass "
-                    f"--official <zip>.")
+                    f"--official <zip>.", cause="build_layout")
             raise builder.OtaError(
                 f"No official {p.name} ZIP in {firmware.FW_DIR / p.package_name}. Put one there, pass --official <zip>, "
                 f"run 'ota.py fetch {p.name}', or add --download to build.")
@@ -1131,6 +1132,8 @@ def main() -> None:
     except EOFError:
         sys.exit(ui.error("No answer: the input was closed."))
     except (builder.OtaError, profile.ProfileError, zipfile.BadZipFile, json.JSONDecodeError, OSError) as e:
+        if cause := getattr(e, "cause", ""):
+            webjob.emit("result", {"failed": cause})
         sys.exit(ui.error(e))
 
 

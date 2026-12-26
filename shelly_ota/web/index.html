@@ -1112,9 +1112,9 @@ const FIXES = {
     "Send Shelly's own, newer firmware first (the one your package is built on). It erases the settings. Then connect and check again; if the version is still the old one, wait two minutes and do it once more."],
 };
 function lookForTrouble() {
-  const text = job.lines.join(" ");
-  S.fix = text.includes("would write to slot") ? "slot" : text.includes("has the old flash layout") ? "layout" : null;
-  if (text.includes("Cannot start the web server on port")) {
+  const failed = job.result.failed;                   // OtaError.cause of the job
+  S.fix = failed === "slot" || failed === "layout" ? failed : null;
+  if (failed === "port") {
     S.port = String((Number(S.port) || 8000) + 10);
     $("port").value = S.port;
   }
@@ -1326,9 +1326,9 @@ async function finished() {
       catch (e) { note($("upload-error"), "bad", e.message); }
     } else if (!job.cancelled) {
       const text = errorText();
-      S.exists = text.includes("already exists");
+      S.exists = job.result.failed === "exists";
       note($("upload-error"), "bad", S.exists ? "A package with this name exists already. Give a label under Options, or replace it."
-        : text.includes("with this flash layout") ? "Your ESPHome build is made for another flash layout than Shelly's package. Check the partition table of your build."
+        : job.result.failed === "build_layout" ? "Your ESPHome build is made for another flash layout than Shelly's package. Check the partition table of your build."
         : "The package was not built.", text);
     }
   } else if (job.action === "check") {
@@ -1338,7 +1338,7 @@ async function finished() {
     if (ok) { const more = S.checkWarnings.filter(w => !underRows(w));
       if (more.length) note($("check-result"), "warn", "The check passed. Read this before you go on:", more.join("\n\n")); }
     else {
-      const text = job.cancelled ? "" : errorText(), port = /Cannot start the web server on port (\d+)/.exec(text);
+      const text = job.cancelled ? "" : errorText(), port = job.result.failed === "port" && /on port (\d+)/.exec(text);
       note($("check-result"), "bad", job.cancelled ? "Cancelled."
         : port ? "Port " + port[1] + " is taken by another program or not allowed. Another port is filled in below: run the check again."
         : "The check failed. Fix what it says and run it again.", text);

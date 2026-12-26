@@ -69,8 +69,8 @@ class RedactTests(unittest.TestCase):
 
 
 class ViewTests(unittest.TestCase):
-    def states(self, lines, done=True, passed=True):
-        return [r["state"] for r in webview.check_rows(lines, done, passed)]
+    def states(self, lines, done=True, passed=True, failed=""):
+        return [r["state"] for r in webview.check_rows(lines, done, passed, failed)]
 
     def test_a_passed_check(self):
         lines = ["ZIP: x.zip (2.0.1)", "Update target slot: 0 (the slot ...)", "Dry run: nothing sent."]
@@ -82,8 +82,8 @@ class ViewTests(unittest.TestCase):
 
     def test_the_failed_row(self):
         lines = ["ZIP: x.zip", "Update target slot: 0", "Error: Dry run: The device cannot reach this PC at http://..."]
-        self.assertEqual(self.states(lines, passed=False), ["ok", "ok", "ok", "ok", "bad"])
-        self.assertEqual(self.states(["Error: No answer from the Shelly at 10.0.0.1: x"], passed=False),
+        self.assertEqual(self.states(lines, passed=False, failed="reach"), ["ok", "ok", "ok", "ok", "bad"])
+        self.assertEqual(self.states(["Error: No answer from the Shelly at 10.0.0.1: x"], passed=False, failed="device"),
                          ["bad", "", "", "", ""])
 
     def test_an_unknown_error_claims_nothing_more(self):
@@ -235,7 +235,7 @@ class RealMessagesTests(unittest.TestCase):
             package = made_up_package(Path(tmp))
             shelly = FakeShelly(**{"ver": profile.load_profile("DuoBulbG3").variants()[-1].layout_since, **fake})      # a firmware with the profile's layout
             self.addCleanup(shelly.addCleanup)
-            log = []
+            log, failed = [], ""
             try:
                 with made_up_official(Path(tmp)) if official else mock.patch.object(sender, "official_zip_for", return_value=None):
                     sender.send(profile.load_profile("DuoBulbG3"), package, shelly.addr, port=0, dry_run=True, out=log.append,
@@ -243,8 +243,8 @@ class RealMessagesTests(unittest.TestCase):
                 passed = True
             except Exception as e:                      # the same text the job prints as "Error: ..."
                 log.append(f"Error: {e}")
-                passed = False
-        return webview.check_rows(log, True, passed), log
+                passed, failed = False, getattr(e, "cause", "")      # what the job reports beside that text
+        return webview.check_rows(log, True, passed, failed), log
 
     def test_a_passing_check_marks_the_rows_it_reached(self):
         rows, log = self.check(reach="ok")

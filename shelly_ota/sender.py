@@ -266,7 +266,7 @@ class FileServer:
         try:
             self.httpd = _QuickServer((bind, port), Handler)
         except OSError as e:
-            raise OtaError(f"Cannot start the web server on port {port}: {e}. Try --port.") from e
+            raise OtaError(f"Cannot start the web server on port {port}: {e}. Try --port.", cause="port") from e
         self.port = self.httpd.server_address[1]
 
     def start(self) -> None:
@@ -561,7 +561,7 @@ def _check_device(say, addr: str, profile: Profile, manifest: dict, info: dict, 
     say(Level.verbose, f"  model {info.get('model') or 'n/a'}, reported slot {info.get('slot', 'n/a')} "
                        "(not the update target; that is read separately)")
     if info.get("auth_en") and not (user and password):
-        raise OtaError("The device has a password set: use --user and --password (user is usually 'admin').")
+        raise OtaError("The device has a password set: use --user and --password (user is usually 'admin').", cause="device")
     exact = app.lower() in (profile.name.lower(), profile.update_id.lower())
     pattern = manifest.get("compatible")  # e.g. "PlugUSG4*" or "Pro3EM,Pro3EMProAddon": the package says which apps it fits
     by_pattern = matches_compatible(app, pattern)
@@ -570,7 +570,7 @@ def _check_device(say, addr: str, profile: Profile, manifest: dict, info: dict, 
                            f"{pattern!r} (a variant of the same model).")
     elif not exact and not force:
         raise OtaError(f"Device reports app {app!r}, but this ZIP/profile is {profile.name!r}"
-                       f"{f' (compatible: {pattern})' if pattern else ''}. Use --force only if you are sure.")
+                       f"{f' (compatible: {pattern})' if pattern else ''}. Use --force only if you are sure.", cause="device")
 
     if not restoring:
         old_layout = old_layout_text(profile, str(info.get("ver") or ""), forced=force)
@@ -578,7 +578,7 @@ def _check_device(say, addr: str, profile: Profile, manifest: dict, info: dict, 
         if newer:
             say(Level.quiet, "WARNING: " + newer)
         if old_layout and not force:
-            raise OtaError(old_layout)
+            raise OtaError(old_layout, cause="layout")
         if old_layout:
             say(Level.quiet, "WARNING: " + old_layout)
     elif newer_layout_text(profile, str(info.get("ver") or "")):
@@ -599,14 +599,14 @@ def _check_loader(say, profile: Profile, manifest: dict, official_zip: Path | No
         keeps_loader = not boot_replaced and app_changed and not restoring
         if keeps_loader:
             if not force:
-                raise OtaError(plain_package_text(profile.name))
+                raise OtaError(plain_package_text(profile.name), cause="package")
             say(Level.quiet, "WARNING: " + plain_package_text(profile.name, forced=True))
         if slot_swap is not None and not boot_replaced:
             raise OtaError("--slot-swap only works with a package that carries ESPHome's bootloader (built with "
                            "--esphome-factory): the swap relies on ESPHome's bootloader starting the app marked ota_0.")
     elif not restoring:   # restore sends the official package itself: nothing to compare
         if not force:
-            raise OtaError(unknown_package_text(profile.name))
+            raise OtaError(unknown_package_text(profile.name), cause="package")
         say(Level.quiet, "WARNING: " + unknown_package_text(profile.name, forced=True))
     return _Loader(boot_replaced, keeps_loader)
 
@@ -676,7 +676,7 @@ def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: P
             "firmware would start again. Install the official firmware first; that also puts Shelly's "
             "bootloader back and moves the stock firmware to the other slot:\n\n"
             f"  python ota.py restore {profile.name}\n\n"
-            "  Then send again.")
+            "  Then send again.", cause="slot")
     return None
 
 
@@ -693,7 +693,7 @@ def _dry_run(run: _Run, server: FileServer) -> None:
         server.stop()
     text = reach_text(state, detail, host, server.port)
     if state is False:
-        raise OtaError(f"Dry run: {text}")
+        raise OtaError(f"Dry run: {text}", cause="reach")
     say(Level.verbose if state else Level.normal, text if state else f"NOTE: {text}")
     say(Level.normal, "Dry run: nothing sent.")
 
