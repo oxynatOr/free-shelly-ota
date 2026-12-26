@@ -19,7 +19,6 @@ and a flash dump bring the device back. Going back to Shelly's firmware afterwar
 from __future__ import annotations
 
 import hashlib
-import json
 import zipfile
 from pathlib import Path
 from typing import NamedTuple

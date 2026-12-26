@@ -17,7 +17,8 @@ from pathlib import Path
 from . import __version__, bootswap, buildinfo, secrets_check
 from .devicegen import parse_partitions
 from .errors import OtaError
-from .package import APP_DESC_MAGIC, read_official_manifest, replaces_boot, require_zip, write_package
+from .package import APP_DESC_MAGIC, read_official_manifest, require_zip, write_package
+from .package import replaces_boot      # noqa: F401  send and the web page ask builder
 from .profile import Profile
 
 DROPPABLE_PARTS = ("boot", "pt", "otadata", "nvs", "fs")

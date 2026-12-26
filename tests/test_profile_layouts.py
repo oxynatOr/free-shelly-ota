@@ -94,11 +94,11 @@ class LoadingTests(Base):
             profile.load_profile("PlugSG3-v2")
 
     def test_bad_layout_lists_are_refused(self):
-        for layouts in ('  - since: "2.2.0"\n', '  - app_slot_size: 0x300000\n',
+        for found_layouts in ('  - since: "2.2.0"\n', '  - app_slot_size: 0x300000\n',
                         '  - since: "2.2.0"\n    app_slot_size: 0x2a0000\n',
                         '  - since: "2.2.0"\n    app_slot_size: 0x300000\n  - since: "2.1.0"\n    app_slot_size: 0x310000\n'):
-            (self.tmp / "Bad.yaml").write_text(YAML.split("layouts:")[0] + "layouts:\n" + layouts, encoding="utf-8")
-            with self.assertRaises(profile.ProfileError, msg=layouts):
+            (self.tmp / "Bad.yaml").write_text(YAML.split("layouts:")[0] + "layouts:\n" + found_layouts, encoding="utf-8")
+            with self.assertRaises(profile.ProfileError, msg=found_layouts):
                 profile.load_profile("Bad", self.tmp)
 
 
