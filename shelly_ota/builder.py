@@ -14,7 +14,10 @@ import zipfile
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import __version__, buildinfo, secrets_check
+from . import __version__, bootswap, buildinfo, secrets_check
+from .devicegen import parse_partitions
+from .errors import OtaError
+from .package import APP_DESC_MAGIC, read_official_manifest, replaces_boot, require_zip
 from .profile import Profile
 
 DROPPABLE_PARTS = ("boot", "pt", "otadata", "nvs", "fs")
@@ -22,15 +25,8 @@ RELOCATED_PT_ADDR = 0x8000   # EXPERIMENTAL (build --pt-addr): ESP-IDF's default
 CHIP_IDS = {"esp32": 0x0000, "esp32c3": 0x0005, "esp32c6": 0x000D}  # esp_chip_id_t in the ESP image header
 
 
-APP_DESC_MAGIC = bytes.fromhex("3254cdab")  # esp_app_desc_t.magic_word 0xABCD5432, little endian
-
-
 # ESPHome logs this line from dump_config() only when it was built with ota esphome > allow_partition_access
 PARTITION_ACCESS_MARKER = b"Partition access allowed"
-
-
-class OtaError(Exception):
-    pass
 
 
 @dataclass
@@ -86,7 +82,6 @@ def check_app_complete(app: bytes, name: str) -> None:
     """Raise OtaError if the image is cut off or altered: segments, checksum and appended SHA-256 have to fit.
 
     Nothing later would notice: the manifest hash is made from these very bytes, so the device accepts them too."""
-    from . import bootswap  # imported here: bootswap itself needs OtaError from this module
     try:
         bootswap.verify_image(app, "app image")
     except OtaError as e:
@@ -94,46 +89,10 @@ def check_app_complete(app: bytes, name: str) -> None:
                        "  Fix: copy or download the file again, or compile again. Nothing was built.") from e
 
 
-def read_official_manifest(zf: zipfile.ZipFile, expected_name: str | None = None) -> dict:
-    """Load manifest.json from an official ZIP and verify every part against its cs_sha256/size."""
-    names = zf.namelist()
-    if "manifest.json" not in names:
-        raise OtaError("ZIP has no manifest.json.")
-    manifest = json.loads(zf.read("manifest.json"))
-    if expected_name is not None and manifest.get("name") != expected_name:
-        raise OtaError(f"Package is for {manifest.get('name')!r}, expected {expected_name!r}.")
-    for key in ("name", "version", "parts"):
-        if key not in manifest:
-            raise OtaError(f"Manifest lacks '{key}'.")
-    for key, part in manifest["parts"].items():
-        src = part.get("src")
-        if src is None:
-            continue  # e.g. nvs: fill only
-        if src not in names:
-            raise OtaError(f"Part '{key}' references missing file {src!r}.")
-        data = zf.read(src)
-        if len(data) != part.get("size"):
-            raise OtaError(f"Part '{key}': size {len(data)} != manifest {part.get('size')}.")
-        if hashlib.sha256(data).hexdigest() != part.get("cs_sha256"):
-            raise OtaError(f"Part '{key}': SHA-256 does not match manifest (corrupt ZIP?).")
-    if "app" not in manifest["parts"]:
-        raise OtaError(f"Manifest has no 'app' part (parts: {sorted(manifest['parts'])}).")
-    return manifest
-
-
-def replaces_boot(parts: dict, official_parts: dict) -> bool:
-    """Whether a package with these manifest parts puts another bootloader on the device than the official one.
-
-    A package without a `boot` part (build --drop boot) writes no bootloader: Shelly's stays. `send` and the web page
-    both ask here."""
-    return "boot" in parts and parts["boot"].get("cs_sha256") != official_parts.get("boot", {}).get("cs_sha256")
-
-
 def package_layout_problems(profile: Profile, zf: zipfile.ZipFile, manifest: dict, allow_relocated: bool = False) -> list[str]:
     """Where the package's partition table differs from what the profile says (empty = fits or no table in the package).
 
     allow_relocated: a package made with build --pt-addr keeps the table at RELOCATED_PT_ADDR; that is not a problem."""
-    from .devicegen import parse_partitions  # imported here: devicegen itself needs OtaError from this module
     pt = manifest["parts"].get("pt")
     if not pt or "src" not in pt:
         return []
@@ -229,7 +188,6 @@ def build(profile: Profile, app_path: Path | None, official_zip: Path, output: P
 
     profile = resolve_layout(profile, official_zip)
     if app_path is None:
-        from . import bootswap  # imported here: bootswap itself needs OtaError from this module
         with zipfile.ZipFile(require_zip(official_zip, "official ZIP")) as original:
             app = bootswap.app_from_factory(factory.read_bytes(), original, read_official_manifest(original, profile.package_name),
                                             csv_name=profile.csv_name)
@@ -290,7 +248,6 @@ def build(profile: Profile, app_path: Path | None, official_zip: Path, output: P
         replacements: dict[str, bytes] = {}
         replaced: list[str] = []
         if factory:
-            from . import bootswap  # imported here: bootswap itself needs OtaError from this module
             replacements, boot_warnings = bootswap.prepare(factory.read_bytes(), original, manifest, app, pt_addr=pt_addr,
                                                            csv_name=profile.csv_name)
             warnings += boot_warnings
@@ -376,27 +333,6 @@ def write_report(result: BuildResult) -> None:
         "built": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
     }
     Path(str(out) + ".report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-
-def require_zip(path, what: str = "OTA package") -> Path:
-    """The path as a Path, if it is a ZIP; otherwise an OtaError that says what the file probably is.
-
-    A DevKit image (`ota.py devkit`, a flash image for esptool) is the usual mix-up: it is a .bin, not a package.
-    """
-    path = Path(path)
-    if not path.is_file():
-        raise OtaError(f"The {what} {path} does not exist.")
-    if zipfile.is_zipfile(path):
-        return path
-    device = path.name.split("-devkit", 1)[0] if "-devkit" in path.name else "<profile>"
-    if "-devkit" in path.name or path.suffix.lower() == ".bin":
-        raise OtaError(
-            f"{path.name} is not a ZIP, so it is not an {what}."
-            + (" It is the flash image for a dev board" if "-devkit" in path.name else " It looks like a flash image")
-            + " (for esptool, not for the Shelly's updater). Put it on the board with the esptool commands that this prints:\n\n"
-            f"  python ota.py devkit {device}\n\n"
-            "  Then send an OTA ZIP to the board. The ZIP is the file that `build` writes to out/.")
-    raise OtaError(f"{path.name} is not a ZIP file, so it is not an {what}.")
 
 
 def inspect_zip(path: Path, profile: Profile | None = None) -> str:
