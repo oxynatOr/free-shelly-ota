@@ -227,14 +227,14 @@ def package_summary(path: Path, name: str) -> dict:
     p = profile.load_profile(name)
     with zipfile.ZipFile(builder.require_zip(path)) as z:
         manifest = builder.read_official_manifest(z, p.package_name)
-    replaces_boot = None                                # None: nothing cached to compare with
+    replaces = None                                # None: nothing cached to compare with
     official = sender.official_zip_for(p, manifest.get("version"))
     if official:
         with zipfile.ZipFile(official) as z:
             parts = json.loads(z.read("manifest.json"))["parts"]
-        replaces_boot = "boot" in manifest["parts"] and manifest["parts"]["boot"].get("cs_sha256") != parts.get("boot", {}).get("cs_sha256")
+        replaces = builder.replaces_boot(manifest["parts"], parts)
     return {"version": str(manifest["version"]), "parts": list(manifest["parts"]),
-            "wipes": "nvs" in manifest["parts"], "replaces_boot": replaces_boot,
+            "wipes": "nvs" in manifest["parts"], "replaces_boot": replaces,
             "sha256": hashlib.sha256(Path(path).read_bytes()).hexdigest()}
 
 
