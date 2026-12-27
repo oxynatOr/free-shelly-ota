@@ -104,6 +104,12 @@ class PartitionCsvDownloadTests(unittest.TestCase):
                 self.assertEqual(ota._ask_download(args, "missing"), expected, answer)
             self.assertEqual((args.insecure, args.cafile), (False, None), answer)
 
+    def test_layout_works_with_the_arguments_the_command_line_really_has(self):
+        args = ota.build_parser().parse_args(["partition-csv", "PlugMG3", "--layout", "2.2.0"])
+        with mock.patch.object(firmware, "zip_for_layout", return_value=Path("x/2.2.0/PlugMG3.zip")), \
+                mock.patch.object(builder, "zip_layout_problems", return_value=[]):
+            self.assertEqual(ota._partition_csv_package(self.p, args), Path("x/2.2.0/PlugMG3.zip"))
+
     def test_download_flag_fetches_without_asking(self):
         with mock.patch.object(firmware, "zip_for_layout", return_value=None), \
                 mock.patch.object(layouts, "fetch_official", return_value=Path("x/2.2.0/PlugMG3.zip")) as fetch, \

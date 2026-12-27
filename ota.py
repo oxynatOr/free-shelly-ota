@@ -210,8 +210,8 @@ def _partition_csv_package(p, args) -> Path:
     """The official package to read the table from: --official, the cache, or (asked or --download) the update API."""
     wanted = None
     if args.layout:
-        wanted = layouts.layout_for_build(p, layout=args.layout, yaml_path=args.esphome_yaml or args.compile,
-                                        factory=args.esphome_factory)
+        # --layout decides alone: partition-csv has no YAML and no factory.bin to read a table from
+        wanted = layouts.layout_for_build(p, layout=args.layout, yaml_path=None, factory=None)
     found = args.official or layouts.cached_official(p, wanted, args.version, args.channel)
     if found:
         if wanted and builder.zip_layout_problems(wanted, found):
