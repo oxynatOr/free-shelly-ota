@@ -2,7 +2,7 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🩺 doctor](#doctor) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
@@ -25,6 +25,7 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
 | Deploy | [`log`](#log) | Show the device's live debug log |
 | Deploy | [`web`](#web) | Flash assistant in the browser |
+| Tools | [`doctor`](#doctor) | Check what this PC has: Python, packages, compiler, cached firmware |
 | Tools | [`inspect`](#inspect) | Show and verify a ZIP |
 | Tools | [`devkit`](#devkit) | Write a flash image of a package for a dev board and print the `esptool` commands |
 | Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file (`fetch` does that by itself) |
@@ -412,6 +413,19 @@ names them.
 | `DEVICE` | yes | | Profile name |
 | `-o`, `--output YAML` | no | print | Write to this file; refuses to overwrite an existing file |
 | `--force` | no | off | Overwrite an existing output file |
+
+## doctor
+
+```
+python ota.py doctor
+```
+
+Lists what this PC has for the tool: Python, PyYAML, ESPHome or Docker (only needed to compile here), `bleak` (only for
+[`ble`](#ble)) and the cached Shelly packages. Each line starts with `OK` or `NOTE`; a `NOTE` says what to do if you need that part.
+It only looks: nothing is installed or changed.
+
+Every other command checks the two things nothing works without before it starts: Python 3.10 or newer and PyYAML. If one is
+missing, it says so, with the command to install it.
 
 ## inspect
 
