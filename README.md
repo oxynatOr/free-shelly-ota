@@ -9,7 +9,7 @@
 [![Issues][issues-shield]][issues-url]
 [![License][license-shield]][license-url]
 
-[Quick start](#quick-start) · [Supported devices](#supported-devices) · [Download](https://github.com/oxynatOr/free-shelly-ota/releases) · [Step-by-step guide](docs/guide.md) · [Documentation](#documentation) · [Docs site](https://oxynator.github.io/free-shelly-ota/) · [Contributing](CONTRIBUTING.md) · [Request a device](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=new-device.yml)
+[Flash in the browser](#flash-in-the-browser) · [Quick start](#quick-start) · [Supported devices](#supported-devices) · [Download](https://github.com/oxynatOr/free-shelly-ota/releases) · [Step-by-step guide](docs/guide.md) · [Documentation](#documentation) · [Docs site](https://oxynator.github.io/free-shelly-ota/) · [Contributing](CONTRIBUTING.md) · [Request a device](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=new-device.yml)
 
 `free-shelly-ota` is a command-line tool for **Shelly Gen2 (ESP32)**, **Gen3 (ESP32-C3)** and **Gen4 (ESP32-C6)** devices.
 It turns your ESPHome firmware into an update the Shelly accepts, and sends it over the network:
@@ -22,7 +22,8 @@ Installing runs over the network, no soldering. A UART adapter is only your safe
 
 Shelly Gen1 (ESP8266) is experimental and has its own guide: [`experimental/gen1/INSTALL.md`](experimental/gen1/INSTALL.md).
 
-Prefer clicking to typing? `python ota.py web` (on Windows, double-click `web.cmd`) starts a flash assistant in the browser on this PC. It is experimental: so far it has flashed one real device. See [`web`](docs/commands.md#web).
+> [!TIP]
+> **No terminal needed for flashing.** `python ota.py web` opens a [flash assistant in your browser](#flash-in-the-browser) (experimental).
 
 > [!WARNING]
 > **Experimental.** The whole chain is confirmed on real devices only where the table below shows ✅.
@@ -32,6 +33,30 @@ Prefer clicking to typing? `python ota.py web` (on Windows, double-click `web.cm
 > - **A wrong `ota:`, `api:` or Wi-Fi setting can lock you out.** If the flashed config has no working network or OTA (missing `allow_partition_access`, wrong Wi-Fi, a key or encryption you cannot match later), the device is not reachable and only UART helps, as seen with the Power Strip. Test the config first, ideally on a dev board.
 > - **Warranty.** Installing third-party firmware voids your Shelly warranty.
 > - **Risk.** Incorrect flashing can brick your device. You assume all responsibility.
+
+## Flash in the browser
+
+The flash assistant does the whole run as a wizard in your browser. On Windows, double-click `web.cmd`; everywhere else:
+
+```
+python ota.py web
+```
+
+You need **Python 3.10+** and `pip install -r requirements.txt`, as in the [Quick start](#quick-start). Then five steps:
+
+1. **Device.** Pick the model, or let the page read it from the Shelly.
+2. **Firmware.** Your `.factory.bin`, a ZIP, or your YAML to compile (needs ESPHome or Docker).
+3. **Connect** to the Shelly.
+4. **Check** the device and the package.
+5. **Flash**, after you type `yes`.
+
+It runs on your own PC (`127.0.0.1`), not on a website, and uses the same `build`, `send` and `restore` as the terminal. The options
+that skip checks (`--force`, `--ignore-slot`, `--yes`) are not reachable from it. All it does is described under
+[`web`](docs/commands.md#web).
+
+> [!IMPORTANT]
+> **Experimental.** So far it has flashed one real device (a Multicolor Bulb Gen3 on Shelly 1.8.99). The warnings above apply here
+> too: have a UART adapter ready.
 
 ## Quick start
 
@@ -68,9 +93,6 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 > The package wipes NVS (Wi-Fi and settings), and a package built from your config can contain your Wi-Fi password.
 > Never share or commit the ZIP ([Credential check](docs/credential-check.md)). While `send` runs, its temporary web server
 > hands the ZIP to anyone on your network who asks for its exact file name, so use a network you trust.
-
-Prefer clicking? `python ota.py web` (on Windows: double-click `web.cmd`) opens a [flash assistant](docs/commands.md#web) in the browser. It is new: so far it has flashed one real device (a Multicolor Bulb Gen3 on Shelly 1.8.99), so the warnings of `send` apply.
-
 
 ## Supported devices
 

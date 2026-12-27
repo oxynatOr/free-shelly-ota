@@ -5,6 +5,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- README: the flash assistant (`ota.py web`) has its own section, *Flash in the browser*, with a link at the top; the two short notes about it are gone. Not breaking: documentation only, no anchor was removed.
+
 ## [0.9.0] - 2026-12-27
 
 Still 0.x, so still experimental: nobody has flashed 15 of the 63 profiles, and 24 more went through the update on a dev board only.
