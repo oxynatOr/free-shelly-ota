@@ -734,7 +734,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
         text = reach_text(state, detail, host, server.port)
         if state is False:
             raise OtaError(f"Dry run: {text}")
-        say(Level.verbose if state else Level.normal, text if state else f"NOTE: {text}")
+        say(Level.normal, text if state else f"NOTE: {text}")
         say(Level.normal, "Dry run: nothing sent.")
         return True
     if not assume_yes:
