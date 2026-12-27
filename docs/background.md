@@ -43,3 +43,6 @@ A Plus Uni (classic ESP32, stock 2.0.1) logged `FW signatures: want 07 got 00` a
 The Multicolor Bulb Gen3 logged the same (`EFUSE write error bit[0]` and `bit[1]`, `Bits are not empty`) in an update on 2026-10-15
 and the device confirmed the update. At the default log level `send` shows these lines as one note ("The installer logs refused
 eFuse writes"); the full lines are in `--log-level raw` and in the `--log-file` file.
+
+A Plug PM Gen3 (stock 2.2.2, the second plug of [#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)) logged the same two lines (`bit[0]`, `bit[1]`) and the update
+succeeded.

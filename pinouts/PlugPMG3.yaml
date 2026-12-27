@@ -1,0 +1,15 @@
+# Pins of the Shelly Plug PM Gen3. rx / tx are the ESP's point of view. There is no relay.
+source: "Device report #234 (thanks to maleadt): meter, button and LED tried on a real plug under ESPHome; the CF/ZX pin is read from the stock firmware only."
+parts:
+  - {type: bl0942, rx: 6, tx: 7, baud: 9600, status: confirmed, note: "UART1, 8N1"}
+  - {type: button, gpio: 18, pullup: true, inverted: true, status: confirmed}
+  - type: led_strip
+    gpio: 5
+    chipset: WS2812
+    count: 4
+    status: confirmed
+    note: "RMT; GRB order. Seen from the front the pixels run clockwise, starting at the bottom right"
+  - type: bl0942_cf
+    gpio: 10
+    status: not_confirmed
+    note: "Multiplexed CF/ZX; ESPHome's bl0942 does not use it"
