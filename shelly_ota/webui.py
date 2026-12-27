@@ -20,7 +20,7 @@ import webbrowser
 import zipfile
 from pathlib import Path
 
-from . import MODULE_DIR, builder, profile, redact, ui, webdata, webjob, webview
+from . import MODULE_DIR, builder, doctor, profile, redact, ui, webdata, webjob, webview
 
 PAGE = Path(__file__).resolve().parent / "web" / "index.html"
 LOGO = MODULE_DIR / "docs" / "assets" / "logo.png"
@@ -298,6 +298,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             for device in devices:
                 self._note_device(device)
             return self._json(200, {"devices": devices})
+        if self.path == "/api/doctor":
+            return self._json(200, {"rows": [row._asdict() for row in doctor.check(web=True)]})
         if self.path == "/api/tools":
             return self._json(200, webdata.tools())
         if self.path == "/api/esp32":

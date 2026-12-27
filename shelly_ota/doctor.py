@@ -41,20 +41,22 @@ def compiler_row(which: Callable[[str], str | None] = shutil.which, docker_runni
 
 
 def check(find_spec: Callable = importlib.util.find_spec, which: Callable[[str], str | None] = shutil.which,
-          docker_running: Callable[[], bool] = compile_.docker_running, fw_dir=firmware.FW_DIR) -> list[Row]:
+          docker_running: Callable[[], bool] = compile_.docker_running, fw_dir=firmware.FW_DIR, *, web: bool = False) -> list[Row]:
+    """web: for the start page of `ota.py web`, which offers the download itself and shows no folder of this PC."""
     rows = [Row(OK, "Python", platform.python_version()),                  # an older one never gets here (startcheck)
             Row(OK, "PyYAML", _version("PyYAML")),
             compiler_row(which, docker_running)]
     if find_spec("bleak") is None:
-        rows.append(Row(NOTE, "bleak", "not installed. Only needed for `ble` (Wi-Fi over Bluetooth): "
+        rows.append(Row(NOTE, "bleak", "not installed. Only needed for the ble command (Wi-Fi over Bluetooth): "
                                        "pip install -r requirements-ble.txt"))
     else:
         rows.append(Row(OK, "bleak", _version("bleak")))
     packages = len(list(fw_dir.glob("*/*/*.zip")))
     if packages:
-        rows.append(Row(OK, "Shelly packages", f"{packages} cached in {fw_dir}"))
+        rows.append(Row(OK, "Shelly packages", f"{packages} cached" + ("" if web else f" in {fw_dir}")))
     else:
-        rows.append(Row(NOTE, "Shelly packages", "none cached yet. Get one with `python ota.py fetch <Device>` while you have internet."))
+        how = "Step 2 offers the download" if web else "Get one with `python ota.py fetch <Device>`"
+        rows.append(Row(NOTE, "Shelly packages", f"none cached yet. {how} while you have internet."))
     return rows
 
 

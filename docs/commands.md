@@ -422,7 +422,7 @@ python ota.py doctor
 
 Lists what this PC has for the tool: Python, PyYAML, ESPHome or Docker (only needed to compile here), `bleak` (only for
 [`ble`](#ble)) and the cached Shelly packages. Each line starts with `OK` or `NOTE`; a `NOTE` says what to do if you need that part.
-It only looks: nothing is installed or changed.
+It only looks: nothing is installed or changed. The start page of [`web`](#web) shows the same list under *Your PC*.
 
 Every other command checks the two things nothing works without before it starts: Python 3.10 or newer and PyYAML. If one is
 missing, it says so, with the command to install it.
