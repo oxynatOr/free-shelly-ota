@@ -5,6 +5,9 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- [Flash in the browser](docs/web-assistant.md): a guide for `ota.py web` with screenshots of all five steps, taken against a simulated device. Not breaking: documentation only.
+
 ### Changed
 - README: the flash assistant (`ota.py web`) has its own section, *Flash in the browser*, with a link at the top; the two short notes about it are gone. Not breaking: documentation only, no anchor was removed.
 

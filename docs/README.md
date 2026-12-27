@@ -22,6 +22,7 @@ not work. The README has the short version; these pages have the details.
 | --- | --- |
 | [Step-by-step guide](guide.md) | The whole way for a user: check, prepare, config, build, send, afterwards, way back |
 | [Special cases](guide-special-cases.md) | No profile, no Wi-Fi, battery devices, beta firmware, several devices |
+| [Flash in the browser](web-assistant.md) | The web wizard (`ota.py web`) step by step, with screenshots |
 | [Developer guide](guide-developers.md) | Adding devices, testing, reports, profiles, tool changes, release |
 | [Device pages](devices/README.md) | One page per device: config, pins, commands, log lines, pitfalls |
 | [Commands](commands.md) | `fetch`, `build`, `send`, `restore`, `ble`, `log` and the rest, with all options |

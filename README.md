@@ -50,6 +50,8 @@ You need **Python 3.10+** and `pip install -r requirements.txt`, as in the [Quic
 4. **Check** the device and the package.
 5. **Flash**, after you type `yes`.
 
+**[Guide with screenshots](docs/web-assistant.md)**
+
 It runs on your own PC (`127.0.0.1`), not on a website, and uses the same `build`, `send` and `restore` as the terminal. The options
 that skip checks (`--force`, `--ignore-slot`, `--yes`) are not reachable from it. All it does is described under
 [`web`](docs/commands.md#web).
@@ -186,6 +188,7 @@ Start with the [Step-by-step guide](docs/guide.md). The same pages are on the [d
 | --- | --- |
 | [Step-by-step guide](docs/guide.md) | The whole way, from check to way back |
 | [Device pages](docs/devices) | Config, pins, commands and pitfalls per device |
+| [Flash in the browser](docs/web-assistant.md) | The web wizard step by step, with screenshots |
 | [Commands](docs/commands.md) | All commands and options |
 | [Troubleshooting](docs/troubleshooting.md) · [Recovery over UART](docs/recovery-uart.md) | When something goes wrong |
 | [Bootloader and slots](docs/bootloader-and-slots.md) | Why ESPHome's bootloader is shipped and the app must land in slot 0 |
