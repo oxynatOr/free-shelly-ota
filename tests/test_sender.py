@@ -180,7 +180,8 @@ class SenderTests(unittest.TestCase):
         self.assertTrue(any(l.startswith("Device ") and ", fw " in l for l in log), log)
         self.assertTrue(any(l.startswith("ZIP: ") for l in log), log)
         self.assertTrue(any(l.startswith("Dry run: nothing sent") for l in log), log)
-        self.assertFalse(any(l.startswith(("Download URL", "  parts:", "  model")) or "can reach this PC" in l for l in log), log)
+        self.assertTrue(any("can reach this PC" in l for l in log), log)   # the answer a dry run is run for (#234)
+        self.assertFalse(any(l.startswith(("Download URL", "  parts:", "  model")) for l in log), log)
 
     @needs_fw
     def test_verbose_adds_the_details(self):

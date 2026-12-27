@@ -5,12 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-## [0.9.0] - 2026-12-22
+## [0.9.0] - 2026-12-27
 
 Still 0.x, so still experimental: nobody has flashed 15 of the 63 profiles, and 24 more went through the update on a dev board only.
 
 ### Summary
-- **Shelly 2.2.x:** Shelly 2.2.0 and 2.2.1 moved the flash partitions of many devices. 25 profiles now know both layouts; `build` takes the right one from your partition table. On real devices the new layout ran on `PlugMG3`, `PlugSG3`, `Mini1G3` and `Mini1PMG3`; most others ran on a dev board or were only read from the packages (see the device pages).
+- **Shelly 2.2.x:** Shelly 2.2.0 and 2.2.1 moved the flash partitions of many devices. 25 profiles now know both layouts; `build` takes the right one from your partition table. On real devices the new layout ran on `PlugMG3`, `PlugSG3`, `PlugPMG3`, `MiniPMG3`, `Mini1G3`, `S1G3` and `Mini1PMG3`; most others ran on a dev board or were only read from the packages (see the device pages).
 - **`ota.py web`** (experimental): a flash assistant in the browser. It has flashed one real device so far.
 - **`ota.py gen1`** (experimental): ESPHome on a Shelly Gen1 (ESP8266) through its own updater, with updates and a way back. An ESPHome image ran on a real Plug S, 1, 1PM and 2.5; the `ota.py gen1` commands themselves were tried on a dev board only.
 - **`fetch` checks that a package comes from Shelly**, without `--insecure`.
@@ -22,9 +22,12 @@ Still 0.x, so still experimental: nobody has flashed 15 of the 63 profiles, and 
 - `build --channel beta` stops when no beta is cached; before, it silently took the cached stable package. Run `ota.py fetch <Device> --channel beta`, or add `--download`.
 - `fetch` trusts only Shelly's root CA, no longer the certificates of the PC. Behind a proxy that inspects TLS, pass the proxy's CA with `--cafile`.
 
-**Visible:** `build --compile` with Docker uses ESPHome 2026.11.3, so the first compile downloads it again and a YAML can need an edit; `build` refuses a cut off or altered `APP.bin`. Everything else works as in 0.8.0.
+**Visible:** `build --compile` with Docker uses ESPHome 2026.11.3, so the first compile downloads it again and a YAML can need an edit; `build` refuses a cut off or altered `APP.bin`; a package built with `--drop boot` and without `--esphome-factory` needs `--force` in `send`. Everything else works as in 0.8.0.
 
 ### Added
+- Plug PM Gen3 (`PlugPMG3`) is confirmed (✅) on two real plugs, reported by [maleadt](https://github.com/maleadt) ([#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)): OTA from stock 2.2.2 on the 2.2.0 layout, later ESPHome OTAs, button, LED and power metering. The device page has the pins (now from `pinouts/PlugPMG3.yaml`), a snippet that reads the factory calibration at every boot with the readings against stock, and the note that the access point was off after the update to 2.2.2. The calibration conversion is now noted as checked on this plug too. **Not breaking:** documentation and a pin file. **Visible with it:** `ota.py config PlugPMG3` now writes a skeleton.
+- 1 Gen3 (`S1G3`): a second report from a real device, by [Deckard99](https://github.com/Deckard99) ([#232](https://github.com/oxynatOr/free-shelly-ota/issues/232)): OTA from stock 2.2.2, a later ESPHome OTA, relay and switch input. It is also the first real-device run of the 2.2.0 layout of this profile (before: dev board only). The device page has a pin table and the note that the relay needed one power cycle after the first flash. **Not breaking:** documentation and a pin file. **Visible with it:** `ota.py config S1G3` now writes a skeleton.
+- The 2.2.0 layout of the PM Mini Gen3 (`MiniPMG3`) is confirmed on a real device, reported by [mikehale](https://github.com/mikehale) ([#228](https://github.com/oxynatOr/free-shelly-ota/issues/228)): OTA from stock 2.2.2, ESPHome boots, Wi-Fi and the power meter work, and a later ESPHome OTA took effect. Before, it had only run on a dev board. **Not breaking:** documentation.
 - i4 Gen3 (`I4G3`) is confirmed on a real device, reported by [julijane](https://github.com/julijane) ([#222](https://github.com/oxynatOr/free-shelly-ota/issues/222)): OTA from stock 2.0.3, later ESPHome OTA, inputs, button, LED and NTC. The device page has the pins, the LED power-cycle note and the update path from stock 1.2.2. **Not breaking:** documentation.
 - Issue forms: a new *Gen1 report*; *Device report* also asks for the model number, real device or dev board, the flash assistant, what works with ESPHome and whether a power cycle was needed; *Bug* asks which part of the tool. Not breaking: GitHub forms and one link in the Gen1 guide.
 - *Testers wanted* link in the issue chooser and in `CONTRIBUTING.md`: the open issues with the label `help wanted`. Not breaking: links only.
@@ -111,6 +114,8 @@ Still 0.x, so still experimental: nobody has flashed 15 of the 63 profiles, and 
 - Documentation: the README, the device overview and the 19 Gen1 device pages say that Gen1 has no profile, but the experimental `ota.py gen1` commands cover these models (the H&T is still refused and needs its own component). The Gen2 to Gen4 commands still do not handle Gen1. **Not breaking:** documentation only; no code changed.
 
 ### Fixed
+- `send --dry-run` now shows at the default log level that the device can reach this PC; before, only `--log-level verbose` did, so it looked as if the dry run did not check it (reported by [maleadt](https://github.com/maleadt), [#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)). **Visible with it:** one more line in a dry run. Not breaking: the check and the real `send` are unchanged.
+- `send` now refuses a package built with `--drop boot` and without `--esphome-factory`, like every package that keeps Shelly's bootloader. Before, it took the missing `boot` part for a replaced bootloader, sent the package without `--force` and said it would replace Shelly's bootloader. `send` and `ota.py web` now use the same check. **Visible with it:** such a package needs `--force`. Not breaking for other packages: they are judged as before. Tested on a DALI Dimmer Gen3 by [codeart-pro](https://github.com/codeart-pro) ([#231](https://github.com/oxynatOr/free-shelly-ota/pull/231)): refused without `--force`, installed with it.
 - `send` refuses a package when no official package of the device is in the cache. Before, it only printed a note and asked for the `yes`, although it could then check neither the bootloader nor the slot the installer writes to. **Breaking** for that case, also with `--dry-run` and `--yes`: run `ota.py fetch <Device>` first, or add `--force` to send without these checks. `restore` is not affected.
 - `build` checks the whole `APP.bin` (segments, checksum, appended SHA-256), not only its header: a cut off or altered file was packed without a word, with a manifest hash that fitted the damaged file. Not breaking for intact images: the apps of 172 official packages and 47 local ESPHome builds pass.
 - A package's name and version are only used as folder names in `fw/` if they are plain names: a manifest with a version like `../../x` could put the ZIP outside of the cache. Such a package is refused. Not breaking: all 172 cached official packages pass.

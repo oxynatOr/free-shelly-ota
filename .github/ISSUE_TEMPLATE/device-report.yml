@@ -103,7 +103,7 @@ body:
     attributes:
       label: Tool version
       description: Output of `python ota.py --version`.
-      placeholder: "0.9.0 (main, v0.9.0, 2026-12-22)"
+      placeholder: "0.9.0 (main, v0.9.0, 2026-12-27)"
     validations:
       required: true
   - type: input
