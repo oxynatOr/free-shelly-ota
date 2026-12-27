@@ -694,7 +694,7 @@ def _dry_run(run: _Run, server: FileServer) -> None:
     text = reach_text(state, detail, host, server.port)
     if state is False:
         raise OtaError(f"Dry run: {text}", cause="reach")
-    say(Level.verbose if state else Level.normal, text if state else f"NOTE: {text}")
+    say(Level.normal, text if state else f"NOTE: {text}")
     say(Level.normal, "Dry run: nothing sent.")
 
 

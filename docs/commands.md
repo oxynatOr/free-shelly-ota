@@ -433,7 +433,7 @@ calibration is read and printed.
 | `DUMP` | yes | | The file to read |
 
 The conversion (10^11 / scale) was found by [pdvalck](https://github.com/pdvalck)
-([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) and is checked on the Plug S Gen3 and Plug M Gen3 only. For another
+([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) and is checked on the Plug S Gen3, Plug M Gen3 and Plug PM Gen3 only. For another
 meter chip the printed values are not valid.
 
 The Gen4 flash dumps checked so far (1PM Mini Gen4 and Power Strip 4 Gen4) hold no factory calibration, so the command finds nothing
