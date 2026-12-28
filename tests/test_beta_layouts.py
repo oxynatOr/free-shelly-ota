@@ -95,6 +95,34 @@ class CompileLayoutTests(unittest.TestCase):
         compiled.assert_not_called()
 
 
+class OfficialForBuildTests(unittest.TestCase):
+    """The package a build starts from, when the cache has none: nothing is downloaded without --download."""
+
+    def official(self, wanted=None, **kw):
+        p = wanted or profile.load_profile("PlugSG3")
+        args = dict(official=None, version=None, channel="stable", from_version=None, download=False, insecure=False, cafile=None)
+        with mock.patch.object(layouts, "cached_official", return_value=None), \
+                mock.patch.object(layouts, "fetch_official") as fetch:
+            try:
+                return layouts.official_for_build(p, wanted, **{**args, **kw}), fetch
+            except builder.OtaError as e:
+                return e, fetch
+
+    def test_each_miss_names_its_way_out_and_downloads_nothing(self):
+        later = profile.load_profile("PlugSG3").variants()[-1]
+        for kw, text, cause in (({}, "add --download to build", ""), ({"wanted": later}, "--from-version", "build_layout"),
+                                ({"channel": "beta"}, "--channel beta", "")):
+            error, fetch = self.official(**kw)
+            self.assertIn(text, str(error))
+            self.assertEqual(error.cause, cause)
+            fetch.assert_not_called()
+
+    def test_a_given_package_is_taken_as_it_is(self):
+        found, fetch = self.official(official=Path("mine.zip"), download=True)
+        self.assertEqual(found, Path("mine.zip"))
+        fetch.assert_not_called()
+
+
 class ChannelTests(unittest.TestCase):
     def setUp(self):
         self.p = profile.load_profile("PlugSG3").variants()[-1]
