@@ -554,6 +554,14 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(self.call("/api/search", {})[0], 409)          # not while a job runs
             self.assertEqual(find.call_count, 1)
 
+    def test_doctor(self):
+        rows = [webui.doctor.Row("NOTE", "Compiler", "none")]
+        with mock.patch.object(webui.doctor, "check", return_value=rows) as check:
+            status, body, _ = self.call("/api/doctor", {})
+        self.assertEqual((status, json.loads(body)), (200, {"rows": [{"state": "NOTE", "name": "Compiler", "text": "none"}]}))
+        check.assert_called_once_with(web=True)
+        self.assertEqual(self.call("/api/doctor", {}, token="wrong")[0], 403)
+
     def test_page_and_logo(self):
         status, body, headers = self.call("/")
         self.assertEqual(status, 200)

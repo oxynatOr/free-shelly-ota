@@ -254,6 +254,7 @@ dialog::backdrop { background: rgba(0, 0, 0, .55); }
           <li><span class="mark"><svg><use href="#i-code"/></svg></span><span class="grow"><b>Your ESPHome build or YAML</b><br><span class="muted">or start from a skeleton</span></span></li>
           <li><span class="mark"><svg><use href="#i-alert"/></svg></span><span class="grow"><b>A UART adapter, just in case</b><br><span class="muted">the only sure way back if something goes wrong</span></span></li>
         </ul>
+        <details id="pc" hidden><summary id="pc-title"></summary><ul class="checks" id="pc-rows"></ul></details>
       </section>
 
       <!-- 1 Device -->
@@ -1591,6 +1592,23 @@ $("theme").onclick = () => {
   try { localStorage.setItem("fsota-theme", document.documentElement.dataset.theme); } catch (e) {}
 };
 
+/* what `ota.py doctor` says, on the start page; the page works without it */
+async function loadPc() {
+  let rows;
+  try { rows = (await api("/api/doctor")).rows; } catch (e) { return; }
+  const notes = rows.filter(r => r.state !== "OK").length;
+  $("pc-title").textContent = notes ? "Your PC: " + notes + (notes === 1 ? " note" : " notes") + " to read" : "Your PC: everything is there";
+  $("pc-rows").replaceChildren(...rows.map(r => {
+    const ok = r.state === "OK";
+    const li = el("li", undefined, ok ? "ok" : "warn"), mark = el("span", undefined, "mark"), text = el("span", undefined, "grow");
+    mark.append(icon(ok ? "check" : "alert"));
+    text.append(el("b", r.name), el("br"), el("span", r.text, "muted"));
+    li.append(mark, text);
+    return li;
+  }));
+  $("pc").hidden = false;
+}
+
 async function init() {
   restoreState();
   $("ip0").value = $("ip2").value = S.ip;
@@ -1612,6 +1630,7 @@ async function init() {
   } else if (S.after) { S.step = 4; watchAfter(); }
   else while (S.step > 0 && !reachable(S.step)) S.step--;
   render();
+  loadPc();
   loadReport();
   tick();
   setInterval(tick, EVERY);

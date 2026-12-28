@@ -16,6 +16,7 @@ TOP_PAGES = [
     ("Overview", "README.md"),
     ("Step-by-step guide", "guide.md"),
     ("Special cases", "guide-special-cases.md"),
+    ("Flash in the browser", "web-assistant.md"),
     ("Commands", "commands.md"),
     ("Troubleshooting", "troubleshooting.md"),
     ("Background and open questions", "background.md"),
