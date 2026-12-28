@@ -64,6 +64,8 @@ Needed once.
    pip install -r requirements.txt
    ```
 
+   Then `python ota.py doctor` shows what this PC has and what is still missing ([`doctor`](commands.md#doctor)).
+
 4. **A way to compile ESPHome.** One of these:
    - the `esphome` command (`pip install esphome`, `pipx install esphome` on Linux), or
    - **Docker** (Docker Desktop on Windows; it has to be running). `build --compile` uses it automatically. The first compile downloads a 3 GB toolchain into the

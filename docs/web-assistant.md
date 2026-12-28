@@ -26,6 +26,9 @@ server. The address ends in a token that is new at every start.
 
 ![Start page with what you need: a Shelly on its own firmware, your ESPHome build or YAML, and a UART adapter](assets/web/1-welcome.png)
 
+*Your PC* below that list tells you whether something is missing on this computer; open it to read what. It is the list of
+[`ota.py doctor`](commands.md#doctor). The two notes in the picture come from the simulated setup.
+
 ## Step 1: pick the device
 
 The page looks for your Shelly on its own, at `192.168.33.1` and in your network. Press **This one** on the card that fits, or pick
