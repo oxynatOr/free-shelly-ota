@@ -36,6 +36,9 @@ _COPY_BACK_8266 = (f'd="{_DATA}/build/$2/.pioenvs/$2" && t="$1/.esphome/build/$2
 OTA_BIN = "firmware.ota.bin"
 FACTORY_BIN = "firmware.factory.bin"
 
+# The ESPHome image prints these two lines on stdout, before the config, when its cache folder does not exist yet.
+_FIRST_RUN_NOTICE = ("Creating cache directory ", "You can change this behavior by mounting ")
+
 
 class CompileError(OtaError):
     pass
@@ -203,7 +206,14 @@ def resolve_config(yaml: Path, runner: str = "auto", image: str = DEFAULT_IMAGE,
         raise CompileError(f"Could not start {cmd[0]}: {e}") from e
     if done.returncode != 0:
         raise CompileError("ESPHome could not read the config:\n  " + "\n  ".join(_why(done)))
-    return done.stdout
+    return _without_notice(done.stdout)
+
+
+def _without_notice(text: str) -> str:
+    """The output of `esphome config` without the first-run notice of the Docker image in front of it."""
+    while text.startswith(_FIRST_RUN_NOTICE):
+        text = text.partition("\n")[2]
+    return text
 
 
 def _why(done: "subprocess.CompletedProcess") -> list[str]:
