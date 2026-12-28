@@ -213,34 +213,10 @@ def _ask_download(args, missing: str) -> bool:
 
 def _partition_csv_package(p, args) -> Path:
     """The official package to read the table from: --official, the cache, or (asked or --download) the update API."""
-    wanted = None
-    if args.layout:
-        # --layout decides alone: partition-csv has no YAML and no factory.bin to read a table from
-        wanted = layouts.layout_for_build(p, layout=args.layout, yaml_path=None, factory=None)
-    found = args.official or layouts.cached_official(p, wanted, args.version, args.channel)
-    if found:
-        if wanted and builder.zip_layout_problems(wanted, found):
-            raise builder.OtaError(f"{found.name} has another flash layout than --layout {args.layout}.")
-        return found
-    what = f"No official {p.name} package"
-    if args.layout:
-        what += f" with the layout '{args.layout}'"
-    if args.version:
-        what += f" in version {args.version}"
-    what += f" is cached in {firmware.FW_DIR / p.package_name}."
-    shipped = MODULE_DIR / "partitions" / (wanted or p).csv_name
-    if args.layout and shipped.is_file():
-        what += f" The table of that layout also ships with the tool: {shipped}"
-    if not _ask_download(args, what):
-        raise builder.OtaError(f"{what}\n  Fix: add --download, run 'ota.py fetch {p.name}', "
-                               f"or pass --official <zip>.")
-    with contextlib.redirect_stdout(sys.stderr):
-        found = layouts.fetch_official(p, refresh=True, version=args.version, insecure=args.insecure, cafile=args.cafile,
-                                channel=args.channel)
-    if wanted and builder.zip_layout_problems(wanted, found):
-        raise builder.OtaError(f"The update API serves {found.parent.name}, which has another flash layout than --layout "
-                               f"{args.layout}. Older packages: 'ota.py fetch {p.name} --from-version <installed version>'.")
-    return found
+    with contextlib.redirect_stdout(sys.stderr):      # stdout is the table: the download's messages go to stderr
+        return layouts.official_for_csv(p, layout=args.layout, official=args.official, version=args.version,
+                                        channel=args.channel, insecure=args.insecure, cafile=args.cafile,
+                                        ask_download=lambda missing: _ask_download(args, missing))
 
 
 def cmd_partition_csv(args) -> None:
@@ -343,9 +319,8 @@ def _compile_for_build(args, p):
     choose = bool(p.variants()[1:]) and not args.layout
     found = None
     if choose:
-        size = layouts.table_app_size(p, args.compile, None, cfg)
-        if size is not None:
-            p = found = layouts.variant_for_size(p, size)
+        found = layouts.layout_of_table(p, args.compile, None, cfg)
+        p = found or p
     problems = lint.lint_esphome(args.compile, p, cfg=cfg, relocated=args.pt_addr is not None)
     if problems:      # before the compile, which takes minutes
         raise builder.OtaError("ESPHome config check failed:\n  - " + "\n  - ".join(problems))
@@ -357,9 +332,7 @@ def _compile_for_build(args, p):
     args.esphome_factory = args.esphome_factory or done.factory
     args.esphome_yaml = args.esphome_yaml or args.compile
     if choose:      # the table that was really built decides
-        size = layouts.table_app_size(p, None, done.factory)
-        if size is not None:
-            found = layouts.variant_for_size(p, size)
+        found = layouts.layout_of_table(p, None, done.factory) or found
     return found
 
 
@@ -405,33 +378,9 @@ def cmd_build(args) -> None:
     drop = tuple(x for x in args.drop.split(",") if x)
     if args.drop_fs:
         drop += ("fs",)
-    if args.official:
-        official = args.official
-        if wanted and builder.zip_layout_problems(wanted, builder.require_zip(official, "official ZIP")):
-            raise builder.OtaError(f"--official {official.name} has another flash layout than your partition table "
-                                   f"({wanted.csv_name}). Give the matching package, or build with the matching CSV.")
-    else:
-        official = layouts.cached_official(p, wanted, args.version, args.channel)
-    if official is None:
-        if not args.download:
-            if args.channel == "beta" and not args.version:
-                raise builder.OtaError(f"No beta of {p.name} with the layout needed is cached in "
-                                       f"{firmware.FW_DIR / p.package_name}. Fix: 'ota.py fetch {p.name} --channel beta', "
-                                       "or add --download.")
-            if wanted:
-                raise builder.OtaError(
-                    f"No official {p.name} package with this flash layout ({p.csv_name}, app slot 0x{p.app_slot_size:x}) in "
-                    f"{firmware.FW_DIR / p.package_name}.\n  Fix: 'ota.py fetch {p.name}' gets the newest package, which may "
-                    f"have another layout; an older one: add --from-version <installed version> to that fetch. Or pass "
-                    f"--official <zip>.", cause="build_layout")
-            raise builder.OtaError(
-                f"No official {p.name} ZIP in {firmware.FW_DIR / p.package_name}. Put one there, pass --official <zip>, "
-                f"run 'ota.py fetch {p.name}', or add --download to build.")
-        official = layouts.fetch_official(p, version=args.version, insecure=args.insecure, cafile=args.cafile,
-                                  channel=args.channel, from_version=args.from_version)
-        if wanted and builder.zip_layout_problems(wanted, official):
-            raise builder.OtaError(f"The package from the update API has another flash layout than your partition table "
-                                   f"({wanted.csv_name}), and no matching one is cached in {firmware.FW_DIR / p.package_name}.")
+    official = layouts.official_for_build(p, wanted, official=args.official, version=args.version, channel=args.channel,
+                                          from_version=args.from_version, download=args.download,
+                                          insecure=args.insecure, cafile=args.cafile)
 
     def run_build(target: Path) -> builder.BuildResult:
         return builder.build(p, args.app, official, target, drop=drop, tag=args.tag, factory=args.esphome_factory,
