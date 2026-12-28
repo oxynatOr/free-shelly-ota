@@ -19,7 +19,11 @@ import zipfile
 import textwrap
 from pathlib import Path
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, firmware, gen1, lint, logview, logwatch,
+from shelly_ota import startcheck
+
+startcheck.require()                # before the imports below: an old Python or a missing PyYAML would end in a traceback
+
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, doctor, firmware, gen1, lint, logview, logwatch,
                         pinout, profile, rpc, secrets_check, sender, ui,
                         webjob)
 from shelly_ota.logview import Level
@@ -51,6 +55,7 @@ COMMANDS = [
         ("web", "flash assistant in the browser"),
     ]),
     ("Tools", [
+        ("doctor", "check what this PC has: Python, packages, compiler, cached firmware"),
         ("inspect", "show and verify an OTA ZIP"),
         ("calib", "read the meter's factory calibration from a flash dump"),
         ("devkit", "write a flash image of a package for a dev board"),
@@ -784,6 +789,11 @@ def cmd_web(args) -> None:
     webui.run(port=args.port, open_browser=not args.no_browser)
 
 
+def cmd_doctor(args) -> None:
+    for line in doctor.report(doctor.check()):
+        ui.say(line)
+
+
 def cmd_inspect(args) -> None:
     p = profile.load_profile(args.device) if args.device else None
     ui.say(builder.inspect_zip(args.zip, p))
@@ -1194,6 +1204,7 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--no-browser", action="store_true", help="do not open the browser, only print the address")
     w.set_defaults(func=cmd_web)
 
+    _command(sub, "doctor", epilog=_epilog("doctor", "doctor", "It only looks; it installs and changes nothing.")).set_defaults(func=cmd_doctor)
     _command(sub, "colors").set_defaults(func=cmd_colors)
     return ap
 
