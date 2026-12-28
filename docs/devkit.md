@@ -100,7 +100,7 @@ The chip family must match and the flash must hold the whole partition table of 
 2. **Stage 1, the board boots.** Make the image and write it with the commands the tool prints:
 
    ```
-   python ota.py fetch PlusUni --insecure
+   python ota.py fetch PlusUni
    python ota.py devkit PlusUni --flash-size 4MB
    ```
 

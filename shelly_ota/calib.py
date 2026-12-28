@@ -44,7 +44,7 @@ def references(scales: dict) -> dict[str, float]:
 
 def report(channels: dict[str, dict]) -> str:
     """YAML text with the references of every channel."""
-    lines = ["# Factory calibration as ESPHome bl0942 references (10^11 / scale). Checked on the Plug S Gen3 and Plug M Gen3 only.",
+    lines = ["# Factory calibration as ESPHome bl0942 references (10^11 / scale). Checked on the Plug S Gen3, Plug M Gen3 and Plug PM Gen3 only.",
              "# Leave energy_reference unset: ESPHome derives it from power_reference. The values belong to this one unit.",
              "sensor:"]
     for name in sorted(channels, key=lambda key: int(key[6:])):

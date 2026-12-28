@@ -47,7 +47,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlusI4 --insecure
+python ota.py fetch PlusI4
 python ota.py build PlusI4 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send PlusI4 out/PlusI4-app-<date>.zip --ip <device IP>
 ```
@@ -93,7 +93,7 @@ Not mapped yet: the tester has not tried the four physical inputs and the onboar
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlusI4 --insecure
+   python ota.py fetch PlusI4
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

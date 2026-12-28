@@ -54,7 +54,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlusWallDimmer --insecure
+python ota.py fetch PlusWallDimmer
 python ota.py build PlusWallDimmer app.ota.bin --esphome-factory app.factory.bin --esphome-yaml wall-dimmer.yaml
 python ota.py send PlusWallDimmer out/PlusWallDimmer-app-<date>.zip --ip <device IP>
 ```
@@ -156,7 +156,7 @@ component unchanged after this tool was **not tried**.
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlusWallDimmer --insecure
+   python ota.py fetch PlusWallDimmer
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

@@ -2,8 +2,8 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
-![State of the 2.2.0 layout: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
+![State of the 2.2.0 layout: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 ![Relay: none](https://img.shields.io/badge/relay-none-lightgrey.svg?style=flat-square)
@@ -16,7 +16,7 @@ This plug **only measures**: Shelly lists the Plug PM Gen3 as a monitoring devic
 
 | Fact | Value |
 | --- | --- |
-| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
 | **Profile** | `PlugPMG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
 | **Model** | S3PL-30116EU |
 | **Package** | 2.1.0 (stable); for the [second layout](#220-layout): 2.2.0 |
@@ -26,10 +26,17 @@ This plug **only measures**: Shelly lists the Plug PM Gen3 as a monitoring devic
 
 | What | Result |
 | --- | --- |
-| `send` with `--esphome-factory`, 2026-10-12 | ✅ flashed over OTA with this tool (owner report) |
-| The 2.2.0 layout | 🔬 dev board only ([2.2.0 layout](#220-layout)) |
+| `send` with `--esphome-factory`, 2026-10-12 (first layout) | ✅ flashed over OTA with this tool (owner report) |
+| The 2.2.0 layout, from stock 2.2.2, 2026-12-27 | ✅ two plugs ([maleadt](https://github.com/maleadt), [#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)) |
+| Later ESPHome OTA | ✅ two on one plug |
+| Power metering | ✅ compared with stock from 600 to 1500 W ([factory calibration](#factory-calibration)) |
+| Button, LED | ✅ |
 
-Not recorded yet: the log lines and the readings.
+**Run of #234:**
+
+- Both plugs shipped with `1.7.99-plugpmg3prod1` and were updated by Shelly to 2.1.1, then 2.2.2. `enhanced_security` stayed `false`.
+- The target slot was 0, so no `restore` was needed. Loader `010004ff`, `update? 1`; ESPHome 2026.12.2 (ESP-IDF 6.1.1) came up without a power cycle.
+- The second plug logged `FW signatures: want 07 got 00` and refused eFuse writes; the update succeeded ([eFuse note](../background.md#efuse)).
 
 > [!NOTE]
 > **Package 2.1.0**
@@ -51,13 +58,14 @@ Check first:
 Also:
 
 - [ ] The device is a Plug PM Gen3 (`PlugPMG3`, S3PL-30116EU), not a Plug M.
+- [ ] Sending over the plug's own access point (`--ip 192.168.33.1`): after Shelly's update to 2.2.2 it was off on the plug of #234. `Wifi.SetConfig` turns it on again and needs a password or `is_open: true`.
 
 ### Quick path
 
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlugPMG3 --insecure
+python ota.py fetch PlugPMG3
 python ota.py build PlugPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send PlugPMG3 out/PlugPMG3-app-<date>.zip --ip <device IP>
 ```
@@ -93,16 +101,19 @@ slot size does not match the profile.
 
 ## Pins
 
-Read from the stock 2.0.1 firmware (a flash dump and the boot log of a real plug). **Not verified against the plug**: nobody has reported readings from a running ESPHome on it yet.
+Meter, button and LED were tried on a real plug under ESPHome ([#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)). There is no relay, and no temperature sensor (NTC) was found.
+[`ota.py config PlugPMG3`](../commands.md#config) writes an ESPHome skeleton from this table.
 
-| Function | Pin |
-| --- | --- |
-| BL0942 power meter (UART1, 9600 8N1) | ESP **RX GPIO6**, ESP **TX GPIO7** |
-| Button (polarity assumed: pull-up, inverted) | GPIO18 |
-| LED: addressable, 4 pixels (RMT, 20 MHz); chip type and colour order are copied from the Plug S, not read | GPIO5 |
-| BL0942 CF/ZX pin (see below) | GPIO10 |
-| Relay | none |
-| Temperature (NTC) | none found |
+<!-- pinout:start, generated from pinouts/PlugPMG3.yaml, edit there -->
+
+| Function | Pin | Status |
+| --- | --- | --- |
+| BL0942 power meter (UART, 9600 baud) | ESP **RX GPIO6**, ESP **TX GPIO7**. UART1, 8N1 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| Button (pull-up, inverted) | GPIO18 | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| LED: addressable (WS2812, 4 pixels) | GPIO5. RMT; GRB order. Seen from the front the pixels run clockwise, starting at the bottom right | ![confirmed](../assets/badges/pin-confirmed.svg) |
+| BL0942 CF/ZX pin | GPIO10. Multiplexed CF/ZX; ESPHome's bl0942 does not use it | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+
+<!-- pinout:end -->
 
 - The boot log names the meter (BL0942) and its calibration. The stock firmware sets it up with register `0x19` (MODE) = `0x8F` and `0x14` = `0x33`; ESPHome's `bl0942` does not
   expose these, so the no-load behaviour can differ from stock.
@@ -110,8 +121,54 @@ Read from the stock 2.0.1 firmware (a flash dump and the boot log of a real plug
   zero crossings only if register `OT_FUNX` (`0x18`) is set to 2. The Plug PM image has no zero-cross code and no caller that selects mode 2, so the pin most likely stays on CF.
   This was not measured. ESPHome's `bl0942` does not use the pin.
 - No ADC pin was found in the firmware, so there is probably no NTC. Apart from the UART transmit pin and the LED data line, the app configures no output pin.
-- The calibration values in the device's `shelly` partition (voltage, current, power, energy scale) are not used by a plain `bl0942` config. Compare the readings with a reference meter and
-  adjust.
+- A plain `bl0942` config does not use the calibration values in the device's `shelly` partition: see below.
+
+## Factory calibration
+
+Shelly stores the calibration of each plug in the `shelly` partition. The reference for ESPHome is 10^11 / scale
+([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)). With a flash backup, [`ota.py calib`](../commands.md#calib) prints the values.
+Without one, the config can read them at every boot, so there is nothing to copy per plug
+(from [maleadt](https://github.com/maleadt), [#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)). Give your `bl0942` sensor `id: meter` and add:
+
+```yaml
+json:
+
+esphome:
+  includes:
+    - <esp_partition.h>
+  on_boot:
+    # after the UART (1000), before bl0942 derives its power and energy scales (600)
+    priority: 700
+    then:
+      - lambda: |-
+          const auto *part = esp_partition_find_first(ESP_PARTITION_TYPE_ANY, ESP_PARTITION_SUBTYPE_ANY, "shelly");
+          uint8_t buf[512];
+          if (part == nullptr || esp_partition_read(part, 0x1000, buf, sizeof(buf)) != ESP_OK)
+            return;
+          size_t len = 0;
+          while (len < sizeof(buf) && buf[len] != 0xFF && buf[len] != 0)
+            len++;
+          json::parse_json(buf, len, [](JsonObject root) -> bool {
+            JsonObject s = root["factory"]["calib"]["scales0"];
+            float v = s["voltage_scale"] | 0.0f, i = s["current_scale"] | 0.0f, p = s["apower_scale"] | 0.0f;
+            if (v <= 0 || i <= 0 || p <= 0)
+              return false;
+            id(meter).set_voltage_reference(1e11f / v);
+            id(meter).set_current_reference(1e11f / i);
+            id(meter).set_power_reference(1e11f / p);
+            return true;
+          });
+```
+
+Same plug, same heater, before and after the conversion (ESPHome scaled to the same voltage):
+
+| Heater | Stock 2.2.2 | ESPHome |
+| --- | --- | --- |
+| Low | 614.0 W | 612.9 W |
+| Medium | 903.7 W | 901.4 W |
+| High | 1481.9 W | 1477.8 W |
+
+Below 600 W nothing was compared. At the heater's standby stock showed 0 W and ESPHome 0.94 W.
 
 ## Flash it
 
@@ -124,7 +181,7 @@ Read from the stock 2.0.1 firmware (a flash dump and the boot log of a real plug
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlugPMG3 --insecure
+   python ota.py fetch PlugPMG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -178,8 +235,8 @@ Please report what you see, also when it works: [open a device report](https://g
 > nothing). A package of the first layout on 2.2.0 only gets a warning (on a dev board with `PlugSG3` it ran).
 
 > [!NOTE]
-> **DevKit-tested (2026-11-25/26), not on the real device:** `restore` and `send` of an ESPHome SoftAP package with this layout
-> ran on an ESP32-C3 dev board and ESPHome started with this table ([Dev board runs](../devkit-runs.md)).
+> **Confirmed on two real plugs** from stock 2.2.2 ([maleadt](https://github.com/maleadt), [#234](https://github.com/oxynatOr/free-shelly-ota/issues/234), 2026-12-27).
+> Before, it had run on an ESP32-C3 dev board ([Dev board runs](../devkit-runs.md)).
 
 Shelly's stable `2.2.0` for this device has a **different flash layout**. The `PlugPMG3` profile lists it under `layouts:`; `build` uses it when your partition table matches it. Each cell reads **start / size**.
 
@@ -199,7 +256,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `P
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch PlugPMG3 --insecure`
+1. **Fetch** the package: `python ota.py fetch PlugPMG3`
    - a device on older firmware: `python ota.py restore PlugPMG3` first, then `send PlugPMG3`
 2. **Build against its table:** copy `partitions/PlugPMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 3. **Then** `python ota.py build PlugPMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send PlugPMG3`.

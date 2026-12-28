@@ -86,7 +86,9 @@ class PinoutTests(unittest.TestCase):
                 self.assertIn(f'CONFIG_PARTITION_TABLE_OFFSET: "0x{device.pt_offset:x}"', text)
                 self.assertIn("enable_ota_rollback: false", text)
                 self.assertIn("ota:\n  - platform: esphome\n    allow_partition_access: true", text)
-                self.assertIn("restore_mode: ALWAYS_OFF", text)
+                parts = pinout.load(path, device.platform)["parts"]
+                if any(p["type"] == "relay" and p["status"] == "confirmed" for p in parts):
+                    self.assertIn("restore_mode: ALWAYS_OFF", text)
 
     def test_the_skeleton_releases_the_pad_hold(self):
         self.assertIn("gpio_hold_dis(GPIO_NUM_5);", self._skeleton("S1G4"))

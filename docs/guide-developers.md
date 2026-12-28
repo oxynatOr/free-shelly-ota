@@ -58,7 +58,7 @@ Modules in `shelly_ota/`:
    ```
 
 3. Run `python ota.py -h`, `python ota.py profiles` and `python ota.py list`.
-4. **Fill the firmware cache** for the devices you work on: `python ota.py fetch <Profile> --insecure`. The official packages are Shelly's property and are not in the
+4. **Fill the firmware cache** for the devices you work on: `python ota.py fetch <Profile>`. The official packages are Shelly's property and are not in the
    repository; many tests need them.
 5. Check your Git identity before the first commit: `git config user.name` and `git config user.email`. Use your own, or GitHub's noreply address.
 6. Docker users: Docker has to be running for compile tests; the cache volume is `free-shelly-esphome-cache`.
@@ -205,7 +205,7 @@ DevKit rules:
 
 ## 10. Change a profile
 
-To see whether Shelly has published something new: `python ota.py profiles --check-api --insecure` (add `--download` to compare the
+To see whether Shelly has published something new: `python ota.py profiles --check-api` (add `--download` to compare the
 flash layout and loader of new packages).
 
 1. Edit `devices/<Profile>.yaml`.

@@ -19,7 +19,11 @@ import zipfile
 import textwrap
 from pathlib import Path
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, compile_tasmota, devicegen, devkit, firmware, gen1, lint, logview, logwatch,
+from shelly_ota import startcheck
+
+startcheck.require()                # before the imports below: an old Python or a missing PyYAML would end in a traceback
+
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, compile_tasmota, devicegen, devkit, doctor, firmware, gen1, lint, logview, logwatch,
                         pinout, profile, rpc, secrets_check, sender, tasmota, tasmota_release, ui,
                         webjob)
 from shelly_ota.logview import Level
@@ -51,6 +55,7 @@ COMMANDS = [
         ("web", "flash assistant in the browser"),
     ]),
     ("Tools", [
+        ("doctor", "check what this PC has: Python, packages, compiler, cached firmware"),
         ("inspect", "show and verify an OTA ZIP"),
         ("calib", "read the meter's factory calibration from a flash dump"),
         ("devkit", "write a flash image of a package for a dev board"),
@@ -70,7 +75,7 @@ TOP_OPTIONS = [
                      "goes before the command"),
 ]
 TYPICAL_RUN = [
-    "python ota.py fetch PlugMG3 --insecure",
+    "python ota.py fetch PlugMG3",
     "python ota.py build PlugMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml",
     "python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP> --watch 120",
 ]
@@ -86,7 +91,7 @@ RESTORE_HELP = ("note: restore works only while Shelly firmware still runs; a de
                 "ESPHome does not answer (UART is the way back). The official package may reset NVS and\n"
                 "otadata: Wi-Fi and settings can be lost.")
 PC_GROUP = "this PC"
-CAFILE_HELP = "check TLS against the CA certificates in PEM only (e.g. Shelly's CA); TLS stays on, unlike --insecure"
+CAFILE_HELP = "check TLS against the CA certificates in PEM only (default: Shelly's root CA, taken from a package)"
 SLOT_SWAP_HELP = ("EXPERIMENTAL, seen working on two dev boards only: if the installer will write to slot 1, send the package with "
                   "app_0/app_1 subtypes swapped in its partition table (labels and addresses stay Shelly's), so ESPHome's "
                   "bootloader starts slot 1; no restore first. Needs a package built with build --tasmota, or with --esphome-factory and --pt-addr "
@@ -147,7 +152,11 @@ def cmd_colors(args) -> None:
 def cmd_profiles(args) -> None:
     if args.check_api:
         names = [profile.load_profile(args.device).name] if args.device else profile.list_devices()
-        attention = apicheck.check_api(names, download=args.download, insecure=args.insecure, cafile=args.cafile, out=ui.say)
+        cafile = args.cafile
+        if not cafile and not args.insecure:
+            first = profile.load_profile(names[0])
+            cafile, _ = firmware.shelly_root(profile.load_profile(first.parent).update_id if first.parent else first.update_id)
+        attention = apicheck.check_api(names, download=args.download, insecure=args.insecure, cafile=cafile, out=ui.say)
         if attention:
             raise builder.OtaError(f"{len(attention)} profile(s) need attention: {', '.join(attention)}.")
         return
@@ -207,27 +216,13 @@ def _ask(question: str) -> str:
     return sys.stdin.readline().strip()
 
 
-def _ask_download_tls(args, missing: str) -> bool:
-    """Whether to download, and how TLS is checked: sets args.insecure / args.cafile. False: do not download."""
+def _ask_download(args, missing: str) -> bool:
+    """Whether to download: --download, or a yes in the terminal."""
     if args.download:
         return True
     if not (sys.stdin.isatty() and sys.stderr.isatty()):
         return False
-    choice = _ask(f"{missing}\n"
-                  "Download it now? Shelly's servers use a private CA:\n"
-                  "  [c] check TLS against a CA file (PEM; 'ota.py ca' writes it from a package)\n"
-                  "  [i] insecure: no TLS check\n"
-                  "  [n] no (default)\n"
-                  "> ").lower()
-    if choice == "i":
-        args.insecure = True
-        return True
-    if choice == "c":
-        path = _ask("CA file: ").strip('"')
-        if path:
-            args.cafile = Path(path)
-            return True
-    return False
+    return _ask(f"{missing}\nDownload it now? [y/N] ").lower() in ("y", "yes")
 
 
 def _cached_official(p, wanted, version: str | None, channel: str) -> Path | None:
@@ -262,8 +257,8 @@ def _partition_csv_package(p, args) -> Path:
     shipped = MODULE_DIR / "partitions" / (wanted or p).csv_name
     if args.layout and shipped.is_file():
         what += f" The table of that layout also ships with the tool: {shipped}"
-    if not _ask_download_tls(args, what):
-        raise builder.OtaError(f"{what}\n  Fix: add --download (with --cafile PEM or --insecure), run 'ota.py fetch {p.name}', "
+    if not _ask_download(args, what):
+        raise builder.OtaError(f"{what}\n  Fix: add --download, run 'ota.py fetch {p.name}', "
                                f"or pass --official <zip>.")
     with contextlib.redirect_stdout(sys.stderr):
         found = _fetch_official(p, refresh=True, version=args.version, insecure=args.insecure, cafile=args.cafile,
@@ -343,7 +338,10 @@ def cmd_ca(args) -> None:
         if source is None:
             raise builder.OtaError(f"No official ZIP cached in {firmware.FW_DIR}. Pass --zip <package> or run 'ota.py fetch <device>'.")
     der = cacert.extract_from_zip(source)
-    output = args.output or MODULE_DIR / "fw" / "shelly-ca.pem"
+    output = args.output or firmware.root_file(firmware.FW_DIR)
+    if output.is_file() and output.read_bytes().replace(b"\r\n", b"\n") == cacert.to_pem(der):
+        ui.say(f"OK: {output} is already there and holds this certificate. `fetch` uses it by itself.")
+        return
     if output.exists() and not args.force:
         raise builder.OtaError(f"{output} already exists (use --force to overwrite).")
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -352,7 +350,8 @@ def cmd_ca(args) -> None:
     ui.say(f"  root CA from {source}")
     ui.say(f"  SHA-256 {cacert.colon_hex(cacert.fingerprint(der))}")
     ui.say(f"  valid until {cacert.SHELLY_ROOT_NOT_AFTER}")
-    ui.say(f"  use it with: python ota.py fetch <device> --cafile {output}")
+    ui.say("  `fetch` takes the root out of a package by itself; this file is for other tools" if args.output else
+           "  `fetch` uses this file by itself")
     ui.say("NOTE: the check above is against the fingerprint fixed in this tool. A package you got with --insecure was not "
            "checked by TLS, so compare the fingerprint with the one in the documentation as well.")
     if cacert.expired():
@@ -880,6 +879,11 @@ def cmd_web(args) -> None:
     webui.run(port=args.port, open_browser=not args.no_browser)
 
 
+def cmd_doctor(args) -> None:
+    for line in doctor.report(doctor.check()):
+        ui.say(line)
+
+
 def cmd_inspect(args) -> None:
     p = profile.load_profile(args.device) if args.device else None
     ui.say(builder.inspect_zip(args.zip, p))
@@ -922,6 +926,7 @@ def send_options() -> argparse.ArgumentParser:
     g.add_argument("--yes", action="store_true", help="do not ask before flashing")
     g.add_argument("--force", action="store_true",
                    help="send even if the device model does not match, the package keeps Shelly's bootloader (no --esphome-factory), "
+                        "no official package is cached to compare it with, "
                         "or its flash layout is newer than the device's firmware")
     g.add_argument("--ignore-slot", action="store_true",
                    help="send even if the installer would write to a slot that ESPHome's bootloader does not start")
@@ -1015,7 +1020,7 @@ def build_parser() -> argparse.ArgumentParser:
     dev_help = "profile name (python ota.py list shows them)"
     dev, snd, lvl = device_options(), send_options(), level_options()
 
-    f = _command(sub, "fetch", usage="ota.py fetch DEVICE [options]", epilog=_epilog("fetch DuoBulbG3 --insecure", "fetch"))
+    f = _command(sub, "fetch", usage="ota.py fetch DEVICE [options]", epilog=_epilog("fetch DuoBulbG3", "fetch"))
     f.add_argument("device", metavar="DEVICE", help=dev_help)
     g = f.add_argument_group("cache")
     g.add_argument("--version", metavar="VER", help="use this cached version")
@@ -1026,7 +1031,7 @@ def build_parser() -> argparse.ArgumentParser:
     g.add_argument("--from-version", metavar="VER",
                    help="ask the update API as a device running VER would (e.g. 1.4.4 gets the 2.0.1 stable step)")
     tls = g.add_mutually_exclusive_group()
-    tls.add_argument("--insecure", action="store_true", help="skip TLS check (Shelly uses a private CA)")
+    tls.add_argument("--insecure", action="store_true", help="skip the TLS check: nothing then proves that the download comes from Shelly")
     tls.add_argument("--cafile", type=Path, metavar="PEM", help=CAFILE_HELP)
     f.set_defaults(func=cmd_fetch)
 
@@ -1286,7 +1291,7 @@ def build_parser() -> argparse.ArgumentParser:
     pr.add_argument("--check-api", action="store_true", help="ask Shelly's update API what it offers for each profile")
     pr.add_argument("--download", action="store_true",
                     help="with --check-api: fetch a new package and compare its flash layout and loader with the profile")
-    pr.add_argument("--insecure", action="store_true", help="with --check-api: no TLS check (Shelly uses a private CA)")
+    pr.add_argument("--insecure", action="store_true", help="with --check-api: no TLS check")
     pr.add_argument("--cafile", type=Path, metavar="PEM", help="with --check-api: check TLS against this CA file")
     pr.set_defaults(func=cmd_profiles)
 
@@ -1301,6 +1306,7 @@ def build_parser() -> argparse.ArgumentParser:
     w.add_argument("--no-browser", action="store_true", help="do not open the browser, only print the address")
     w.set_defaults(func=cmd_web)
 
+    _command(sub, "doctor", epilog=_epilog("doctor", "doctor", "It only looks; it installs and changes nothing.")).set_defaults(func=cmd_doctor)
     _command(sub, "colors").set_defaults(func=cmd_colors)
     return ap
 

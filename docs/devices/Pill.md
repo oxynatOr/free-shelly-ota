@@ -40,7 +40,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch Pill --insecure
+python ota.py fetch Pill
 python ota.py build Pill app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send Pill out/Pill-app-<date>.zip --ip <device IP>
 ```
@@ -91,7 +91,7 @@ needed. The sensor port takes Shelly's add-ons (5-terminal, SSR, analog 0 to 30 
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch Pill --insecure
+   python ota.py fetch Pill
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -157,7 +157,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `P
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch Pill --insecure`
+1. **Fetch** the package: `python ota.py fetch Pill`
    - a device on older firmware: `python ota.py restore Pill` first, then `send Pill`
 2. **Build against its table:** copy `partitions/Pill-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 3. **Then** `python ota.py build Pill app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send Pill`.

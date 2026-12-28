@@ -35,7 +35,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch Plus1 --insecure
+python ota.py fetch Plus1
 python ota.py build Plus1 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send Plus1 out/Plus1-app-<date>.zip --ip <device IP>
 ```
@@ -76,7 +76,7 @@ ota:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch Plus1 --insecure
+   python ota.py fetch Plus1
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:

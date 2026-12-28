@@ -187,9 +187,17 @@ class JobTests(unittest.TestCase):
         shelly = FakeShelly(ver="2.2.0")
         self.addCleanup(shelly.addCleanup)
         package = made_up_package(self.tmp)
+        (self.tmp / "official").mkdir()
+        official = made_up_package(self.tmp / "official", parts=("app", "boot"))
+        # the real ota.py in a process of its own, with a made-up official package in place of the firmware cache
+        runner = self.tmp / "run_ota.py"
+        runner.write_text(f"import sys\nfrom pathlib import Path\nsys.path.insert(0, {str(ROOT)!r})\nimport ota\n"
+                          f"ota.sender.official_zip_for = lambda *a, **k: Path({str(official)!r})\nsys.exit(ota.main())\n",
+                          encoding="utf-8")
         for answer, sent in (("no", 0), ("yes", 1)):
             job = webjob.Job(1, "flash", ["send", "DuoBulbG3", str(package), f"--ip={shelly.addr}", "--port=0",
-                                          "--log-port=0", "--timeout=20", "--host=127.0.0.1"])
+                                          "--log-port=0", "--timeout=20", "--host=127.0.0.1"],
+                             command=[sys.executable, "-u", str(runner)])
             self.addCleanup(job.cancel)
             wait_for(lambda: job.state()["question"] or job.done.is_set(), 60)
             question = job.state()["question"]
@@ -404,6 +412,13 @@ def made_up_package(folder: Path, device: str = "DuoBulbG3", parts=("app",)) -> 
         for name in parts:
             z.writestr(name + ".bin", app)
     return path
+
+
+def made_up_official(folder: Path):
+    """Patches the cache: a made-up official package for `send` to compare with, so that a test needs no official firmware."""
+    (folder / "official").mkdir()
+    official = made_up_package(folder / "official", parts=("app", "boot"))
+    return mock.patch.object(sender, "official_zip_for", return_value=official)
 
 
 class DataTests(unittest.TestCase):
@@ -649,6 +664,14 @@ class ServerTests(unittest.TestCase):
             self.jobs.current = mock.Mock(number=1, done=threading.Event())
             self.assertEqual(self.call("/api/search", {})[0], 409)          # not while a job runs
             self.assertEqual(find.call_count, 1)
+
+    def test_doctor(self):
+        rows = [webui.doctor.Row("NOTE", "Compiler", "none")]
+        with mock.patch.object(webui.doctor, "check", return_value=rows) as check:
+            status, body, _ = self.call("/api/doctor", {})
+        self.assertEqual((status, json.loads(body)), (200, {"rows": [{"state": "NOTE", "name": "Compiler", "text": "none"}]}))
+        check.assert_called_once_with(web=True)
+        self.assertEqual(self.call("/api/doctor", {}, token="wrong")[0], 403)
 
     def test_page_and_logo(self):
         status, body, headers = self.call("/")

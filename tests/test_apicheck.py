@@ -93,17 +93,16 @@ class PartitionCsvDownloadTests(unittest.TestCase):
             with self.assertRaises(builder.OtaError) as cm:
                 ota._partition_csv_package(self.p, self.args())
         fetch.assert_not_called()
-        for text in ("is cached in", "PlugMG3-stock-2.2.0.csv", "--download", "--insecure", "--cafile"):
+        for text in ("is cached in", "PlugMG3-stock-2.2.0.csv", "--download"):
             self.assertIn(text, str(cm.exception))
 
-    def test_the_answers_set_how_tls_is_checked(self):
-        for answers, expected, insecure, cafile in ((["i"], True, True, None), (["c", "ca.pem"], True, False, Path("ca.pem")),
-                                                    ([""], False, False, None), (["c", ""], False, False, None)):
+    def test_only_a_yes_downloads_and_no_answer_switches_tls_off(self):
+        for answer, expected in (("y", True), ("YES", True), ("", False), ("n", False), ("i", False), ("c", False)):
             args = self.args()
-            with mock.patch.object(ota, "_ask", side_effect=answers), mock.patch("sys.stdin.isatty", return_value=True), \
+            with mock.patch.object(ota, "_ask", return_value=answer), mock.patch("sys.stdin.isatty", return_value=True), \
                     mock.patch("sys.stderr.isatty", return_value=True):
-                self.assertEqual(ota._ask_download_tls(args, "missing"), expected, answers)
-            self.assertEqual((args.insecure, args.cafile), (insecure, cafile), answers)
+                self.assertEqual(ota._ask_download(args, "missing"), expected, answer)
+            self.assertEqual((args.insecure, args.cafile), (False, None), answer)
 
     def test_download_flag_fetches_without_asking(self):
         with mock.patch.object(firmware, "zip_for_layout", return_value=None), \

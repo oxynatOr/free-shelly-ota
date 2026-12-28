@@ -82,7 +82,7 @@ the page compiled it in Docker, check and flash passed, and Tasmota 16.0.0 start
 ## Without compiling: Tasmota's release images
 
 ```
-python ota.py fetch Mini1G4 --insecure
+python ota.py fetch Mini1G4
 python ota.py build Mini1G4 --tasmota-release --download
 python ota.py send Mini1G4 out/Mini1G4-tasmota-release-<date>.zip --slot-swap --watch 120
 ```

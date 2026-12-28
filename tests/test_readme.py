@@ -264,7 +264,8 @@ class DevicePageTests(unittest.TestCase):
         for page in self.pages:
             text = page.read_text(encoding="utf-8")
             first = self._profiles(text)[0]
-            self.assertIn(f"python ota.py fetch {first} --insecure", text, page.name)
+            self.assertIn(f"python ota.py fetch {first}", text, page.name)
+            self.assertNotIn("--insecure", text, page.name)      # fetch checks TLS by itself
             self.assertIn(f"python ota.py restore {first}", text, page.name)
 
     def test_config_snippets_allow_partition_access(self):

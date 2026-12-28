@@ -36,7 +36,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch Pro4PM --insecure
+python ota.py fetch Pro4PM
 python ota.py build Pro4PM app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send Pro4PM out/Pro4PM-app-<date>.zip --ip <device IP>
 ```
@@ -79,7 +79,7 @@ ota:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch Pro4PM --insecure
+   python ota.py fetch Pro4PM
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -157,7 +157,7 @@ it when your partition table matches it. Each cell reads **start / size**.
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch Pro4PM --insecure`
+1. **Fetch** the package: `python ota.py fetch Pro4PM`
    - a device on older firmware: `python ota.py restore Pro4PM` first, then `send Pro4PM`
 2. **Build against its table:** copy `partitions/Pro4PM-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep
    `CONFIG_PARTITION_TABLE_OFFSET: "0x8000"`

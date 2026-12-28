@@ -13,7 +13,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from needs_fw import base_zip, needs_fw  # noqa: E402
 from shelly_ota import __version__, builder, firmware, profile, secrets_check  # noqa: E402
-from test_builder import fake_app  # noqa: E402
+from test_builder import fake_app, seal  # noqa: E402
 
 PW = "hunter2-test-pw"
 SSID = "TestNet-42"
@@ -26,7 +26,7 @@ def image_with(*texts: bytes) -> bytes:
     for t in texts:
         app[pos:pos + len(t)] = t
         pos += len(t) + 8
-    return bytes(app)
+    return seal(app)
 
 
 class SecretsTests(unittest.TestCase):

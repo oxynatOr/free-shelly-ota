@@ -9,6 +9,7 @@ Thank you for helping. The most valuable contribution is a **report from a real 
 | You want to | Do this |
 | --- | --- |
 | Use the tool on a device | Follow the [Step-by-step guide](docs/guide.md), then [open a device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml) |
+| Test something that is not proven yet | Pick one of the [open calls for testers](https://github.com/oxynatOr/free-shelly-ota/issues?q=is%3Aissue+is%3Aopen+label%3A%22help+wanted%22) and answer in that issue |
 | Get a device that has no profile | [Request it](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=new-device.yml); it helps most if you offer to test it |
 | Report a wrong message or a crash | [Report a bug](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=bug.yml) with the output of `python ota.py --version` |
 | Improve the docs | Open a pull request; small fixes need no issue |

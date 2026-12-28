@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Callable, NamedTuple
 
 from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, tasmota, ui, webjob
-from .builder import OtaError, read_official_manifest, require_zip, variant_for_zip
+from .builder import OtaError, read_official_manifest, replaces_boot, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
 
@@ -434,6 +434,19 @@ def plain_package_text(name: str, forced: bool = False) -> str:
             f"  python ota.py build {name} app.ota.bin --esphome-factory app.factory.bin ...\n\n" + ending)
 
 
+def unknown_package_text(name: str, forced: bool = False) -> str:
+    """The message when no official ZIP is cached to compare the package with: the refusal, or with --force the warning."""
+    ending = ("  --force given: sending anyway, without these checks." if forced else
+              "  Then send again. Only if you are sure about the package and have UART at hand: add --force.")
+    return (f"NO OFFICIAL {name} PACKAGE IN THE CACHE to compare this one with.\n"
+            "  Without it send cannot tell whether the package carries ESPHome's bootloader, and it does not check whether the "
+            "installer writes to the slot that bootloader starts. If one of them is wrong, only UART may help.\n\n"
+            "  Get the official package (nothing is sent to the device):\n\n"
+            f"  python ota.py fetch {name}\n\n"
+            "  That needs the internet: if this PC is in the Shelly's own Wi-Fi, switch to your home Wi-Fi for it and back "
+            "afterwards.\n" + ending)
+
+
 def _core_version(version: str) -> tuple[int, int, int] | None:
     """(2, 2, 0) from '2.2.0-beta2' or '1.8.99-plugmg3prod0'; None if the text does not start with x.y.z."""
     m = re.match(r"(\d+)\.(\d+)\.(\d+)", version or "")
@@ -651,15 +664,14 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     if slot_swap is not None and not official_zip:
         server.httpd.server_close()
         raise OtaError(f"--slot-swap needs the official {profile.name} ZIP in the cache, to tell that this package carries "
-                       f"{fw}'s bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name} --insecure")
+                       f"{fw}'s bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name}")
     boot_replaced: bool | None = None  # None: cannot tell (no cached official ZIP to compare with)
     target: int | None = None          # the slot the installer will write to, once the device has named it
     keeps_loader = False  # an ESPHome app in a package that leaves Shelly's bootloader in place (no --esphome-factory)
     if official_zip:
         with zipfile.ZipFile(official_zip) as oz:
             official_parts = json.loads(oz.read("manifest.json"))["parts"]
-        official_boot = official_parts.get("boot", {}).get("cs_sha256")
-        boot_replaced = manifest["parts"].get("boot", {}).get("cs_sha256") != official_boot
+        boot_replaced = replaces_boot(manifest["parts"], official_parts)
         # the official package itself (restore, or sent by hand) keeps Shelly's bootloader by definition and is fine
         app_changed = manifest["parts"].get("app", {}).get("cs_sha256") != official_parts.get("app", {}).get("cs_sha256")
         keeps_loader = not boot_replaced and app_changed and not restoring
@@ -744,10 +756,11 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
                     "bootloader back and moves the stock firmware to the other slot:\n\n"
                     f"  python ota.py restore {profile.name}\n\n"
                     "  Then send again.")
-    else:
-        say(Level.normal, f"NOTE: no official {profile.name} ZIP cached, so it was not checked whether this package replaces "
-                          "Shelly's bootloader. Fetch it and try again, or look at the package with 'ota.py inspect':\n\n"
-                          f"  python ota.py fetch {profile.name} --insecure")
+    elif not restoring:   # restore sends the official package itself: nothing to compare
+        if not force:
+            server.httpd.server_close()
+            raise OtaError(unknown_package_text(profile.name))
+        say(Level.quiet, "WARNING: " + unknown_package_text(profile.name, forced=True))
     if is_tasmota and boot_replaced and target == 0:
         if not accept_no_way_back:
             server.httpd.server_close()
@@ -774,7 +787,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
         text = reach_text(state, detail, host, server.port)
         if state is False:
             raise OtaError(f"Dry run: {text}")
-        say(Level.verbose if state else Level.normal, text if state else f"NOTE: {text}")
+        say(Level.normal, text if state else f"NOTE: {text}")
         say(Level.normal, "Dry run: nothing sent.")
         return True
     if not assume_yes:

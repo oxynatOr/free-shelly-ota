@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from shelly_ota import discover, profile, redact, rpc, sender, webdata, webjob, webui, webview  # noqa: E402
 from test_discover import name, record  # noqa: E402
 from test_sender import FakeShelly  # noqa: E402
-from test_web import made_up_package  # noqa: E402
+from test_web import made_up_official, made_up_package  # noqa: E402
 
 
 class RedactTests(unittest.TestCase):
@@ -180,7 +180,7 @@ class DownloadProgressTests(unittest.TestCase):
             shelly = FakeShelly(rate=4_000_000, ver="2.2.0")
             self.addCleanup(shelly.addCleanup)
             log = []
-            with mock.patch.dict("os.environ", {webjob.MARK_ENV: mark}):
+            with mock.patch.dict("os.environ", {webjob.MARK_ENV: mark}), made_up_official(Path(tmp)):
                 sender.send(profile.load_profile("DuoBulbG3"), package, shelly.addr, port=0, assume_yes=True,
                             out=log.append, level=sender.Level.normal, timeout=60, sleep=lambda seconds: None)
         return log
@@ -230,15 +230,16 @@ class PackageForTheDeviceTests(unittest.TestCase):
 class RealMessagesTests(unittest.TestCase):
     """The page reads the check from what `send` says: run the real sender, so a reworded message cannot go unnoticed."""
 
-    def check(self, **fake):
+    def check(self, official=True, **fake):
         with tempfile.TemporaryDirectory() as tmp:
             package = made_up_package(Path(tmp))
             shelly = FakeShelly(**{"ver": profile.load_profile("DuoBulbG3").variants()[-1].layout_since, **fake})      # a firmware with the profile's layout
             self.addCleanup(shelly.addCleanup)
             log = []
             try:
-                sender.send(profile.load_profile("DuoBulbG3"), package, shelly.addr, port=0, dry_run=True, out=log.append,
-                            level=sender.Level.normal, timeout=10, sleep=lambda seconds: None)
+                with made_up_official(Path(tmp)) if official else mock.patch.object(sender, "official_zip_for", return_value=None):
+                    sender.send(profile.load_profile("DuoBulbG3"), package, shelly.addr, port=0, dry_run=True, out=log.append,
+                                level=sender.Level.normal, timeout=10, sleep=lambda seconds: None)
                 passed = True
             except Exception as e:                      # the same text the job prints as "Error: ..."
                 log.append(f"Error: {e}")
@@ -253,6 +254,10 @@ class RealMessagesTests(unittest.TestCase):
     def test_a_device_that_cannot_reach_this_pc_fails_the_reach_row(self):
         rows, log = self.check(reach="blocked")
         self.assertEqual(rows[4]["state"], "bad", log)
+
+    def test_no_official_package_to_compare_with_fails_the_package_row(self):
+        rows, log = self.check(official=False, reach="ok")
+        self.assertEqual([r["state"] for r in rows], ["ok", "ok", "bad", "", ""], log)
 
     def test_an_old_firmware_fails_the_layout_row(self):
         rows, log = self.check(ver="2.0.1")

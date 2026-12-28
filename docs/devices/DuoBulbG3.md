@@ -49,7 +49,7 @@ Also:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch DuoBulbG3 --insecure
+python ota.py fetch DuoBulbG3
 python ota.py build DuoBulbG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send DuoBulbG3 out/DuoBulbG3-app-<date>.zip --ip <device IP>
 ```
@@ -106,7 +106,7 @@ hardware. No energy meter chip is known.
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch DuoBulbG3 --insecure
+   python ota.py fetch DuoBulbG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -173,7 +173,7 @@ Shelly's stable `2.2.0` for this device has a **different flash layout**. The `D
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch DuoBulbG3 --insecure`
+1. **Fetch** the package: `python ota.py fetch DuoBulbG3`
    - a device on older firmware: `python ota.py restore DuoBulbG3` first, then `send DuoBulbG3`
 2. **Build against its table:** copy `partitions/DuoBulbG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 3. **Then** `python ota.py build DuoBulbG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml`, and `send DuoBulbG3`.

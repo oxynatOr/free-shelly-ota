@@ -27,7 +27,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
-from shelly_ota import builder, firmware, profile  # noqa: E402
+from shelly_ota import builder, cacert, firmware, profile  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 CA = FIXTURES / "tls-ca.pem"
@@ -35,8 +35,8 @@ OTHER_CA = FIXTURES / "tls-other-ca.pem"
 SERVER = FIXTURES / "tls-server.pem"
 
 
-def fake_package(name: str = "Fake", version: str = "1.0.0") -> bytes:
-    """The smallest ZIP that store_zip takes as an official package."""
+def fake_package(name: str = "Fake", version: str = "1.0.0", fs: bytes | None = None) -> bytes:
+    """The smallest ZIP that store_zip takes as an official package; `fs`: what its fs.img holds."""
     app = b"\xe9" + bytes(255)
     manifest = {"name": name, "version": version,
                 "parts": {"app": {"src": "app.bin", "size": len(app), "cs_sha256": hashlib.sha256(app).hexdigest()}}}
@@ -44,20 +44,30 @@ def fake_package(name: str = "Fake", version: str = "1.0.0") -> bytes:
     with zipfile.ZipFile(buf, "w") as zf:
         zf.writestr("manifest.json", json.dumps(manifest))
         zf.writestr("app.bin", app)
+        if fs is not None:
+            zf.writestr("fs.img", fs)
     return buf.getvalue()
 
 
 class FakeUpdateServer:
     """HTTPS on 127.0.0.1 with the test certificate: /update/<id> answers like the update API, /fw/<sha256> the ZIP."""
 
-    def __init__(self):
-        self.package = fake_package()
+    def __init__(self, package: bytes | None = None):
+        self.package = package or fake_package()
+        self.requests = []
+        self.reply = None       # what /update/ answers instead: a function of the number of the request
+        self.other = {}         # more files: {path: bytes}
         sha = hashlib.sha256(self.package).hexdigest()
         outer = self
 
         class H(http.server.BaseHTTPRequestHandler):
             def do_GET(self):
-                if self.path.startswith("/update/"):
+                outer.requests.append(self.path)
+                if self.path in outer.other:
+                    body = outer.other[self.path]
+                elif self.path.startswith("/update/") and outer.reply:
+                    body = json.dumps(outer.reply(sum(p.startswith("/update/") for p in outer.requests))).encode()
+                elif self.path.startswith("/update/"):
                     body = json.dumps({"stable": {"version": "1.0.0", "url": f"{outer.base}/fw/{sha}"}}).encode()
                 elif self.path == f"/fw/{sha}":
                     body = outer.package
@@ -118,10 +128,7 @@ class CafileTests(unittest.TestCase):
         self.assertIn(f"--cafile {OTHER_CA}", str(cm.exception))
         self.assertEqual(firmware.list_versions("Fake", self.tmp), [])
 
-    def test_without_cafile_nothing_changes(self):
-        with self.assertRaises(builder.OtaError) as cm:     # the test CA is in no system store
-            self.fetch()
-        self.assertIn("--cafile PEM or --insecure", str(cm.exception))
+    def test_insecure_still_downloads_without_a_check(self):
         self.assertEqual(self.fetch(insecure=True).read_bytes(), self.server.package)
 
     def test_the_strict_check_refuses_this_ca_and_cafile_clears_it(self):
@@ -164,6 +171,129 @@ class CafileTests(unittest.TestCase):
         for path in (self.tmp / "missing.pem", not_pem):
             with self.assertRaisesRegex(builder.OtaError, "Cannot use --cafile"):
                 firmware._ssl_context(cafile=path)
+
+
+class ShellyRootTests(unittest.TestCase):
+    """fetch without --insecure and --cafile: the root CA comes out of a package, and only the pinned one is taken."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.tmp, ignore_errors=True)
+        self.fw = self.tmp / "fw" / "shelly"
+        self.pem = self.tmp / "fw" / "shelly-ca.pem"
+        self.der = ssl.PEM_cert_to_DER_cert(CA.read_text(encoding="ascii"))
+        self.serve(self.der)
+        self.pin(self.der)
+        self.checked = []       # per request: whether TLS was checked
+        real = firmware._http_get
+
+        def spy(url, *a, **kw):
+            self.checked.append(not kw.get("insecure"))
+            return real(url, *a, **kw)
+        self.patch(firmware, "_http_get", spy)
+
+    def patch(self, *args):
+        patcher = mock.patch.object(*args)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def pin(self, der):
+        self.patch(cacert, "SHELLY_ROOT_SHA256", cacert.fingerprint(der))
+
+    def serve(self, root: bytes):
+        self.server = FakeUpdateServer(fake_package(fs=b"noise" + root + b"noise"))
+        self.addCleanup(self.server.close)
+        self.patch(firmware, "UPDATE_API", self.server.base + "/update/{update_id}")
+
+    def fetch(self, **kw) -> Path:
+        with contextlib.redirect_stdout(io.StringIO()):
+            return firmware.fetch("Fake", "Fake", fw_dir=self.fw, **kw)
+
+    def assert_nothing_stored(self):
+        self.assertEqual([p.name for p in self.fw.rglob("*") if p.is_file()] if self.fw.exists() else [], [])
+
+    def test_the_first_fetch_asks_again_with_tls_checked(self):
+        self.assertEqual(self.fetch().read_bytes(), self.server.package)
+        self.assertEqual(self.checked, [False, False, True])    # reply, package, reply again; the package is not loaded twice
+        self.assertEqual(self.pem.read_bytes(), cacert.to_pem(self.der))
+        self.assertEqual(sorted(p.name for p in self.fw.rglob("*") if p.is_file()), ["Fake.zip", "meta.json"])
+
+    def test_later_every_request_is_checked(self):
+        self.fetch()
+        shutil.rmtree(self.fw)
+        self.checked.clear()
+        self.fetch()
+        self.assertEqual(self.checked, [True, True])
+
+    def test_a_cached_package_is_enough(self):
+        folder = self.fw / "Other" / "1.0.0"
+        folder.mkdir(parents=True)
+        (folder / "Other.zip").write_bytes(fake_package("Other", fs=self.der))
+        (self.fw / "Broken" / "1").mkdir(parents=True)
+        (self.fw / "Broken" / "1" / "Broken.zip").write_bytes(b"no zip")
+        self.fetch()
+        self.assertEqual(self.checked, [True, True])
+
+    def test_a_package_the_checked_reply_does_not_name_is_not_stored(self):
+        """Someone answers the unchecked requests: a package of theirs, with the real root in it."""
+        fake = fake_package(version="6.6.6", fs=self.der)
+        self.server.other["/fw/" + hashlib.sha256(fake).hexdigest()] = fake
+        real = {"stable": {"version": "1.0.0", "url": f"{self.server.base}/fw/{hashlib.sha256(self.server.package).hexdigest()}"}}
+        forged = {"stable": {"version": "6.6.6", "url": f"{self.server.base}/fw/{hashlib.sha256(fake).hexdigest()}"}}
+        self.server.reply = lambda number: forged if number == 1 else real
+        self.assertEqual(self.fetch().read_bytes(), self.server.package)
+        self.assertEqual(firmware.list_versions("Fake", self.fw), ["1.0.0"])
+        self.assertEqual(self.checked, [False, False, True, True])      # the real one is downloaded, with the check
+
+    def test_other_bytes_under_the_same_url_are_not_stored(self):
+        url = "/fw/" + hashlib.sha256(self.server.package).hexdigest()
+        forged = fake_package(version="6.6.6", fs=self.der)
+        self.server.other[url] = forged
+        with self.assertRaisesRegex(builder.OtaError, "does not match the SHA-256"):
+            self.fetch()
+        self.assert_nothing_stored()
+
+    def test_a_server_that_the_root_did_not_sign_is_refused(self):
+        other = ssl.PEM_cert_to_DER_cert(OTHER_CA.read_text(encoding="ascii"))
+        self.serve(other)
+        self.pin(other)
+        with self.assertRaisesRegex(builder.OtaError, "CERTIFICATE_VERIFY_FAILED"):
+            self.fetch()
+        self.assert_nothing_stored()
+
+    def test_a_package_without_the_pinned_root_is_refused(self):
+        self.serve(b"")
+        with self.assertRaisesRegex(builder.OtaError, "Cannot check the connection"):
+            self.fetch()
+        self.assert_nothing_stored()
+        self.assertFalse(self.pem.exists())
+
+    def test_a_reply_without_a_package_is_asked_as_an_older_device(self):
+        reply = {"stable": {"version": "1.0.0", "url": f"{self.server.base}/fw/{hashlib.sha256(self.server.package).hexdigest()}"}}
+        self.server.reply = lambda number: {"time": 1} if number == 1 else reply
+        self.fetch()
+        self.assertEqual(self.checked, [False, False, False, True])
+
+    def test_a_ca_file_with_anything_else_in_it_is_not_used(self):
+        self.pem.parent.mkdir(parents=True)
+        for text in (OTHER_CA.read_bytes(), cacert.to_pem(self.der) + OTHER_CA.read_bytes(), b""):
+            self.pem.write_bytes(text)
+            with self.assertRaisesRegex(builder.OtaError, "is not the root CA this tool knows"):
+                self.fetch()
+            self.assertEqual(self.pem.read_bytes(), text)       # it may be the user's own: left alone
+        self.pem.write_bytes(cacert.to_pem(self.der).replace(b"\n", b"\r\n"))
+        self.fetch()
+
+    def test_check_api_gets_the_root_too(self):
+        args = ota.build_parser().parse_args(["profiles", "PlugMG3", "--check-api"])
+        with mock.patch.object(firmware, "shelly_root", return_value=(self.pem, {})) as root, \
+                mock.patch.object(ota.apicheck, "check_api", return_value=[]) as check:
+            args.func(args)
+            self.assertEqual(check.call_args.kwargs["cafile"], self.pem)
+            args.insecure = True
+            args.func(args)
+            self.assertIsNone(check.call_args.kwargs["cafile"])
+        root.assert_called_once()
 
 
 class CafileOptionTests(unittest.TestCase):

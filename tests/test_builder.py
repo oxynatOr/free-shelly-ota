@@ -15,12 +15,22 @@ from shelly_ota import builder, firmware, profile  # noqa: E402
 
 
 def fake_app(size: int, chip_id: int = 5) -> bytes:
-    hdr = bytearray(24)
-    hdr[0], hdr[1] = 0xE9, 2
-    hdr[12:14] = chip_id.to_bytes(2, "little")
-    body = bytearray(size - 24)
-    body[8:12] = builder.APP_DESC_MAGIC  # app descriptor magic at image offset 32
-    return bytes(hdr) + bytes(body)
+    """A complete app image of `size` bytes: one segment up to the end, with its checksum and without a digest."""
+    app = bytearray(size)
+    app[0], app[1] = 0xE9, 1
+    app[12:14] = chip_id.to_bytes(2, "little")
+    app[28:32] = (size // 16 * 16 - 36).to_bytes(4, "little")   # segment length: the data starts at 32
+    app[32:36] = builder.APP_DESC_MAGIC
+    return seal(app)
+
+
+def seal(app: bytes) -> bytes:
+    """fake_app with the checksum that fits its data (after a test has changed some of it)."""
+    end = len(app) // 16 * 16
+    checksum = 0xEF
+    for x in bytes(app[32:end - 4]).replace(b"\0", b""):
+        checksum ^= x
+    return bytes(app[:end - 1]) + bytes([checksum]) + bytes(app[end:])
 
 
 class BuilderTests(unittest.TestCase):

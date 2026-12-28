@@ -51,7 +51,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlugMG3 --insecure
+python ota.py fetch PlugMG3
 python ota.py build PlugMG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 ```
@@ -110,7 +110,7 @@ Pins read from the stock firmware and tested on a real plug:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlugMG3 --insecure
+   python ota.py fetch PlugMG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -271,7 +271,7 @@ Relay and meter were not reported.
 
 Shelly can pull the beta at any time (the 2.0.1 and 2.1.0 files are gone from the CDN since 2026-10-27): keep your copy in `fw/`.
 
-- Fetch the beta: `python ota.py fetch PlugMG3-beta --insecure` (the profile asks for the beta channel).
+- Fetch the beta: `python ota.py fetch PlugMG3-beta` (the profile asks for the beta channel).
 - Build against its table: `python ota.py partition-csv PlugMG3-beta -o PlugMG3-beta-stock.csv`, use it as `esp32: partitions:` in the ESPHome config and keep `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`.
 - Then `python ota.py build PlugMG3-beta app.ota.bin --esphome-factory factory.bin`, as above.
 
@@ -301,7 +301,7 @@ your partition table matches it. Each cell reads **start / size**.
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch PlugMG3 --insecure`
+1. **Fetch** the package: `python ota.py fetch PlugMG3`
    - a device on older firmware: `python ota.py restore PlugMG3` first, then `send PlugMG3`
 2. **Build against its table:** copy `partitions/PlugMG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep
    `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`

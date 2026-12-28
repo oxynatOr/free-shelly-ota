@@ -136,7 +136,7 @@ is at `192.168.33.1`. ESPHome stays in the other slot; step 4 installs it again.
   a backup: [restoring the stock over UART](README.md#first-installation).
 
 A failure is worth a report as much as a success:
-[device report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=device-report.yml) or
+[Gen1 report](https://github.com/oxynatOr/free-shelly-ota/issues/new?template=gen1-report.yml) or
 [issue #195](https://github.com/oxynatOr/free-shelly-ota/issues/195).
 
 How the single steps work underneath, and the tools without `ota.py`: [README.md](README.md).

@@ -64,6 +64,8 @@ def create_profile(zip_path: Path, *, name: str | None = None, devices_dir: Path
         name = name or manifest["name"]
         if not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise OtaError(f"Invalid device name {name!r}.")
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", str(manifest["name"])):   # becomes a folder in fw/ and a line of the profile
+            raise OtaError(f"The package has an unusable name in its manifest: {str(manifest['name'])[:80]!r}.")
         pt_part = manifest["parts"].get("pt")
         if not pt_part or "src" not in pt_part:
             raise OtaError("The ZIP has no partition table part ('pt'); cannot read the app slot size.")

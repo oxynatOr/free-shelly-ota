@@ -2,12 +2,12 @@
 
 [← README](../README.md) · [Documentation](README.md) · [Device pages](devices/README.md) · [Troubleshooting](troubleshooting.md)
 
-[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
+[📥 fetch](#fetch) · [🔨 build](#build) · [🧓 gen1](#gen1) · [📤 send](#send) · [↩️ restore](#restore) · [📶 ble](#ble) · [➕ add-device](#add-device) · [📋 partition-csv](#partition-csv) · [📝 config](#config) · [🩺 doctor](#doctor) · [🔍 inspect](#inspect) · [🧪 devkit](#devkit) · [🔐 ca](#ca) · [📃 list](#list) · [🧹 clean](#clean) · [📜 log](#log) · [🖥️ web](#web) · [🎨 Colors](#colors)
 
 The usual workflow is three steps:
 
 ```
-python ota.py fetch PlugMG3 --insecure                  # 1. get the official package
+python ota.py fetch PlugMG3                             # 1. get the official package
 python ota.py build PlugMG3 app.bin                     # 2. put your app into it
 python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the device
 ```
@@ -25,9 +25,10 @@ python ota.py send  PlugMG3 out/<file>.zip              # 3. send it to the devi
 | Deploy | [`ble`](#ble) | Bluetooth: scan, call an RPC method, give a device without Wi-Fi its Wi-Fi |
 | Deploy | [`log`](#log) | Show the device's live debug log |
 | Deploy | [`web`](#web) | Flash assistant in the browser |
+| Tools | [`doctor`](#doctor) | Check what this PC has: Python, packages, compiler, cached firmware |
 | Tools | [`inspect`](#inspect) | Show and verify a ZIP |
 | Tools | [`devkit`](#devkit) | Write a flash image of a package for a dev board and print the `esptool` commands |
-| Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file for `--cafile` |
+| Tools | [`ca`](#ca) | Take Shelly's root CA out of a package and write it as a PEM file (`fetch` does that by itself) |
 | Tools | `list` | Show devices and cached firmware |
 | Tools | `profiles` | List the profiles with their revision, check `devices/profiles.lock` (`--update-lock` writes it) |
 | Tools | [`clean`](#clean) | Delete old ZIPs in `out/` (needs `--yes`) |
@@ -52,8 +53,10 @@ Downloads the official package to `fw/shelly/<Device>/<version>/` (with a `meta.
 URL.
 
 > [!NOTE]
-> Shelly's servers use a private CA, so TLS verification fails; `--insecure` skips it. If you have that CA as a PEM file,
-> `--cafile PEM` checks against it instead and keeps TLS on; [`ca`](#ca) writes that PEM from a package.
+> Shelly's servers use a private CA that no PC knows, and this tool does not ship it. `fetch` takes it out of an official package and
+> accepts it only if it has the fingerprint fixed in the tool ([`ca`](#ca)). If no package is cached yet, the first one is downloaded
+> unchecked for that; then the update API is asked again with TLS checked, and the package is only stored if that reply confirms its
+> hash. The CA is kept in `fw/shelly-ca.pem` on your PC, so every later download is checked from the start.
 
 | Option | Required | Default | Description |
 | --- | --- | --- | --- |
@@ -62,13 +65,13 @@ URL.
 | `--version VER` | no | newest stable cached | Use this cached version (a pre-release such as `2.2.0-beta1` only with this option) |
 | `--channel stable\|beta` | no | `stable` | Release channel of the update API |
 | `--from-version VER` | no | none | Ask the update API as a device running VER would. The server answers per installed version, which the device sends in the `Shelly-Info` header; a request without it, or from a device that already runs the newest package, may list no stable release (the H&T Gen3 looked removed that way). `fetch HTG3 --from-version 1.4.4` gets the stable 2.0.1 |
-| `--insecure` | no | off | Skip the TLS check (the URL hash only guards against transfer errors) |
-| `--cafile PEM` | no | none | Check TLS against the CA certificates in this file only, not the system store; the file may hold several. Meant for Shelly's CA: Python 3.13 and newer refuse it in their strict check (`VERIFY_X509_STRICT`), because it has no `CA:TRUE`, so that one check is off for this download. Host name, chain and dates are still checked. The tool ships no CA file. Not together with `--insecure` |
+| `--insecure` | no | off | Skip the TLS check: nothing then proves that the package comes from Shelly (the URL hash only guards against transfer errors). Only for the case that Shelly changes its CA before this tool knows it |
+| `--cafile PEM` | no | Shelly's root CA, see above | Check TLS against the CA certificates in this file only, not the system store; the file may hold several. Meant for Shelly's CA: Python 3.13 and newer refuse it in their strict check (`VERIFY_X509_STRICT`), because it has no `CA:TRUE`, so that one check is off for this download. Host name, chain and dates are still checked. The tool ships no CA file. Not together with `--insecure` |
 
 ## build
 
 Replaces the app part and writes `out/<Device>-<app>-<date>.zip` plus `.sha256` and `.report.json`. The app is checked for
-magic byte, chip id, segment count and fit into the app slot. It never downloads on its own and never overwrites an input
+magic byte, chip id, segment count, fit into the app slot and its own checksum (a cut off or altered file is refused). It never downloads on its own and never overwrites an input
 file.
 
 | Option | Required | Default | Description |
@@ -244,6 +247,9 @@ For a package that replaces the bootloader, `send` first reads the update target
 app subtypes swapped in the package's partition table, which `build --pt-addr 0x8000` has moved to a new address
 ([how, and what is not tested](slot-swap.md)).
 
+Whether the bootloader is replaced is told by comparing the package with the official one in the cache. If none is cached, `send`
+(also with `--dry-run`) stops and names the `fetch` command; `--force` sends anyway, without the bootloader and slot checks.
+
 For a profile with [several flash layouts](../devices/README.md#several-flash-layouts) `send` reads the layout from the package; there is no option for it.
 It refuses a package of a later layout on firmware older than the first one with that layout (`from:` in the profile, else `since:`;
 `--force` overrides), and only warns when the package has an older layout than the firmware on the device.
@@ -274,7 +280,7 @@ warns and goes on, because the download is what counts. A device without `HTTP.G
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `--force` | off | Send even if the device model does not match, or if the package keeps Shelly's bootloader (not built with `--esphome-factory`). Without `--force`, `send` stops in that case: the old image would come back after three starts, and only the first ESPHome OTA could change that ([why](bootloader-and-slots.md#without-esphomes-bootloader-plain-package)). `--force` also overrides the refusal of a package whose flash layout is newer than the device's firmware |
+| `--force` | off | Send even if the device model does not match, or if the package keeps Shelly's bootloader (not built with `--esphome-factory`). Without `--force`, `send` stops in that case: the old image would come back after three starts, and only the first ESPHome OTA could change that ([why](bootloader-and-slots.md#without-esphomes-bootloader-plain-package)). `--force` also overrides the refusal of a package whose flash layout is newer than the device's firmware, and the one when no official package is cached to compare with |
 | `--host IP` | auto | This PC's address as seen by the Shelly |
 | `--port PORT` | `8000` | Local web server port |
 | `--log-port PORT` | `9514` | UDP port for the debug log |
@@ -416,6 +422,19 @@ names them.
 | `-o`, `--output YAML` | no | print | Write to this file; refuses to overwrite an existing file |
 | `--force` | no | off | Overwrite an existing output file |
 
+## doctor
+
+```
+python ota.py doctor
+```
+
+Lists what this PC has for the tool: Python, PyYAML, ESPHome or Docker (only needed to compile here), `bleak` (only for
+[`ble`](#ble)) and the cached Shelly packages. Each line starts with `OK` or `NOTE`; a `NOTE` says what to do if you need that part.
+It only looks: nothing is installed or changed. The start page of [`web`](#web) shows the same list under *Your PC*.
+
+Every other command checks the two things nothing works without before it starts: Python 3.10 or newer and PyYAML. If one is
+missing, it says so, with the command to install it.
+
 ## inspect
 
 Shows and verifies a ZIP (manifest, part hashes, credential warnings): `python ota.py inspect out/<file>.zip`. `--device DEVICE` also shows how full
@@ -436,7 +455,7 @@ calibration is read and printed.
 | `DUMP` | yes | | The file to read |
 
 The conversion (10^11 / scale) was found by [pdvalck](https://github.com/pdvalck)
-([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) and is checked on the Plug S Gen3 and Plug M Gen3 only. For another
+([#197](https://github.com/oxynatOr/free-shelly-ota/issues/197)) and is checked on the Plug S Gen3, Plug M Gen3 and Plug PM Gen3 only. For another
 meter chip the printed values are not valid.
 
 The Gen4 flash dumps checked so far (1PM Mini Gen4 and Power Strip 4 Gen4) hold no factory calibration, so the command finds nothing
@@ -461,13 +480,13 @@ Writes a flash image of a package, to play the whole update through on a dev boa
 
 ## ca
 
-Takes Shelly's root CA out of an official package and writes it as a PEM file, so `fetch` and `build --download` can keep TLS on
-(`--cafile`): `python ota.py ca`. Shelly's servers send only the leaf certificate; the root is in the `fs.img` of every package.
+Takes Shelly's root CA out of an official package and writes it as a PEM file: `python ota.py ca`. `fetch` and `build --download` do
+that by themselves; you need the command only to look at the certificate or to use it with other tools. Shelly's servers send only the leaf certificate; the root is in the `fs.img` of every package.
 The tool finds it by its fingerprint, not by parsing the file system, and writes nothing if the fingerprint does not match.
 
 ```
 python ota.py ca                                   # any cached package; writes fw/shelly-ca.pem
-python ota.py fetch PlugMG3 --cafile fw/shelly-ca.pem
+python ota.py ca -o shelly-ca.pem                  # to another file
 ```
 
 | Option | Default | What it does |
@@ -482,8 +501,7 @@ python ota.py fetch PlugMG3 --cafile fw/shelly-ca.pem
   `5A:7E:E2:FA:F8:2B:D4:3B:EE:F6:58:1F:48:BB:D4:A1:34:45:64:88:A7:90:4E:EC:52:A1:5C:57:2F:53:09:3E`; the command prints it, compare it by hand if you like (`openssl x509 -in fw/shelly-ca.pem -noout -fingerprint -sha256`).
 - **How we know.** Measured on 2026-11-03 in 108 cached packages: 107 hold this certificate as DER in `fs.img`, the old `MiniPMG3` 1.3.3 as PEM text.
   With it `openssl s_client` verified `updates.shelly.cloud`. Not confirmed: packages that were not in that cache.
-- **The first package.** If your only package came from `fetch --insecure`, TLS did not protect that download (only the hash in the URL
-  did, and it comes from the same reply). The fingerprint above is what the trust rests on, not the package the certificate came from.
+- **The first package.** The download the certificate is taken from is not protected by TLS yet. The fingerprint above is what the trust rests on, not the package the certificate came from.
 - **Expiry.** The root expires on 2030-08-02. The tool then prints a warning; a newer version of the tool carries the new fingerprint.
 - **Not in the repository.** The PEM is written on your PC from your package; `fw/` is not committed.
 
@@ -491,7 +509,7 @@ python ota.py fetch PlugMG3 --cafile fw/shelly-ca.pem
 
 `python ota.py profiles` lists the profile revisions and checks `devices/profiles.lock`; `--update-lock` records them.
 
-`python ota.py profiles --check-api --insecure` asks Shelly's update API what it offers for each profile (or only for `DEVICE`) and says
+`python ota.py profiles --check-api` asks Shelly's update API what it offers for each profile (or only for `DEVICE`) and says
 whether that version is cached, older than the cache, or new. An offered beta gets a line of its own, so a new flash layout shows up early. Only the app name goes to the server. Nothing is downloaded without
 `--download`; with it a new package is fetched and its flash layout and loader are compared with the profile. The command ends with an
 error if a profile needs attention.

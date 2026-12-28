@@ -92,7 +92,7 @@ Check first:
 Only after the checks above and the safety box at the end. The long version is under [Flash it](#flash-it).
 
 ```
-python ota.py fetch PlugSG3 --insecure
+python ota.py fetch PlugSG3
 python ota.py build PlugSG3 app.ota.bin --esphome-factory app.factory.bin --esphome-yaml app.yaml
 python ota.py send PlugSG3 out/PlugSG3-app-<date>.zip --ip <device IP>
 ```
@@ -165,7 +165,7 @@ ota:
 2. **Fetch** the official package:
 
    ```
-   python ota.py fetch PlugSG3 --insecure
+   python ota.py fetch PlugSG3
    ```
 
 3. **Build:** put your app into it; the ZIP goes to `out/`:
@@ -287,8 +287,7 @@ Each cell reads **start / size**.
 
 To use the 2.2.0 layout:
 
-1. **Fetch** the package: `python ota.py fetch PlugSG3 --insecure`
-   - or with `--cafile`, see [ca](../commands.md#ca)
+1. **Fetch** the package: `python ota.py fetch PlugSG3`
    - both layouts use the package called `PlugSG3`; for the 2.1.1 step: `--from-version 1.7.3`
 2. **Build against its table:** copy `partitions/PlugSG3-stock-2.2.0.csv`, use it as `esp32: partitions:` in the ESPHome config and keep
    `CONFIG_PARTITION_TABLE_OFFSET: "0x10000"`
