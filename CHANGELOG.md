@@ -13,6 +13,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 - README: the flash assistant (`ota.py web`) has its own section, *Flash in the browser*, with a link at the top; the two short notes about it are gone. Not breaking: documentation only, no anchor was removed.
+- `ota.py web` takes the check rows, the progress, the confirmation and the kind of a question as events of the job, not from the wording of the messages. The note under a yellow row now also shows for the reach check. **Not breaking:** commands and terminal output stay; a page left open from an older version needs a reload.
 - Internal restructuring: `send()` is split into steps, the import cycles are gone, shared code has one place, and `ota.py web` learns why a job failed from a fixed word instead of the message text. **Not breaking:** commands, output and packages are as before; one difference: the config check now ignores a comment behind a line of your partition CSV.
 
 ## [0.9.0] - 2026-12-27

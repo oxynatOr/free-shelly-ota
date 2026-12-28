@@ -82,7 +82,8 @@ def ask_seconds(ask: Callable[[str], str], question: str, suggested: float) -> f
     """Ask for a wait in seconds: Enter takes the suggested one, a number another one, 's' / 'skip' skips (returns None: go on as it
     is), 'c' / 'cancel' cancels (OtaError). Anything else is asked again."""
     while True:
-        answer = ask(f"{question} [{suggested:.0f} s]  Enter = that, a number = other seconds, s = skip, c = cancel: ").strip().lower()
+        answer = ask(webjob.Question(
+            f"{question} [{suggested:.0f} s]  Enter = that, a number = other seconds, s = skip, c = cancel: ", "seconds")).strip().lower()
         if answer == "":
             return suggested
         if answer in ("s", "skip"):
@@ -137,7 +138,7 @@ def _settle(addr: str, auth: dict, *, say: Callable[[Level, str], None], ask: Ca
                       f"an update (\"Not committed\"); about {SETTLE_SECONDS} s has been enough so far.")
     if dry_run or assume_yes:
         return
-    if ask(f"Wait about {pause} s before sending? Type 'yes' to wait: ").strip().lower() != "yes":
+    if ask(webjob.Question(f"Wait about {pause} s before sending? Type 'yes' to wait: ", "yesno")).strip().lower() != "yes":
         say(Level.normal, "Not waiting; the device may refuse the update.")
         return
     _wait_with_countdown(pause, lambda text: say(Level.normal, text), sleep, live)
@@ -266,6 +267,7 @@ class FileServer:
         try:
             self.httpd = _QuickServer((bind, port), Handler)
         except OSError as e:
+            webjob.emit("result", {"port": port})
             raise OtaError(f"Cannot start the web server on port {port}: {e}. Try --port.", cause="port") from e
         self.port = self.httpd.server_address[1]
 
@@ -577,10 +579,12 @@ def _check_device(say, addr: str, profile: Profile, manifest: dict, info: dict, 
         newer = newer_layout_text(profile, str(info.get("ver") or ""))
         if newer:
             say(Level.quiet, "WARNING: " + newer)
+            webjob.row("layout", "warn", newer)
         if old_layout and not force:
             raise OtaError(old_layout, cause="layout")
         if old_layout:
             say(Level.quiet, "WARNING: " + old_layout)
+            webjob.row("layout", "warn", old_layout)
     elif newer_layout_text(profile, str(info.get("ver") or "")):
         say(Level.quiet, "WARNING: " + layout_downgrade_text(str(info.get("ver"))))
 
@@ -657,16 +661,24 @@ def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: P
             return swap.output
     elif target is None and probe.core_dump_target:
         # The log works, this firmware just does not say: do not send the user to the firewall.
-        say(Level.normal, "WARNING: this firmware does not reveal the update target slot before the update (its log says "
-                          f"'Storing core dumps to {probe.core_dump_target}', not app_N), so the slot could not be checked. "
-                          "If the installer writes to slot 1, the old app starts instead.\n"
-                          "         With --watch the log line 'Will write to slot N' shows which slot it uses.")
+        note = ("this firmware does not reveal the update target slot before the update (its log says "
+                f"'Storing core dumps to {probe.core_dump_target}', not app_N), so the slot could not be checked. "
+                "If the installer writes to slot 1, the old app starts instead.\n"
+                "         With --watch the log line 'Will write to slot N' shows which slot it uses.")
+        say(Level.normal, "WARNING: " + note)
+        webjob.row("package", "ok")
+        webjob.row("slot", "warn", note)
     elif target is None:
         reason = unread_slot_reason(probe, probe_failed, log_port, probe_wait)
-        say(Level.normal, f"WARNING: the update target slot could not be read.{reason} "
-                          f"If the installer writes to slot 1, the old app starts instead.")
+        note = (f"the update target slot could not be read.{reason} "
+                "If the installer writes to slot 1, the old app starts instead.")
+        say(Level.normal, "WARNING: " + note)
+        webjob.row("package", "ok")
+        webjob.row("slot", "warn", note)
     elif target == 0:
         say(Level.normal, "Update target slot: 0 (the slot ESPHome's bootloader starts).")
+        webjob.row("package", "ok")
+        webjob.row("slot", "ok")
     elif ignore_slot:
         say(Level.quiet, f"WARNING: the installer will write to slot {target}, but ESPHome's bootloader starts app_0 "
                           "(sending anyway because of --ignore-slot).")
@@ -695,6 +707,8 @@ def _dry_run(run: _Run, server: FileServer) -> None:
     if state is False:
         raise OtaError(f"Dry run: {text}", cause="reach")
     say(Level.normal, text if state else f"NOTE: {text}")
+    if not state:
+        webjob.row("reach", "warn", text)
     say(Level.normal, "Dry run: nothing sent.")
 
 
@@ -727,6 +741,7 @@ def _wait_for_download(run: _Run, srv: FileServer) -> int:
             if webjob.active() and not session.update_seen and dl.percent() // 10 > told_step:
                 told_step = dl.percent() // 10
                 say(Level.normal, f"Download {dl.percent()} %")
+                webjob.emit("progress", dl.percent())
             if on_screen and not session.update_seen and eta is not None:   # the device's own bar wins once it shows
                 ui.live(f"Download {dl.percent()} %, about {ui.duration(eta)} left (Ctrl+C to stop)")
             if eta is not None and now + eta > deadline:
@@ -779,7 +794,9 @@ def _wait_for_confirmation(run: _Run, stats) -> None:
         sleep(1)    # the last lines: the restart
     if session.result == "error":
         raise OtaError(session.error_text or "The device reported an update error.")
+    webjob.emit("result", {"sent": True})
     if session.result == "ok":
+        webjob.emit("confirmed", True)
         say(Level.quiet, "Done: update installed, the device confirmed it. It now reboots; if it stays silent, "
                          "disconnect it from power for at least 30 s.")
     else:
@@ -850,7 +867,8 @@ def _run_update(run: _Run, srv: FileServer, loader: _Loader, *, slot_swap: Path 
                 if on_downloaded is not None:
                     on_downloaded()
                 if 0 <= told_step < 10 and not session.update_seen:
-                    say(Level.normal, "Download 100 %")   # or the page keeps showing the download
+                    say(Level.normal, "Download 100 %")
+                    webjob.emit("progress", 100)   # or the page keeps showing the download
                 say(Level.normal, "The device downloaded the ZIP and installs it now.")
             run.sleep(1)
             # The device confirms with its own "update succeeded" a few seconds after the download. That is only known if
@@ -895,11 +913,11 @@ def _update_with_retries(run: _Run, server: FileServer, serve_path: Path, wait: 
                 stopped = f" Stopped after {passes} attempts." if refusal.retryable and passes >= MAX_PASSES else ""
                 raise OtaError(refusal.text + stopped) from e
             say(Level.quiet, f"WARNING: {refusal.text}")
-            if ask(f"Wait about {wait:.0f} s and try again? Type 'yes' to wait: ").strip().lower() != "yes":
+            if ask(webjob.Question(f"Wait about {wait:.0f} s and try again? Type 'yes' to wait: ", "yesno")).strip().lower() != "yes":
                 raise OtaError(refusal.text) from e
             _wait_with_countdown(wait, lambda text: say(Level.normal, text), run.sleep, run.on_screen)
             # a new pass is a new decision: the first 'yes' does not cover it
-            if ask("Type 'yes' to flash this device again: ").strip().lower() != "yes":
+            if ask(webjob.Question("Type 'yes' to flash this device again: ", "flash")).strip().lower() != "yes":
                 raise OtaError("Cancelled.") from e
             passes += 1
             server = FileServer(serve_path, run.port)   # the old one is closed; a server cannot be reused
@@ -946,6 +964,8 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     host = host or local_ip_for(addr)
     server = FileServer(zip_path, port)
     say(Level.normal, f"ZIP: {zip_path.name} ({manifest['version']})")
+    webjob.row("device", "ok")
+    webjob.row("layout", "ok")
     say(Level.verbose, f"  parts: {', '.join(manifest['parts'])}")
     for line in package_info(zip_path, profile):
         say(Level.normal if line.startswith(("NOTE", "WARNING")) else Level.verbose, line)
@@ -981,8 +1001,10 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
             return True
         if not assume_yes:
             if "nvs" in manifest["parts"]:
-                say(Level.quiet, "WARNING: this wipes NVS (Wi-Fi credentials and settings) and replaces the firmware.")
-            if ask("Type 'yes' to flash this device: ").strip().lower() != "yes":
+                wipes = "WARNING: this wipes NVS (Wi-Fi credentials and settings) and replaces the firmware."
+                say(Level.quiet, wipes)
+                webjob.emit("result", {"nvs_warning": wipes})   # the page has said this itself
+            if ask(webjob.Question("Type 'yes' to flash this device: ", "flash")).strip().lower() != "yes":
                 raise OtaError("Cancelled.")
     except BaseException:    # nothing was sent: free the port
         server.httpd.server_close()

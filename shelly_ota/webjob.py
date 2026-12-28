@@ -40,9 +40,23 @@ def emit(kind: str, value) -> None:
     ui.write_raw(f"\x1e{mark} {json.dumps({kind: value})}\n")      # the device log is printed from another thread
 
 
+class Question(str):
+    """A question with its kind, so that the page knows which buttons it needs: "flash" (type yes), "yesno" or "seconds"."""
+
+    def __new__(cls, text: str, kind: str):
+        question = super().__new__(cls, text)
+        question.kind = kind
+        return question
+
+
+def row(key: str, state: str, note: str = "") -> None:
+    """A row of the page's check: "ok", or "warn" with the note to show under it."""
+    emit("row", {"key": key, "state": state, "note": note})
+
+
 def ask(question: str) -> str:
     """input() of a job: the page shows the question, the answer comes on stdin. A closed stdin is a cancel."""
-    emit("ask", question)
+    emit("ask", {"text": question, "kind": getattr(question, "kind", "")})
     line = sys.stdin.readline()
     if not line:
         raise KeyboardInterrupt
@@ -64,6 +78,29 @@ def handle_cancel() -> None:
 
 
 # --- in the server ---------------------------------------------------------------------------------------------------
+
+class Events:
+    """What a run has reported for the page's view (webview)."""
+
+    def __init__(self):
+        self.rows: dict[str, dict] = {}
+        self.percent: int | None = None
+        self.downloaded = False
+        self.confirmed = False
+
+    def take(self, message: dict) -> None:
+        if "row" in message:
+            row = message["row"]
+            if self.rows.get(row["key"], {}).get("state") != "warn":      # a later "ok" does not undo a warning
+                self.rows[row["key"]] = {"state": row["state"], "note": row["note"]}
+        if "progress" in message:
+            self.percent = min(100, int(message["progress"]))
+        self.downloaded = self.downloaded or "downloaded" in message
+        self.confirmed = self.confirmed or "confirmed" in message
+
+    def snapshot(self) -> dict:
+        return {"rows": dict(self.rows), "percent": self.percent, "downloaded": self.downloaded, "confirmed": self.confirmed}
+
 
 class Busy(Exception):
     """Only one job runs at a time: two would fight over the ports."""
@@ -88,7 +125,8 @@ class Job:
         self._lock = threading.RLock()
         self._lines: list[str] = []
         self._dropped = 0                   # lines removed from the start of _lines
-        self._question: tuple[int, str] | None = None
+        self._question: tuple[int, str, str] | None = None
+        self._events = Events()
         self._asked = 0
         self.result: dict = {}
         self.returncode: int | None = None
@@ -134,9 +172,10 @@ class Job:
         except ValueError:
             return
         with self._lock:
+            self._events.take(message)
             if "ask" in message:
                 self._asked += 1
-                self._question = (self._asked, str(message["ask"]))
+                self._question = (self._asked, str(message["ask"]["text"]), str(message["ask"]["kind"]))
             if "result" in message:
                 self.result.update(message["result"])
             if "downloaded" in message:
@@ -201,6 +240,10 @@ class Job:
         with self._lock:
             return list(self._lines)
 
+    def events(self) -> dict:
+        with self._lock:
+            return self._events.snapshot()
+
     def state(self, since: int = 0) -> dict:
         """What the page shows: the output from line `since` on, the open question, and how it ended."""
         with self._lock:
@@ -210,7 +253,9 @@ class Job:
                 "action": self.action,
                 "lines": self._lines[start:],
                 "next": self._dropped + len(self._lines),
-                "question": None if self._question is None else {"number": self._question[0], "text": self._question[1]},
+                "question": None if self._question is None
+                else dict(zip(("number", "text", "kind"), self._question)),
+                "percent": self._events.percent,
                 "done": self.returncode is not None,
                 "returncode": self.returncode,
                 "cancelled": self.cancelled,

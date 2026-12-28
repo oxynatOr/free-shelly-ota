@@ -29,7 +29,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TextIO
 
-from . import ui
+from . import ui, webjob
 
 
 class Level(enum.IntEnum):
@@ -266,6 +266,8 @@ class Session:
                 self.logfile.write("dev", item.raw if isinstance(item, LogRecord) else item)
             if entry.kind in ("progress", "result_ok", "result_error"):
                 self.update_seen = True
+            if entry.kind == "progress":
+                webjob.emit("progress", entry.percent or 0)
             if entry.kind == "result_ok":
                 self.result = "ok"
                 self.finished.set()

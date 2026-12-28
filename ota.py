@@ -451,7 +451,8 @@ def cmd_build(args) -> None:
         result = run_build(output)
         builder.write_report(result)
         ui.say(f"OK: {result.output}")
-        webjob.emit("result", {"zip": str(Path(result.output).resolve())})
+        secret = {"credentials": True} if result.secrets_found else {}
+        webjob.emit("result", {"zip": str(Path(result.output).resolve()), **secret})
     ui.say(f"  base firmware {result.official_version} ({result.official_build_id}), "
           f"app {result.app_size} bytes, parts {result.parts}")
     if result.secrets_found == []:
