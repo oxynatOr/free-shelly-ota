@@ -44,10 +44,6 @@ def should_color(mode: str, isatty: bool, env: Mapping[str, str]) -> bool:
     return isatty
 
 
-def is_enabled() -> bool:
-    return _enabled
-
-
 def why_off(mode: str, isatty: bool, env: Mapping[str, str]) -> str | None:
     """Why colors are off for this mode and environment, or None if they are on."""
     if mode == "never":
@@ -85,10 +81,9 @@ def configure(mode: str = "auto") -> bool:
     """Decide once whether to color. Returns the result."""
     global _enabled
     want = should_color(mode, sys.stdout.isatty(), os.environ)
-    if want and os.name == "nt" and mode != "always":
-        want = _enable_windows_vt()
-    elif want and os.name == "nt":
-        _enable_windows_vt()
+    if want and os.name == "nt":
+        switched = _enable_windows_vt()
+        want = switched or mode == "always"      # "always" colors even if the console says no
     _enabled = want
     return _enabled
 
@@ -229,9 +224,9 @@ def reflow(text: str, columns: int) -> str:
         parts, para = [], []                              # what follows the first line: paragraphs, commands, list items
 
         def flush():
-            if para:
-                parts.append(("para", " ".join(para)))
-                para.clear()
+            if para:   # noqa: B023  (used before the loop moves on)
+                parts.append(("para", " ".join(para)))   # noqa: B023  (used before the loop moves on)
+                para.clear()   # noqa: B023  (used before the loop moves on)
 
         for line in lines[i + 1:last + 1]:
             if not line.strip():
@@ -307,6 +302,13 @@ def say(text: str = "", end: str = "\n") -> None:
         print(paint(text), end=end)
         if end.endswith("\n"):
             _draw()
+
+
+def write_raw(text: str) -> None:
+    """Write `text` as it is (no color, no wrapping), not in the middle of another message."""
+    with _lock:
+        sys.stdout.write(text)
+        sys.stdout.flush()
 
 
 def live(text: str) -> None:

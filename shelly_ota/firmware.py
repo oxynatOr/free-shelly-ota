@@ -20,33 +20,10 @@ from . import MODULE_DIR
 from . import cacert
 from . import ui
 from .builder import OtaError, read_official_manifest, zip_layout_problems
+from .versions import is_prerelease, version_key
 
 FW_DIR = MODULE_DIR / "fw" / "shelly"
 UPDATE_API = "https://updates.shelly.cloud/update/{update_id}"
-
-
-_PRERELEASE_RE = re.compile(r"-(alpha|beta|rc)", re.IGNORECASE)
-
-
-def is_prerelease(version: str) -> bool:
-    """True for 2.2.0-beta2, alpha and rc builds. Other tags (1.8.99-plugmg3prod0) are not pre-releases."""
-    return bool(_PRERELEASE_RE.search(version))
-
-
-def _version_key(version: str) -> tuple:
-    """Sort key: 2.1.0 < 2.2.0-beta1 < 2.2.0-beta2 < 2.2.0 < 2.2.0-prod1.
-
-    A pre-release (alpha, beta, rc) sorts before the release it belongs to; its words and numbers are compared one
-    by one (beta2 < beta10). Any other tag after the "-" sorts after the plain release (assumption: no real package
-    with such a tag has been seen).
-    """
-    release, _, tag = version.partition("-")
-    numbers = [int(p) if p.isdigit() else 0 for p in release.split(".")]
-    while len(numbers) > 1 and numbers[-1] == 0:   # 1.7 and 1.7.0 are the same release
-        numbers.pop()
-    numbers = tuple(numbers)
-    words = tuple((0, int(t)) if t.isdigit() else (1, t.lower()) for t in re.findall(r"\d+|[A-Za-z]+", tag))
-    return numbers, not is_prerelease(version), words
 
 
 def list_versions(device: str, fw_dir: Path = FW_DIR) -> list[str]:
@@ -55,7 +32,7 @@ def list_versions(device: str, fw_dir: Path = FW_DIR) -> list[str]:
     if not base.is_dir():
         return []
     versions = [p.name for p in base.iterdir() if (p / f"{device}.zip").is_file()]
-    return sorted(versions, key=_version_key)
+    return sorted(versions, key=version_key)
 
 
 def cached_zip(device: str, version: str | None = None, fw_dir: Path = FW_DIR, prerelease: bool = False) -> Path | None:

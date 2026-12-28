@@ -23,10 +23,9 @@ from shelly_ota import startcheck
 
 startcheck.require()                # before the imports below: an old Python or a missing PyYAML would end in a traceback
 
-from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, doctor, firmware, gen1, lint, logview, logwatch,
-                        pinout, profile, rpc, secrets_check, sender, ui,
-                        webjob)
-from shelly_ota.logview import Level
+from shelly_ota import (MODULE_DIR, apicheck, ble, buildinfo, builder, cacert, calib, compile as compile_, devicegen, devkit, doctor, firmware, gen1, layouts, lint,  # noqa: E402
+                        logview, logwatch, pinout, profile, rpc, secrets_check, sender, ui, webjob)
+from shelly_ota.logview import Level  # noqa: E402
 
 LOG_FILE_AUTO = "<auto>"    # --log-file without a path
 
@@ -176,23 +175,10 @@ def cmd_profiles(args) -> None:
         raise builder.OtaError(f"{len(problems)} profile problem(s); see above.")
 
 
-def _fetch_official(p, *, refresh=False, version=None, insecure=False, cafile=None, channel="stable",
-                    from_version=None):
-    """Fetch for a profile; variants (profile.parent) are looked up in their parent's update reply."""
-    channel = "beta" if p.channel == "beta" else channel  # a -beta profile is for the beta channel
-    if p.parent:
-        parent = profile.load_profile(p.parent)
-        return firmware.fetch(p.package_name, parent.update_id, refresh=refresh, version=version,
-                              insecure=insecure, cafile=cafile, alt=p.update_id, channel=channel,
-                              from_version=from_version)
-    return firmware.fetch(p.package_name, p.update_id, refresh=refresh, version=version, insecure=insecure,
-                          cafile=cafile, channel=channel, from_version=from_version)
-
-
 def cmd_fetch(args) -> None:
     p = profile.load_profile(args.device)
-    path = _fetch_official(p, refresh=args.refresh, version=args.version, insecure=args.insecure, cafile=args.cafile,
-                           channel=args.channel, from_version=args.from_version)
+    path = layouts.fetch_official(p, refresh=args.refresh, version=args.version, insecure=args.insecure, cafile=args.cafile,
+                                  channel=args.channel, from_version=args.from_version)
     ui.say(f"Official firmware: {path}")
     with zipfile.ZipFile(path) as zf:
         manifest = builder.read_official_manifest(zf)
@@ -225,25 +211,13 @@ def _ask_download(args, missing: str) -> bool:
     return _ask(f"{missing}\nDownload it now? [y/N] ").lower() in ("y", "yes")
 
 
-def _cached_official(p, wanted, version: str | None, channel: str) -> Path | None:
-    """The cached official package: `version`, else the newest stable one, or with --channel beta (and for a -beta
-    profile) the newest beta. `wanted`: a layout the package must have. OtaError if only the other channel has it."""
-    beta = channel == "beta" or p.channel == "beta"
-    if wanted:
-        found = firmware.zip_for_layout(wanted, version, prerelease=beta)
-        if found is None and not version and not beta and firmware.zip_for_layout(wanted, prerelease=True):
-            raise builder.OtaError(f"Only a beta in the cache has this flash layout ({wanted.csv_name}). "
-                                   "Add --channel beta to use it.")
-        return found
-    return firmware.cached_zip(p.package_name, version, prerelease=beta)
-
-
 def _partition_csv_package(p, args) -> Path:
     """The official package to read the table from: --official, the cache, or (asked or --download) the update API."""
     wanted = None
     if args.layout:
-        wanted = _layout_for_build(p, args)
-    found = args.official or _cached_official(p, wanted, args.version, args.channel)
+        # --layout decides alone: partition-csv has no YAML and no factory.bin to read a table from
+        wanted = layouts.layout_for_build(p, layout=args.layout, yaml_path=None, factory=None)
+    found = args.official or layouts.cached_official(p, wanted, args.version, args.channel)
     if found:
         if wanted and builder.zip_layout_problems(wanted, found):
             raise builder.OtaError(f"{found.name} has another flash layout than --layout {args.layout}.")
@@ -261,7 +235,7 @@ def _partition_csv_package(p, args) -> Path:
         raise builder.OtaError(f"{what}\n  Fix: add --download, run 'ota.py fetch {p.name}', "
                                f"or pass --official <zip>.")
     with contextlib.redirect_stdout(sys.stderr):
-        found = _fetch_official(p, refresh=True, version=args.version, insecure=args.insecure, cafile=args.cafile,
+        found = layouts.fetch_official(p, refresh=True, version=args.version, insecure=args.insecure, cafile=args.cafile,
                                 channel=args.channel)
     if wanted and builder.zip_layout_problems(wanted, found):
         raise builder.OtaError(f"The update API serves {found.parent.name}, which has another flash layout than --layout "
@@ -319,12 +293,6 @@ def cmd_devkit(args) -> None:
         ui.say(f"{note[0]}: {note[1]}")
 
 
-def _newest_cached_package() -> Path | None:
-    """The cached package of any device that was written last (the root is the same in all of them)."""
-    found = [z for d in sorted(firmware.FW_DIR.iterdir()) if d.is_dir() and (z := firmware.cached_zip(d.name, fw_dir=firmware.FW_DIR))]         if firmware.FW_DIR.is_dir() else []
-    return max(found, key=lambda z: z.stat().st_mtime, default=None)
-
-
 def cmd_ca(args) -> None:
     if args.zip:
         source = args.zip
@@ -334,7 +302,7 @@ def cmd_ca(args) -> None:
         if source is None:
             raise builder.OtaError(f"No official {p.name} ZIP cached. Run 'ota.py fetch {p.name}' first, or pass --zip <package>.")
     else:
-        source = _newest_cached_package()
+        source = layouts.newest_cached_package()
         if source is None:
             raise builder.OtaError(f"No official ZIP cached in {firmware.FW_DIR}. Pass --zip <package> or run 'ota.py fetch <device>'.")
     der = cacert.extract_from_zip(source)
@@ -375,9 +343,9 @@ def _compile_for_build(args, p):
     choose = bool(p.variants()[1:]) and not args.layout
     found = None
     if choose:
-        size = _table_app_size(p, args.compile, None, cfg)
+        size = layouts.table_app_size(p, args.compile, None, cfg)
         if size is not None:
-            p = found = _variant_for_size(p, size)
+            p = found = layouts.variant_for_size(p, size)
     problems = lint.lint_esphome(args.compile, p, cfg=cfg, relocated=args.pt_addr is not None)
     if problems:      # before the compile, which takes minutes
         raise builder.OtaError("ESPHome config check failed:\n  - " + "\n  - ".join(problems))
@@ -389,65 +357,16 @@ def _compile_for_build(args, p):
     args.esphome_factory = args.esphome_factory or done.factory
     args.esphome_yaml = args.esphome_yaml or args.compile
     if choose:      # the table that was really built decides
-        size = _table_app_size(p, None, done.factory)
+        size = layouts.table_app_size(p, None, done.factory)
         if size is not None:
-            found = _variant_for_size(p, size)
+            found = layouts.variant_for_size(p, size)
     return found
-
-
-def _table_app_size(p, yaml_path, factory, cfg=None) -> int | None:
-    """Size of the app partition in the user's own partition table: from the CSV of the ESPHome config, else from factory.bin."""
-    if yaml_path:
-        try:
-            config = cfg if cfg is not None else lint.load_file(yaml_path)
-            name = (config.get("esp32") or {}).get("partitions")
-            if isinstance(name, str) and (yaml_path.parent / name).is_file():
-                for line in (yaml_path.parent / name).read_text(encoding="utf-8").splitlines():
-                    cols = [c.strip() for c in line.split(",")]
-                    if not line.lstrip().startswith("#") and len(cols) > 4 and cols[0] == p.app_ptn:
-                        return lint._parse_size(cols[4])
-        except (OSError, ValueError, AttributeError, lint.yaml.YAMLError):
-            pass
-    if factory and factory.is_file():
-        data = factory.read_bytes()
-        for offset in (p.pt_offset, builder.RELOCATED_PT_ADDR):
-            entry = next((e for e in devicegen.parse_partitions(data[offset:offset + 4096]) if e["name"] == p.app_ptn), None)
-            if entry:
-                return entry["size"]
-    return None
-
-
-def _layout_for_build(p, args):
-    """For a profile with several flash layouts: the one to build for, or None to let the official package decide.
-
-    --layout wins; otherwise the user's partition table says it."""
-    variants = p.variants()
-    if not variants[1:]:
-        if args.layout:
-            raise builder.OtaError(f"--layout: the {p.name} profile has only one flash layout.")
-        return None
-    names = ["base"] + [v.layout_since for v in variants[1:]]
-    if args.layout:
-        if args.layout not in names:
-            raise builder.OtaError(f"--layout {args.layout}: the {p.name} profile knows {', '.join(names)}.")
-        return variants[names.index(args.layout)]
-    size = _table_app_size(p, args.esphome_yaml or args.compile, args.esphome_factory)
-    return None if size is None else _variant_for_size(p, size)
-
-
-def _variant_for_size(p, size: int):
-    """The layout of the profile with this app slot size; OtaError if it knows none."""
-    variants = p.variants()
-    match = next((v for v in variants if v.app_slot_size == size), None)
-    if match is None:
-        known = ", ".join(f"0x{v.app_slot_size:x} ({v.csv_name})" for v in variants)
-        raise builder.OtaError(f"Your partition table has {p.app_ptn} = 0x{size:x}; the {p.name} profile knows {known}.")
-    return match
 
 
 def cmd_build(args) -> None:
     p = profile.load_profile(args.device)
-    wanted = _layout_for_build(p, args)
+    wanted = layouts.layout_for_build(p, layout=args.layout, yaml_path=args.esphome_yaml or args.compile,
+                                        factory=args.esphome_factory)
     p = wanted or p
     if not args.compile and not args.app and not args.esphome_factory:
         raise builder.OtaError("Give APP.bin, --esphome-factory FACTORY.bin, or --compile YAML to build it from an ESPHome config.")
@@ -460,7 +379,8 @@ def cmd_build(args) -> None:
     output = args.output or MODULE_DIR / "out" / builder.default_output_name(p, named_after, tag=builder.check_tag(args.tag))
     would_replace = output.exists() and args.output is None and not args.force
     if would_replace and not args.dry_run:
-        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.")
+        raise builder.OtaError(f"{output} already exists. Use --tag LABEL or -o ZIP for another name, or --force to replace it.",
+                               cause="exists")
     if args.compile:
         compiled = _compile_for_build(args, p)
         if compiled:
@@ -491,7 +411,7 @@ def cmd_build(args) -> None:
             raise builder.OtaError(f"--official {official.name} has another flash layout than your partition table "
                                    f"({wanted.csv_name}). Give the matching package, or build with the matching CSV.")
     else:
-        official = _cached_official(p, wanted, args.version, args.channel)
+        official = layouts.cached_official(p, wanted, args.version, args.channel)
     if official is None:
         if not args.download:
             if args.channel == "beta" and not args.version:
@@ -503,11 +423,11 @@ def cmd_build(args) -> None:
                     f"No official {p.name} package with this flash layout ({p.csv_name}, app slot 0x{p.app_slot_size:x}) in "
                     f"{firmware.FW_DIR / p.package_name}.\n  Fix: 'ota.py fetch {p.name}' gets the newest package, which may "
                     f"have another layout; an older one: add --from-version <installed version> to that fetch. Or pass "
-                    f"--official <zip>.")
+                    f"--official <zip>.", cause="build_layout")
             raise builder.OtaError(
                 f"No official {p.name} ZIP in {firmware.FW_DIR / p.package_name}. Put one there, pass --official <zip>, "
                 f"run 'ota.py fetch {p.name}', or add --download to build.")
-        official = _fetch_official(p, version=args.version, insecure=args.insecure, cafile=args.cafile,
+        official = layouts.fetch_official(p, version=args.version, insecure=args.insecure, cafile=args.cafile,
                                   channel=args.channel, from_version=args.from_version)
         if wanted and builder.zip_layout_problems(wanted, official):
             raise builder.OtaError(f"The package from the update API has another flash layout than your partition table "
@@ -739,7 +659,6 @@ def cmd_ble(args) -> None:
     if args.action == "wifi":
         ssid, password = rest[0], rest[1] if len(rest) > 1 else ""
         if password == "-":
-            import getpass
             password = getpass.getpass("Wi-Fi password: ")
         ip = ble.provision_wifi(address, ssid, password, wait=0 if args.no_wait else args.wait)
         if ip:
@@ -1224,9 +1143,9 @@ def main() -> None:
     except EOFError:
         sys.exit(ui.error("No answer: the input was closed."))
     except (builder.OtaError, profile.ProfileError, zipfile.BadZipFile, json.JSONDecodeError, OSError) as e:
+        if cause := getattr(e, "cause", ""):
+            webjob.emit("result", {"failed": cause})
         sys.exit(ui.error(e))
-    except KeyboardInterrupt:
-        sys.exit(ui.error("Interrupted (Ctrl+C)."))
 
 
 if __name__ == "__main__":

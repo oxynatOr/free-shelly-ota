@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
 from needs_fw import needs_fw  # noqa: E402
-from shelly_ota import builder, firmware, profile, sender  # noqa: E402
+from shelly_ota import builder, firmware, layouts, profile, sender  # noqa: E402
 from test_builder import fake_app  # noqa: E402
 from test_layout_check import zip_with_app_slot  # noqa: E402
 
@@ -94,35 +94,39 @@ class LoadingTests(Base):
             profile.load_profile("PlugSG3-v2")
 
     def test_bad_layout_lists_are_refused(self):
-        for layouts in ('  - since: "2.2.0"\n', '  - app_slot_size: 0x300000\n',
+        for found_layouts in ('  - since: "2.2.0"\n', '  - app_slot_size: 0x300000\n',
                         '  - since: "2.2.0"\n    app_slot_size: 0x2a0000\n',
                         '  - since: "2.2.0"\n    app_slot_size: 0x300000\n  - since: "2.1.0"\n    app_slot_size: 0x310000\n'):
-            (self.tmp / "Bad.yaml").write_text(YAML.split("layouts:")[0] + "layouts:\n" + layouts, encoding="utf-8")
-            with self.assertRaises(profile.ProfileError, msg=layouts):
+            (self.tmp / "Bad.yaml").write_text(YAML.split("layouts:")[0] + "layouts:\n" + found_layouts, encoding="utf-8")
+            with self.assertRaises(profile.ProfileError, msg=found_layouts):
                 profile.load_profile("Bad", self.tmp)
 
 
 class ChoiceTests(Base):
+    def layout_for_build(self, p, args):
+        return layouts.layout_for_build(p, layout=args.layout, yaml_path=args.esphome_yaml or args.compile,
+                                        factory=args.esphome_factory)
+
     def test_the_users_csv_decides(self):
         for size, since in (("0x2a0000", None), ("0x300000", "2.2.0")):
-            self.assertEqual(ota._layout_for_build(self.p, self.args(esphome_yaml=self.config(size))).layout_since, since)
+            self.assertEqual(self.layout_for_build(self.p, self.args(esphome_yaml=self.config(size))).layout_since, since)
 
     def test_layout_option_and_unknown_values(self):
-        self.assertIs(ota._layout_for_build(self.p, self.args(layout="base")), self.p)
-        self.assertEqual(ota._layout_for_build(self.p, self.args(layout="2.2.0")).app_slot_size, 0x300000)
+        self.assertIs(self.layout_for_build(self.p, self.args(layout="base")), self.p)
+        self.assertEqual(self.layout_for_build(self.p, self.args(layout="2.2.0")).app_slot_size, 0x300000)
         with self.assertRaises(builder.OtaError):
-            ota._layout_for_build(self.p, self.args(layout="9.9.9"))
+            self.layout_for_build(self.p, self.args(layout="9.9.9"))
         with self.assertRaises(builder.OtaError):
-            ota._layout_for_build(self.p, self.args(esphome_yaml=self.config("0x123000")))
+            self.layout_for_build(self.p, self.args(esphome_yaml=self.config("0x123000")))
 
     def test_without_a_table_the_package_decides(self):
-        self.assertIsNone(ota._layout_for_build(self.p, self.args()))
+        self.assertIsNone(self.layout_for_build(self.p, self.args()))
 
     def test_a_profile_with_one_layout_is_left_alone(self):
         p = profile.load_profile("HTG3")
-        self.assertIsNone(ota._layout_for_build(p, self.args(esphome_yaml=self.config("0x123000"))))
+        self.assertIsNone(self.layout_for_build(p, self.args(esphome_yaml=self.config("0x123000"))))
         with self.assertRaises(builder.OtaError):
-            ota._layout_for_build(p, self.args(layout="2.2.0"))
+            self.layout_for_build(p, self.args(layout="2.2.0"))
 
 
 class PackageTests(Base):

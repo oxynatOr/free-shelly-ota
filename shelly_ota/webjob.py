@@ -37,9 +37,7 @@ def emit(kind: str, value) -> None:
     mark = os.environ.get(MARK_ENV)
     if not mark:
         return
-    with ui._lock:        # the device log is printed from another thread
-        sys.stdout.write(f"\x1e{mark} {json.dumps({kind: value})}\n")
-        sys.stdout.flush()
+    ui.write_raw(f"\x1e{mark} {json.dumps({kind: value})}\n")      # the device log is printed from another thread
 
 
 def ask(question: str) -> str:

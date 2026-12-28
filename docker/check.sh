@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Tests and docs build in Docker. The checkout is mounted read-only; nothing is written into it.
 #
-#   docker/check.sh ci                    tests without a firmware cache, on Python 3.10 and 3.12 (as GitHub runs them)
+#   docker/check.sh ci                    lint and tests without a firmware cache, on Python 3.10 and 3.12 (as GitHub runs them)
 #   docker/check.sh fw [--sync] [--fw D]  tests with the firmware cache volume; --sync first copies new files from fw/
 #   docker/check.sh docs                  mkdocs build --strict
 #

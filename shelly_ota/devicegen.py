@@ -7,7 +7,8 @@ import struct
 import zipfile
 from pathlib import Path
 
-from .builder import OtaError, read_official_manifest, require_zip
+from .errors import OtaError
+from .package import read_official_manifest, require_zip
 from .profile import DEVICES_DIR
 
 ENTRY = struct.Struct("<HBBII16sI")  # magic, type, subtype, offset, size, name, flags

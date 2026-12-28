@@ -10,8 +10,9 @@ from __future__ import annotations
 import hashlib
 import zipfile
 
-from .builder import APP_DESC_MAGIC, OtaError
 from .devicegen import parse_partitions
+from .errors import OtaError
+from .package import APP_DESC_MAGIC
 
 # Entries ESPHome relies on at run time: a mismatch here is an error. Others (scratch, shelly) only get a warning.
 CRITICAL_PARTITIONS = {"otadata", "nvs", "app_0", "app_1", "fs_0", "fs_1"}

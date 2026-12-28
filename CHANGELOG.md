@@ -9,9 +9,11 @@ All notable changes to this project are documented here. The format follows
 - [Flash in the browser](docs/web-assistant.md): a guide for `ota.py web` with screenshots of all five steps, taken against a simulated device. Not breaking: documentation only.
 - `python ota.py doctor` lists what this PC has for the tool (Python, PyYAML, ESPHome or Docker, `bleak`, cached Shelly packages) and says what to do about what is missing. It installs and changes nothing. The start page of `ota.py web` shows the same list, folded, under *Your PC*. Not breaking: a new command and one folded block on that page.
 - A start check: `ota.py` on a Python older than 3.10 or without PyYAML now ends with one sentence and what to do, instead of a traceback (Python 3.8 and 3.9 get that sentence; anything older still fails in the interpreter); `web.cmd` says so when no Python is found. **Visible with it:** an older Python that happened to run a command is refused now; 3.10 was already the documented minimum.
+- Lint (`ruff`, errors and likely bugs only) in CI and in `docker/check.sh ci`. **Not breaking:** development only.
 
 ### Changed
 - README: the flash assistant (`ota.py web`) has its own section, *Flash in the browser*, with a link at the top; the two short notes about it are gone. Not breaking: documentation only, no anchor was removed.
+- Internal restructuring: `send()` is split into steps, the import cycles are gone, shared code has one place, and `ota.py web` learns why a job failed from a fixed word instead of the message text. **Not breaking:** commands, output and packages are as before; one difference: the config check now ignores a comment behind a line of your partition CSV.
 
 ## [0.9.0] - 2026-12-27
 

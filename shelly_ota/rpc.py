@@ -35,6 +35,8 @@ class RpcError(OtaError):
 class DeviceUnreachable(OtaError):
     """No answer from the device at all (wrong address, powered off, or no longer running the Shelly firmware)."""
 
+    cause = "device"
+
 
 def _target(url: str) -> str:
     """The part of a request URL that is worth showing: the RPC method, without the query (it can hold a long URL)."""
@@ -92,7 +94,7 @@ def request(url: str, *, data: bytes | None = None, user: str | None = None, pas
             if e.code != 401 or not challenge.lower().startswith("digest"):
                 raise
             if not (user and password):
-                raise OtaError("The device requires a password: use --user and --password.") from e
+                raise OtaError("The device requires a password: use --user and --password.", cause="device") from e
             headers["Authorization"] = _digest_header(challenge, method, url, user, password)
             with urllib.request.urlopen(urllib.request.Request(url, data=data, headers=headers),
                                         timeout=timeout) as resp:

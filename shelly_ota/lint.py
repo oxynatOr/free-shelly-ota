@@ -9,8 +9,9 @@ from pathlib import Path
 
 import yaml
 
-from . import MODULE_DIR
+from . import MODULE_DIR, partcsv
 from .builder import RELOCATED_PT_ADDR
+from .partcsv import parse_size
 from .profile import Profile
 
 
@@ -22,24 +23,9 @@ class _Loader(yaml.SafeLoader):
 _Loader.add_multi_constructor("!", lambda loader, suffix, node: None)
 
 
-def _parse_size(text: str) -> int | None:
-    """A size or offset of a partition CSV: decimal, 0x..., or with the ESP-IDF suffixes K and M. None: not a number."""
-    text = text.strip()
-    factor = {"K": 1024, "M": 1024 * 1024}.get(text[-1:].upper(), 1)
-    try:
-        return int(text[:-1] if factor > 1 else text, 0) * factor
-    except ValueError:
-        return None
-
-
 def csv_rows(text: str) -> dict:
     """{partition name: (offset or None, size)} of an ESP-IDF partition CSV."""
-    rows = {}
-    for line in text.splitlines():
-        cols = [c.strip() for c in line.split(",")]
-        if not line.lstrip().startswith("#") and len(cols) >= 5:
-            rows[cols[0]] = (_parse_size(cols[3]), _parse_size(cols[4]))
-    return rows
+    return {cols[0]: (parse_size(cols[3]), parse_size(cols[4])) for cols in partcsv.rows(text)}
 
 
 def table_differences(mine: str, shipped: str) -> list[str]:
@@ -107,16 +93,12 @@ def lint_esphome(yaml_path: Path, profile: Profile, cfg: dict | None = None, rel
     if not partitions:
         problems.append("esp32.partitions is not set: the app needs Shelly's stock partition table.")
     elif isinstance(partitions, str) and (yaml_path.parent / partitions).is_file():
-        for line in (yaml_path.parent / partitions).read_text(encoding="utf-8").splitlines():
-            cols = [c.strip() for c in line.split(",")]
-            if len(cols) >= 5 and cols[0] == profile.app_ptn:
-                size = _parse_size(cols[4])
-                if size != profile.app_slot_size:
-                    problems.append(f"{partitions}: {profile.app_ptn} size is {cols[4]}, "
-                                    f"expected 0x{profile.app_slot_size:x} for {profile.name}.")
-                break
-        else:
+        written = partcsv.size_text((yaml_path.parent / partitions).read_text(encoding="utf-8"), profile.app_ptn)
+        if written is None:
             problems.append(f"{partitions}: no {profile.app_ptn} row found.")
+        elif parse_size(written) != profile.app_slot_size:
+            problems.append(f"{partitions}: {profile.app_ptn} size is {written}, "
+                            f"expected 0x{profile.app_slot_size:x} for {profile.name}.")
     return problems
 
 

@@ -140,6 +140,15 @@ class RuleTests(unittest.TestCase):
         """restore sends Shelly's package: the loader stays Shelly's on purpose."""
         self.assertEqual(self._boot_skipped_lines(False), [])
 
+    def test_the_kept_loader_is_said_once_and_in_orange(self):
+        from shelly_ota import ui
+        lines = []
+        session = logview.Session(level=Level.normal, out=lines.append, device_id=DEVICE)
+        for seq in (5, 6):
+            session.device(f"{DEVICE} {seq} 9.000 2 2|2xx_ota_backend.cpp:689 Boot: cur 010003ff, new 00000000, min 010003ff, update? 0")
+        self.assertEqual(len(lines), 1, lines)
+        self.assertEqual(ui.color_for(lines[0]), ui.ORANGE)
+
     def test_which_packages_may_keep_the_loader_silently(self):
         from shelly_ota import sender
         quiet = sender.quiet_about_kept_loader

@@ -25,6 +25,7 @@ from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotsw
 from .builder import OtaError, read_official_manifest, replaces_boot, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
+from .versions import has_layout
 
 DEFAULT_IP = "192.168.33.1"  # Shelly access-point default
 
@@ -265,7 +266,7 @@ class FileServer:
         try:
             self.httpd = _QuickServer((bind, port), Handler)
         except OSError as e:
-            raise OtaError(f"Cannot start the web server on port {port}: {e}. Try --port.") from e
+            raise OtaError(f"Cannot start the web server on port {port}: {e}. Try --port.", cause="port") from e
         self.port = self.httpd.server_address[1]
 
     def start(self) -> None:
@@ -320,8 +321,6 @@ def probe_slot(addr: str, host: str, log_port: int, *, wait: float = 8.0, tick: 
             time.sleep(0.1)
     return (found[0] if found else SlotProbe(None, None))._replace(datagrams=stats.datagrams)
 
-
-probe_target_slot = probe_slot     # the name main uses; it returns the same SlotProbe
 
 # What a device answers when its RPC HTTP.GET cannot connect (seen in a device report: "Connection error: -13").
 CONNECTION_ERROR_RE = re.compile(r'Connection error[^"}\\(]*')   # not the "(code -103)" that RpcError appends
@@ -388,20 +387,6 @@ def matches_compatible(app: str, pattern: str | None) -> bool:
     return any(fnmatch.fnmatchcase(app, p.strip()) for p in (pattern or "").split(",") if p.strip())
 
 
-class BootWatch:
-    """Passes device log lines on and warns once if the updater says it keeps Shelly's bootloader (update? 0)."""
-
-    def __init__(self, out: Callable[[str], None], expect_new_loader: bool):
-        self.out, self.expect_new_loader, self.skipped = out, expect_new_loader, False
-
-    def feed(self, text: str) -> None:
-        self.out(text)
-        boot = logwatch.parse_boot_line(text)
-        if boot and not boot["update"] and self.expect_new_loader and not self.skipped:
-            self.skipped = True
-            self.out(logwatch.boot_skipped_warning(boot))
-
-
 def official_zip_for(profile, version, fw_dir=firmware.FW_DIR):
     """The cached official ZIP a package is compared with (its bootloader, its app).
 
@@ -447,20 +432,6 @@ def unknown_package_text(name: str, forced: bool = False) -> str:
             "afterwards.\n" + ending)
 
 
-def _core_version(version: str) -> tuple[int, int, int] | None:
-    """(2, 2, 0) from '2.2.0-beta2' or '1.8.99-plugmg3prod0'; None if the text does not start with x.y.z."""
-    m = re.match(r"(\d+)\.(\d+)\.(\d+)", version or "")
-    return (int(m[1]), int(m[2]), int(m[3])) if m else None
-
-
-def _has_layout(device_version: str, first: str) -> bool | None:
-    """Whether firmware `device_version` is `first` or later, pre-releases in order (beta1 < beta2 < release).
-    None: one of them cannot be read."""
-    if _core_version(device_version) is None or _core_version(first) is None:
-        return None
-    return firmware._version_key(device_version) >= firmware._version_key(first)
-
-
 def old_layout_text(profile: Profile, device_version: str, forced: bool = False) -> str | None:
     """Why a package must not go to a device whose firmware still has the old flash layout (None: fine or not applicable).
 
@@ -470,7 +441,7 @@ def old_layout_text(profile: Profile, device_version: str, forced: bool = False)
     if not profile.layout_since:
         return None
     first = profile.layout_from or profile.layout_since
-    if _has_layout(device_version, first):
+    if has_layout(device_version, first):
         return None
     shown = device_version or "unknown"
     return (f"The device runs Shelly {shown}, which has the old flash layout (or one that cannot be told), but this package is for the "
@@ -519,7 +490,7 @@ def newer_layout_text(profile: Profile, device_version: str) -> str | None:
     package ran, with Shelly's newer table left in flash)."""
     variants = profile.variants()
     mine = next((i for i, v in enumerate(variants) if v.app_slot_size == profile.app_slot_size), 0)
-    later = [v for v in variants[mine + 1:] if _has_layout(device_version, v.layout_from or v.layout_since)]
+    later = [v for v in variants[mine + 1:] if has_layout(device_version, v.layout_from or v.layout_since)]
     if not later:
         return None
     since = later[-1].layout_from or later[-1].layout_since
@@ -533,6 +504,405 @@ def layout_downgrade_text(device_version: str) -> str:
             "switch the slot on the first run and still report success, so the version does not change (seen on a dev board "
             "going from 2.2.0 to 2.1.1). Wait until the device is back and about 2 minutes up, check its version and run the "
             "same restore again.")
+
+
+class _Run(NamedTuple):
+    """What the steps of one send() share: where to, how to talk to the person, how long to wait."""
+    addr: str
+    host: str
+    port: int
+    log_port: int
+    probe_wait: float
+    auth: dict
+    session: logview.Session
+    ask: Callable[[str], str]
+    sleep: Callable[[float], None]
+    assume_yes: bool
+    timeout: float
+    max_wait: float
+    watch: float
+
+    @property
+    def say(self):
+        return self.session.say
+
+    @property
+    def on_screen(self) -> bool:
+        """The command line: it can show a live line (`ota.py web` and callers with their own `out` cannot)."""
+        return self.session.out is ui.say
+
+
+class _Loader(NamedTuple):
+    replaced: bool | None    # None: cannot tell (no cached official ZIP to compare with)
+    keeps: bool              # an ESPHome app in a package that leaves Shelly's bootloader in place (no --esphome-factory)
+
+
+def _read_package(profile: Profile, zip_path: Path, *, restoring: bool, slot_swap: Path | None,
+                  ignore_slot: bool) -> tuple[Profile, dict]:
+    """The manifest, and the profile of the flash layout the package is for."""
+    with zipfile.ZipFile(zip_path) as zf:
+        manifest = read_official_manifest(zf, profile.package_name)
+        if profile.variants()[1:]:   # the package says which of the device's layouts it is for
+            profile = variant_for_zip(profile, zf, manifest, allow_relocated=True) or profile
+        if slot_swap is not None:
+            if restoring:
+                raise OtaError("--slot-swap is not for restore: the official package keeps Shelly's own partition table.")
+            if ignore_slot:
+                raise OtaError("--slot-swap and --ignore-slot do not go together: --slot-swap needs the target slot.")
+            slotswap.check_package(zf, manifest)
+    return profile, manifest
+
+
+def _check_device(say, addr: str, profile: Profile, manifest: dict, info: dict, *, user: str | None, password: str | None,
+                  force: bool, restoring: bool) -> None:
+    """Refuse a device with a password we lack, another model, or an old or newer flash layout."""
+    app = str(info.get("app", "?"))
+    say(Level.normal, f"Device {addr}: {app}, fw {info.get('ver')}, id {info.get('id')}")
+    say(Level.verbose, f"  model {info.get('model') or 'n/a'}, reported slot {info.get('slot', 'n/a')} "
+                       "(not the update target; that is read separately)")
+    if info.get("auth_en") and not (user and password):
+        raise OtaError("The device has a password set: use --user and --password (user is usually 'admin').", cause="device")
+    exact = app.lower() in (profile.name.lower(), profile.update_id.lower())
+    pattern = manifest.get("compatible")  # e.g. "PlugUSG4*" or "Pro3EM,Pro3EMProAddon": the package says which apps it fits
+    by_pattern = matches_compatible(app, pattern)
+    if by_pattern and not exact:
+        say(Level.verbose, f"NOTE: device app {app!r} is not {profile.name!r} but matches the package's compatible pattern "
+                           f"{pattern!r} (a variant of the same model).")
+    elif not exact and not force:
+        raise OtaError(f"Device reports app {app!r}, but this ZIP/profile is {profile.name!r}"
+                       f"{f' (compatible: {pattern})' if pattern else ''}. Use --force only if you are sure.", cause="device")
+
+    if not restoring:
+        old_layout = old_layout_text(profile, str(info.get("ver") or ""), forced=force)
+        newer = newer_layout_text(profile, str(info.get("ver") or ""))
+        if newer:
+            say(Level.quiet, "WARNING: " + newer)
+        if old_layout and not force:
+            raise OtaError(old_layout, cause="layout")
+        if old_layout:
+            say(Level.quiet, "WARNING: " + old_layout)
+    elif newer_layout_text(profile, str(info.get("ver") or "")):
+        say(Level.quiet, "WARNING: " + layout_downgrade_text(str(info.get("ver"))))
+
+
+def _check_loader(say, profile: Profile, manifest: dict, official_zip: Path | None, *, force: bool, restoring: bool,
+                  slot_swap: Path | None) -> _Loader:
+    """What the package does to the bootloader; refuses one that keeps Shelly's (or cannot be judged) without --force."""
+    boot_replaced: bool | None = None  # None: cannot tell (no cached official ZIP to compare with)
+    keeps_loader = False  # an ESPHome app in a package that leaves Shelly's bootloader in place (no --esphome-factory)
+    if official_zip:
+        with zipfile.ZipFile(official_zip) as oz:
+            official_parts = json.loads(oz.read("manifest.json"))["parts"]
+        boot_replaced = replaces_boot(manifest["parts"], official_parts)
+        # the official package itself (restore, or sent by hand) keeps Shelly's bootloader by definition and is fine
+        app_changed = manifest["parts"].get("app", {}).get("cs_sha256") != official_parts.get("app", {}).get("cs_sha256")
+        keeps_loader = not boot_replaced and app_changed and not restoring
+        if keeps_loader:
+            if not force:
+                raise OtaError(plain_package_text(profile.name), cause="package")
+            say(Level.quiet, "WARNING: " + plain_package_text(profile.name, forced=True))
+        if slot_swap is not None and not boot_replaced:
+            raise OtaError("--slot-swap only works with a package that carries ESPHome's bootloader (built with "
+                           "--esphome-factory): the swap relies on ESPHome's bootloader starting the app marked ota_0.")
+    elif not restoring:   # restore sends the official package itself: nothing to compare
+        if not force:
+            raise OtaError(unknown_package_text(profile.name), cause="package")
+        say(Level.quiet, "WARNING: " + unknown_package_text(profile.name, forced=True))
+    return _Loader(boot_replaced, keeps_loader)
+
+
+def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: Path | None, ignore_slot: bool) -> Path | None:
+    """For a package that carries ESPHome's bootloader: warn, ask the device which slot it will write and act on it.
+    Returns the copy with the swapped table that has to be sent instead (--slot-swap), else None."""
+    addr = run.addr
+    host = run.host
+    log_port = run.log_port
+    probe_wait = run.probe_wait
+    auth = run.auth
+    session = run.session
+    say = run.say
+    say(Level.quiet, "WARNING: this package replaces Shelly's bootloader. If it does not suit the device, only UART "
+                      "can bring it back. Do not interrupt the power during the update.")
+    say(Level.verbose, "NOTE: ESPHome's bootloader starts app_0 (the installer overwrites otadata), so the installer "
+                       "must write to slot 0; otherwise the old app in app_0 starts instead (seen on the Power Strip "
+                       "Gen4 and the Plus Plug S).")
+    probe = SlotProbe(None, None)
+    probe_failed = False
+    try:
+        probe = probe_slot(addr, host, log_port, wait=probe_wait, **auth,
+                           tick=(lambda left: ui.live(f"Asking the device which slot the update will use ... {left} s")) if run.on_screen else None)
+    except OtaError as e:
+        probe_failed = True
+        say(Level.normal, f"NOTE: could not ask the device for its update target slot ({e}).")
+    if run.on_screen:
+        ui.live_end()
+    target = probe.slot
+    if slot_swap is not None:
+        if target is None:
+            seen = (f" (its log says 'Storing core dumps to {probe.core_dump_target}', not app_N)"
+                    if probe.core_dump_target else unread_slot_reason(probe, probe_failed, log_port, probe_wait))
+            raise OtaError(f"--slot-swap needs the update target slot, and it could not be read{seen}. Nothing was "
+                           "sent: the table is only swapped for a slot the device has named.")
+        swap = slotswap.swap_package(zip_path, slot_swap / f"{zip_path.stem}.slot-swap-{target}.zip", target)
+        session.slot_swap_target = target
+        if not swap.changed:
+            say(Level.normal, f"Update target slot: {target} (the slot ESPHome's bootloader starts). --slot-swap: "
+                              "nothing to swap, the package goes out as it was built.")
+        else:
+            say(Level.quiet, f"WARNING: --slot-swap: the installer will write to slot {target}. This send carries a "
+                              f"partition table with {slotswap.describe(swap)}; labels and addresses as Shelly's. "
+                              f"Nothing else in the package changes.")
+            say(Level.verbose, f"  partition table SHA-256 {swap.pt_sha256[0]} -> {swap.pt_sha256[1]}; "
+                               f"package sent from {swap.output}")
+            return swap.output
+    elif target is None and probe.core_dump_target:
+        # The log works, this firmware just does not say: do not send the user to the firewall.
+        say(Level.normal, "WARNING: this firmware does not reveal the update target slot before the update (its log says "
+                          f"'Storing core dumps to {probe.core_dump_target}', not app_N), so the slot could not be checked. "
+                          "If the installer writes to slot 1, the old app starts instead.\n"
+                          "         With --watch the log line 'Will write to slot N' shows which slot it uses.")
+    elif target is None:
+        reason = unread_slot_reason(probe, probe_failed, log_port, probe_wait)
+        say(Level.normal, f"WARNING: the update target slot could not be read.{reason} "
+                          f"If the installer writes to slot 1, the old app starts instead.")
+    elif target == 0:
+        say(Level.normal, "Update target slot: 0 (the slot ESPHome's bootloader starts).")
+    elif ignore_slot:
+        say(Level.quiet, f"WARNING: the installer will write to slot {target}, but ESPHome's bootloader starts app_0 "
+                          "(sending anyway because of --ignore-slot).")
+    else:
+        raise OtaError(
+            f"The installer would write to slot {target}, but ESPHome's bootloader starts app_0, so the old "
+            "firmware would start again. Install the official firmware first; that also puts Shelly's "
+            "bootloader back and moves the stock firmware to the other slot:\n\n"
+            f"  python ota.py restore {profile.name}\n\n"
+            "  Then send again.", cause="slot")
+    return None
+
+
+def _dry_run(run: _Run, server: FileServer) -> None:
+    """Start the server, let the device try to reach it, send nothing. OtaError if it cannot."""
+    addr = run.addr
+    host = run.host
+    auth = run.auth
+    say = run.say
+    server.start()  # the device fetches http://host:port/ from it; the ZIP is not requested
+    try:
+        state, detail = check_reach(addr, host, server.port, **auth)
+    finally:
+        server.stop()
+    text = reach_text(state, detail, host, server.port)
+    if state is False:
+        raise OtaError(f"Dry run: {text}", cause="reach")
+    say(Level.normal, text if state else f"NOTE: {text}")
+    say(Level.normal, "Dry run: nothing sent.")
+
+
+def _wait_for_download(run: _Run, srv: FileServer) -> int:
+    """Wait until the device has the whole ZIP or reports an error; asks or extends the wait when it is slow. Returns the last
+    tenth of the download that was said on a screen without a live line (-1: none)."""
+    host = run.host
+    session = run.session
+    say = run.say
+    ask = run.ask
+    assume_yes = run.assume_yes
+    timeout = run.timeout
+    max_wait = run.max_wait
+    on_screen = run.on_screen      # asked once: the output cannot change while we wait
+    started = time.monotonic()
+    deadline = started + timeout
+    seen = 0   # bytes sent at the last deadline
+    dl = DownloadWatch(srv.size)
+    last_sample = 0.0
+    told_cap = False
+    told_step = -1   # `ota.py web` has no live line: it gets one per 10 % while the device's log gives none
+    while not srv.served.wait(0.5):   # short steps, so Ctrl+C works at once (also on Windows)
+        if session.result == "error":
+            break
+        now = time.monotonic()
+        if srv.bytes_sent and now - last_sample >= 1:
+            last_sample = now
+            dl.add(now, srv.bytes_sent)
+            eta = dl.eta()
+            if webjob.active() and not session.update_seen and dl.percent() // 10 > told_step:
+                told_step = dl.percent() // 10
+                say(Level.normal, f"Download {dl.percent()} %")
+            if on_screen and not session.update_seen and eta is not None:   # the device's own bar wins once it shows
+                ui.live(f"Download {dl.percent()} %, about {ui.duration(eta)} left (Ctrl+C to stop)")
+            if eta is not None and now + eta > deadline:
+                limit_end = started + max(max_wait, timeout)
+                wanted = now + eta * 1.25 + 30
+                if wanted > limit_end and not told_cap and now + eta > limit_end:
+                    told_cap = True
+                    say(Level.normal, f"NOTE: at this speed the download needs about {ui.duration(eta)} more, which is "
+                                      f"beyond the longest wait of {ui.duration(max_wait)} (--max-wait). It will stop then.")
+                if min(wanted, limit_end) > deadline:
+                    deadline = min(wanted, limit_end)
+                    say(Level.normal, f"NOTE: the device takes the ZIP slowly ({dl.percent()} % after "
+                                      f"{ui.duration(now - started)}, about {ui.duration(eta)} to go): the wait was "
+                                      f"extended to {ui.duration(deadline - started)} in total (--max-wait caps it at "
+                                      f"{ui.duration(max_wait)}).")
+        if time.monotonic() >= deadline:
+            if srv.bytes_sent > seen and not assume_yes:   # the device is still taking it: ask, never decide alone
+                seen = srv.bytes_sent
+                say(Level.normal, f"NOTE: after {time.monotonic() - started:.0f} s the device has taken about "
+                                  f"{min(100, 100 * srv.bytes_sent // max(srv.size, 1))} % of the ZIP and is still "
+                                  f"downloading (a weak Wi-Fi signal?).")
+                more = ask_seconds(ask, "Wait longer for", timeout)
+                deadline = time.monotonic() + (timeout if more is None else more)
+                continue
+            waited = time.monotonic() - started
+            if srv.bytes_sent:   # it did start: slow, not unreachable
+                raise OtaError(f"The device did not finish the download within {waited:.0f}s (about "
+                               f"{min(100, 100 * srv.bytes_sent // max(srv.size, 1))} % of the ZIP). In the one case seen "
+                               f"the device stayed on its old firmware. A weak Wi-Fi signal is the usual cause: move it closer "
+                               f"or wait longer with --timeout {SLOW_TIMEOUT}.")
+            raise OtaError(f"The device did not download the ZIP within {waited:.0f}s. Check that it can "
+                           f"reach {host}:{srv.port} (firewall, network).")
+    return told_step
+
+
+def _wait_for_confirmation(run: _Run, stats) -> None:
+    """After the download: wait for the device's own "update succeeded" and say how it ended. Raises on an update error."""
+    watch = run.watch
+    session = run.session
+    say = run.say
+    sleep = run.sleep
+    limit = watch if watch > 0 else (RESULT_WAIT if session.update_seen else 0)
+    if stats is not None and limit > 0 and not session.finished.is_set():
+        say(Level.verbose, f"Waiting up to {limit:.0f} s for the device to confirm the update ...")
+        give_up = time.monotonic() + limit
+        while not session.finished.wait(0.5):
+            if time.monotonic() >= give_up:
+                break
+    if session.finished.is_set():
+        sleep(1)    # the last lines: the restart
+    if session.result == "error":
+        raise OtaError(session.error_text or "The device reported an update error.")
+    if session.result == "ok":
+        say(Level.quiet, "Done: update installed, the device confirmed it. It now reboots; if it stays silent, "
+                         "disconnect it from power for at least 30 s.")
+    else:
+        if session.update_seen:
+            say(Level.normal, f"NOTE: the device did not confirm the update within {limit:.0f} s; its log may "
+                              f"have stopped because it is restarting.")
+        say(Level.quiet, "Done: the device downloaded the ZIP. It now flashes and reboots; if it stays silent, "
+                         "disconnect it from power for at least 30 s.")
+
+
+def _say_what_boots_next(run: _Run, loader: _Loader, slot_swap: Path | None, swapped: bool) -> None:
+    session = run.session
+    say = run.say
+    if loader.replaced:
+        say(Level.verbose, "After the first ESPHome boot: the log line 'ota data invalid, no current app. Assuming "
+                           "factory' is expected. The package carried ESPHome's bootloader, so no separate "
+                           "bootloader update is needed.")
+        if slot_swap is not None:
+            if session.table_moved:
+                say(Level.normal, "The installer moved the partition table (log: 'PT is being moved').")
+            elif session.update_seen:
+                say(Level.quiet, "WARNING: " + table_not_moved_text())
+            else:
+                say(Level.quiet, "NOTE: the device log did not reach this PC, so it is not known whether the installer "
+                                 "moved the partition table (the package asks it to).")
+            say(Level.quiet, "WARNING: " + slot_swap_after_text(session.slot_swap_target, swapped))
+    elif loader.keeps:
+        say(Level.quiet, "WARNING: this package keeps Shelly's bootloader: ESPHome gets three starts, then Shelly's "
+                         "loader goes back to the other slot (the old firmware) and keeps it. Only an ESPHome OTA "
+                         f"during those starts changes that, once; see {PLAIN_PACKAGE_DOC}. For a lasting install "
+                         "build with --esphome-factory. The log line 'ota data invalid, no current app. Assuming "
+                         "factory' is expected.")
+    else:
+        say(Level.verbose, "After the first ESPHome boot: the log line 'ota data invalid, no current app. Assuming "
+                           "factory' is expected. This package keeps Shelly's bootloader, which counts uncommitted "
+                           "boots and may switch back to the old firmware after a few restarts. For a lasting "
+                           "install build with --esphome-factory (README, 'After the first boot').")
+
+
+def _run_update(run: _Run, srv: FileServer, loader: _Loader, *, slot_swap: Path | None, swapped: bool,
+                on_downloaded: Callable[[], None] | None) -> bool:
+    """One pass: serve the ZIP, tell the device to fetch it, wait for the download and for the device's own
+    confirmation. Stops the server at the end."""
+    addr, host, auth, session, say = run.addr, run.host, run.auth, run.session, run.say
+    session.reset_result()
+    srv.start()
+    try:
+        state, detail = check_reach(addr, host, srv.port, **auth)
+        text = reach_text(state, detail, host, srv.port)
+        say(Level.verbose if state else Level.normal,   # never blocks: the download decides
+            text if state else f"{'WARNING' if state is False else 'NOTE'}: {text}")
+        with contextlib.ExitStack() as stack:
+            stats = None
+            try:
+                stats = stack.enter_context(logwatch.udp_log(
+                    addr, host, run.log_port, lambda text: say(Level.normal, text), sink=session.device, **auth))
+            except OtaError as e:   # the log is a bonus here: without it only the progress and the confirmation are lost
+                say(Level.normal, f"NOTE: the device log is not available ({e}); there is no progress and no "
+                                  f"confirmation from the device.")
+            trigger = f"http://{addr}/rpc/Shelly.Update?url={urllib.parse.quote(srv.url(host), safe='')}"
+            answer = rpc.request(trigger, timeout=30, **auth).decode(errors="replace").strip()
+            say(Level.verbose, f"Device accepted the request: {answer or 'ok'}")
+            say(Level.verbose, f"Waiting up to {run.timeout:.0f} s for the device to download the ZIP ...")
+            told_step = _wait_for_download(run, srv)
+            if run.on_screen:
+                ui.live_end()
+            if srv.served.is_set():
+                if on_downloaded is not None:
+                    on_downloaded()
+                if 0 <= told_step < 10 and not session.update_seen:
+                    say(Level.normal, "Download 100 %")   # or the page keeps showing the download
+                say(Level.normal, "The device downloaded the ZIP and installs it now.")
+            run.sleep(1)
+            # The device confirms with its own "update succeeded" a few seconds after the download. That is only known if
+            # its log shows an update at all; --watch SEC waits for it up to SEC seconds even without.
+            _wait_for_confirmation(run, stats)
+            _say_what_boots_next(run, loader, slot_swap, swapped)
+            session.summary()
+        return True
+    finally:
+        srv.stop()
+
+
+def _run_and_report(session: logview.Session, update: Callable[[], bool]) -> bool:
+    """_run_update, and after a failure the last lines of the device log (whatever the level). The refusal of the update
+    itself explains itself and has nothing in the log worth showing."""
+    try:
+        return update()
+    except rpc.RpcError as e:
+        if e.method != "Shelly.Update":
+            session.dump_tail()
+        raise
+    except (OtaError, KeyboardInterrupt):
+        session.dump_tail()
+        raise
+
+
+def _update_with_retries(run: _Run, server: FileServer, serve_path: Path, wait: float,
+                         update: Callable[[FileServer], bool]) -> bool:
+    """Run `update`; after a refusal that waiting can cure, offer to wait and try again."""
+    say = run.say
+    ask = run.ask
+    assume_yes = run.assume_yes
+    passes = 1
+    while True:
+        try:
+            return update(server)
+        except rpc.RpcError as e:
+            if e.method != "Shelly.Update":   # e.g. the log setup failed: not a refusal of the update
+                raise
+            refusal = explain_update_refusal(e)
+            if not (refusal.retryable and not assume_yes and passes < MAX_PASSES):
+                stopped = f" Stopped after {passes} attempts." if refusal.retryable and passes >= MAX_PASSES else ""
+                raise OtaError(refusal.text + stopped) from e
+            say(Level.quiet, f"WARNING: {refusal.text}")
+            if ask(f"Wait about {wait:.0f} s and try again? Type 'yes' to wait: ").strip().lower() != "yes":
+                raise OtaError(refusal.text) from e
+            _wait_with_countdown(wait, lambda text: say(Level.normal, text), run.sleep, run.on_screen)
+            # a new pass is a new decision: the first 'yes' does not cover it
+            if ask("Type 'yes' to flash this device again: ").strip().lower() != "yes":
+                raise OtaError("Cancelled.") from e
+            passes += 1
+            server = FileServer(serve_path, run.port)   # the old one is closed; a server cannot be reused
 
 
 def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str | None = None,
@@ -565,57 +935,21 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     session = session or logview.Session(level=level, out=out, logfile=logfile)
     say = session.say
     zip_path = require_zip(zip_path)
-    with zipfile.ZipFile(zip_path) as zf:
-        manifest = read_official_manifest(zf, profile.package_name)
-        if profile.variants()[1:]:   # the package says which of the device's layouts it is for
-            profile = variant_for_zip(profile, zf, manifest, allow_relocated=True) or profile
-        if slot_swap is not None:
-            if restoring:
-                raise OtaError("--slot-swap is not for restore: the official package keeps Shelly's own partition table.")
-            if ignore_slot:
-                raise OtaError("--slot-swap and --ignore-slot do not go together: --slot-swap needs the target slot.")
-            slotswap.check_package(zf, manifest)
+    profile, manifest = _read_package(profile, zip_path, restoring=restoring, slot_swap=slot_swap, ignore_slot=ignore_slot)
     serve_path = zip_path   # what the device downloads: the package, or with --slot-swap its copy with the swapped table
 
     info = device_info(addr)
     session.device_id = session.device_id or info.get("id")
-    app = str(info.get("app", "?"))
-    say(Level.normal, f"Device {addr}: {app}, fw {info.get('ver')}, id {info.get('id')}")
-    say(Level.verbose, f"  model {info.get('model') or 'n/a'}, reported slot {info.get('slot', 'n/a')} "
-                       "(not the update target; that is read separately)")
+    _check_device(say, addr, profile, manifest, info, user=user, password=password, force=force, restoring=restoring)
     auth = {"user": user, "password": password}
-    if info.get("auth_en") and not (user and password):
-        raise OtaError("The device has a password set: use --user and --password (user is usually 'admin').")
-    exact = app.lower() in (profile.name.lower(), profile.update_id.lower())
-    pattern = manifest.get("compatible")  # e.g. "PlugUSG4*" or "Pro3EM,Pro3EMProAddon": the package says which apps it fits
-    by_pattern = matches_compatible(app, pattern)
-    if by_pattern and not exact:
-        say(Level.verbose, f"NOTE: device app {app!r} is not {profile.name!r} but matches the package's compatible pattern "
-                           f"{pattern!r} (a variant of the same model).")
-    elif not exact and not force:
-        raise OtaError(f"Device reports app {app!r}, but this ZIP/profile is {profile.name!r}"
-                       f"{f' (compatible: {pattern})' if pattern else ''}. Use --force only if you are sure.")
-
-    if not restoring:
-        old_layout = old_layout_text(profile, str(info.get("ver") or ""), forced=force)
-        newer = newer_layout_text(profile, str(info.get("ver") or ""))
-        if newer:
-            say(Level.quiet, "WARNING: " + newer)
-        if old_layout and not force:
-            raise OtaError(old_layout)
-        if old_layout:
-            say(Level.quiet, "WARNING: " + old_layout)
-    elif newer_layout_text(profile, str(info.get("ver") or "")):
-        say(Level.quiet, "WARNING: " + layout_downgrade_text(str(info.get("ver"))))
 
     host = host or local_ip_for(addr)
     server = FileServer(zip_path, port)
-    url = server.url(host)
     say(Level.normal, f"ZIP: {zip_path.name} ({manifest['version']})")
     say(Level.verbose, f"  parts: {', '.join(manifest['parts'])}")
     for line in package_info(zip_path, profile):
         say(Level.normal if line.startswith(("NOTE", "WARNING")) else Level.verbose, line)
-    say(Level.verbose, f"Download URL for the device: {url}")
+    say(Level.verbose, f"Download URL for the device: {server.url(host)}")
     if slot_swap is not None:
         say(Level.quiet, f"WARNING: {SLOT_SWAP_WARNING}")
     official_zip = official_zip_for(profile, manifest.get("version"))
@@ -623,290 +957,39 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
         server.httpd.server_close()
         raise OtaError(f"--slot-swap needs the official {profile.name} ZIP in the cache, to tell that this package carries "
                        f"ESPHome's bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name}")
-    boot_replaced: bool | None = None  # None: cannot tell (no cached official ZIP to compare with)
-    keeps_loader = False  # an ESPHome app in a package that leaves Shelly's bootloader in place (no --esphome-factory)
-    if official_zip:
-        with zipfile.ZipFile(official_zip) as oz:
-            official_parts = json.loads(oz.read("manifest.json"))["parts"]
-        boot_replaced = replaces_boot(manifest["parts"], official_parts)
-        # the official package itself (restore, or sent by hand) keeps Shelly's bootloader by definition and is fine
-        app_changed = manifest["parts"].get("app", {}).get("cs_sha256") != official_parts.get("app", {}).get("cs_sha256")
-        keeps_loader = not boot_replaced and app_changed and not restoring
-        if keeps_loader:
-            if not force:
-                server.httpd.server_close()
-                raise OtaError(plain_package_text(profile.name))
-            say(Level.quiet, "WARNING: " + plain_package_text(profile.name, forced=True))
-        if slot_swap is not None and not boot_replaced:
-            server.httpd.server_close()
-            raise OtaError("--slot-swap only works with a package that carries ESPHome's bootloader (built with "
-                           "--esphome-factory): the swap relies on ESPHome's bootloader starting the app marked ota_0.")
-        if boot_replaced:
-            say(Level.quiet, "WARNING: this package replaces Shelly's bootloader. If it does not suit the device, only UART "
-                              "can bring it back. Do not interrupt the power during the update.")
-            say(Level.verbose, "NOTE: ESPHome's bootloader starts app_0 (the installer overwrites otadata), so the installer "
-                               "must write to slot 0; otherwise the old app in app_0 starts instead (seen on the Power Strip "
-                               "Gen4 and the Plus Plug S).")
-            probe = SlotProbe(None, None)
-            probe_failed = False
-            try:
-                probe = probe_slot(addr, host, log_port, wait=probe_wait, **auth,
-                                   tick=(lambda left: ui.live(f"Asking the device which slot the update will use ... {left} s")) if session.out is ui.say else None)
-            except OtaError as e:
-                probe_failed = True
-                say(Level.normal, f"NOTE: could not ask the device for its update target slot ({e}).")
-            if session.out is ui.say:
-                ui.live_end()
-            target = probe.slot
-            if slot_swap is not None:
-                if target is None:
-                    server.httpd.server_close()
-                    seen = (f" (its log says 'Storing core dumps to {probe.core_dump_target}', not app_N)"
-                            if probe.core_dump_target else unread_slot_reason(probe, probe_failed, log_port, probe_wait))
-                    raise OtaError(f"--slot-swap needs the update target slot, and it could not be read{seen}. Nothing was "
-                                   "sent: the table is only swapped for a slot the device has named.")
-                try:
-                    swap = slotswap.swap_package(zip_path, slot_swap / f"{zip_path.stem}.slot-swap-{target}.zip", target)
-                except OtaError:
-                    server.httpd.server_close()
-                    raise
-                session.slot_swap_target = target
-                if not swap.changed:
-                    say(Level.normal, f"Update target slot: {target} (the slot ESPHome's bootloader starts). --slot-swap: "
-                                      "nothing to swap, the package goes out as it was built.")
-                else:
-                    say(Level.quiet, f"WARNING: --slot-swap: the installer will write to slot {target}. This send carries a "
-                                      f"partition table with {slotswap.describe(swap)}; labels and addresses as Shelly's. "
-                                      f"Nothing else in the package changes.")
-                    say(Level.verbose, f"  partition table SHA-256 {swap.pt_sha256[0]} -> {swap.pt_sha256[1]}; "
-                                       f"package sent from {swap.output}")
-                    server.httpd.server_close()
-                    serve_path = swap.output
-                    server = FileServer(serve_path, port)
-                    url = server.url(host)
-                    say(Level.verbose, f"Download URL for the device: {url}")
-            elif target is None and probe.core_dump_target:
-                # The log works, this firmware just does not say: do not send the user to the firewall.
-                say(Level.normal, "WARNING: this firmware does not reveal the update target slot before the update (its log says "
-                                  f"'Storing core dumps to {probe.core_dump_target}', not app_N), so the slot could not be checked. "
-                                  "If the installer writes to slot 1, the old app starts instead.\n"
-                                  "         With --watch the log line 'Will write to slot N' shows which slot it uses.")
-            elif target is None:
-                reason = unread_slot_reason(probe, probe_failed, log_port, probe_wait)
-                say(Level.normal, f"WARNING: the update target slot could not be read.{reason} "
-                                  f"If the installer writes to slot 1, the old app starts instead.")
-            elif target == 0:
-                say(Level.normal, "Update target slot: 0 (the slot ESPHome's bootloader starts).")
-            elif ignore_slot:
-                say(Level.quiet, f"WARNING: the installer will write to slot {target}, but ESPHome's bootloader starts app_0 "
-                                  "(sending anyway because of --ignore-slot).")
-            else:
-                server.httpd.server_close()
-                raise OtaError(
-                    f"The installer would write to slot {target}, but ESPHome's bootloader starts app_0, so the old "
-                    "firmware would start again. Install the official firmware first; that also puts Shelly's "
-                    "bootloader back and moves the stock firmware to the other slot:\n\n"
-                    f"  python ota.py restore {profile.name}\n\n"
-                    "  Then send again.")
-    elif not restoring:   # restore sends the official package itself: nothing to compare
-        if not force:
-            server.httpd.server_close()
-            raise OtaError(unknown_package_text(profile.name))
-        say(Level.quiet, "WARNING: " + unknown_package_text(profile.name, forced=True))
-    session.expect_new_loader = quiet_about_kept_loader(boot_replaced, keeps_loader, restoring)
-    note = secrets_check.report_note(zip_path)
-    if note:
-        say(Level.quiet if note[0] == "WARNING" else Level.verbose if note[0].startswith("NOTE") else Level.normal,
-            f"{note[0]}: {note[1]}")
-    # last, so that a refusal (wrong slot, wrong device) does not first cost the wait
-    _settle(addr, auth, say=say, ask=ask, sleep=sleep, dry_run=dry_run, assume_yes=assume_yes, live=session.out is ui.say)
+    run = _Run(addr, host, port, log_port, probe_wait, auth, session, ask, sleep, assume_yes, timeout, max_wait, watch)
     try:
-        timeout = _check_wifi(addr, auth, say=say, ask=ask, timeout=timeout, dry_run=dry_run, assume_yes=assume_yes)
-    except OtaError:   # cancelled at the question
+        loader = _check_loader(say, profile, manifest, official_zip, force=force, restoring=restoring, slot_swap=slot_swap)
+        if loader.replaced:
+            swapped_path = _check_target_slot(run, profile, zip_path, slot_swap, ignore_slot)
+            if swapped_path:
+                server.httpd.server_close()
+                serve_path = swapped_path
+                server = FileServer(serve_path, port)
+                say(Level.verbose, f"Download URL for the device: {server.url(host)}")
+        session.expect_new_loader = quiet_about_kept_loader(loader.replaced, loader.keeps, restoring)
+        note = secrets_check.report_note(zip_path)
+        if note:
+            say(Level.quiet if note[0] == "WARNING" else Level.verbose if note[0].startswith("NOTE") else Level.normal,
+                f"{note[0]}: {note[1]}")
+        # last, so that a refusal (wrong slot, wrong device) does not first cost the wait
+        _settle(addr, auth, say=say, ask=ask, sleep=sleep, dry_run=dry_run, assume_yes=assume_yes, live=run.on_screen)
+        run = run._replace(timeout=_check_wifi(addr, auth, say=say, ask=ask, timeout=timeout, dry_run=dry_run,
+                                              assume_yes=assume_yes))
+        if dry_run:
+            _dry_run(run, server)
+            return True
+        if not assume_yes:
+            if "nvs" in manifest["parts"]:
+                say(Level.quiet, "WARNING: this wipes NVS (Wi-Fi credentials and settings) and replaces the firmware.")
+            if ask("Type 'yes' to flash this device: ").strip().lower() != "yes":
+                raise OtaError("Cancelled.")
+    except BaseException:    # nothing was sent: free the port
         server.httpd.server_close()
         raise
-    if dry_run:
-        server.start()  # the device fetches http://host:port/ from it; the ZIP is not requested
-        try:
-            state, detail = check_reach(addr, host, server.port, **auth)
-        finally:
-            server.stop()
-        text = reach_text(state, detail, host, server.port)
-        if state is False:
-            raise OtaError(f"Dry run: {text}")
-        say(Level.normal, text if state else f"NOTE: {text}")
-        say(Level.normal, "Dry run: nothing sent.")
-        return True
-    if not assume_yes:
-        if "nvs" in manifest["parts"]:
-            say(Level.quiet, "WARNING: this wipes NVS (Wi-Fi credentials and settings) and replaces the firmware.")
-        if ask("Type 'yes' to flash this device: ").strip().lower() != "yes":
-            server.httpd.server_close()
-            raise OtaError("Cancelled.")
 
-    def run_update(srv: FileServer) -> bool:
-        """One pass: serve the ZIP, tell the device to fetch it, wait for the download and for the device's own
-        confirmation. Stops the server at the end."""
-        session.reset_result()
-        srv.start()
-        try:
-            state, detail = check_reach(addr, host, srv.port, **auth)
-            text = reach_text(state, detail, host, srv.port)
-            say(Level.verbose if state else Level.normal,   # never blocks: the download decides
-                text if state else f"{'WARNING' if state is False else 'NOTE'}: {text}")
-            with contextlib.ExitStack() as stack:
-                stats = None
-                try:
-                    stats = stack.enter_context(logwatch.udp_log(
-                        addr, host, log_port, lambda text: say(Level.normal, text), sink=session.device, **auth))
-                except OtaError as e:   # the log is a bonus here: without it only the progress and the confirmation are lost
-                    say(Level.normal, f"NOTE: the device log is not available ({e}); there is no progress and no "
-                                      f"confirmation from the device.")
-                trigger = f"http://{addr}/rpc/Shelly.Update?url={urllib.parse.quote(srv.url(host), safe='')}"
-                answer = rpc.request(trigger, timeout=30, **auth).decode(errors="replace").strip()
-                say(Level.verbose, f"Device accepted the request: {answer or 'ok'}")
-                say(Level.verbose, f"Waiting up to {timeout:.0f} s for the device to download the ZIP ...")
-                started = time.monotonic()
-                deadline = started + timeout
-                seen = 0   # bytes sent at the last deadline
-                dl = DownloadWatch(srv.size)
-                last_sample = 0.0
-                told_cap = False
-                told_step = -1   # `ota.py web` has no live line: it gets one per 10 % while the device's log gives none
-                on_screen = session.out is ui.say
-                while not srv.served.wait(0.5):   # short steps, so Ctrl+C works at once (also on Windows)
-                    if session.result == "error":
-                        break
-                    now = time.monotonic()
-                    if srv.bytes_sent and now - last_sample >= 1:
-                        last_sample = now
-                        dl.add(now, srv.bytes_sent)
-                        eta = dl.eta()
-                        if webjob.active() and not session.update_seen and dl.percent() // 10 > told_step:
-                            told_step = dl.percent() // 10
-                            say(Level.normal, f"Download {dl.percent()} %")
-                        if on_screen and not session.update_seen and eta is not None:   # the device's own bar wins once it shows
-                            ui.live(f"Download {dl.percent()} %, about {ui.duration(eta)} left (Ctrl+C to stop)")
-                        if eta is not None and now + eta > deadline:
-                            limit_end = started + max(max_wait, timeout)
-                            wanted = now + eta * 1.25 + 30
-                            if wanted > limit_end and not told_cap and now + eta > limit_end:
-                                told_cap = True
-                                say(Level.normal, f"NOTE: at this speed the download needs about {ui.duration(eta)} more, which is "
-                                                  f"beyond the longest wait of {ui.duration(max_wait)} (--max-wait). It will stop then.")
-                            if min(wanted, limit_end) > deadline:
-                                deadline = min(wanted, limit_end)
-                                say(Level.normal, f"NOTE: the device takes the ZIP slowly ({dl.percent()} % after "
-                                                  f"{ui.duration(now - started)}, about {ui.duration(eta)} to go): the wait was "
-                                                  f"extended to {ui.duration(deadline - started)} in total (--max-wait caps it at "
-                                                  f"{ui.duration(max_wait)}).")
-                    if time.monotonic() >= deadline:
-                        if srv.bytes_sent > seen and not assume_yes:   # the device is still taking it: ask, never decide alone
-                            seen = srv.bytes_sent
-                            say(Level.normal, f"NOTE: after {time.monotonic() - started:.0f} s the device has taken about "
-                                              f"{min(100, 100 * srv.bytes_sent // max(srv.size, 1))} % of the ZIP and is still "
-                                              f"downloading (a weak Wi-Fi signal?).")
-                            more = ask_seconds(ask, "Wait longer for", timeout)
-                            deadline = time.monotonic() + (timeout if more is None else more)
-                            continue
-                        waited = time.monotonic() - started
-                        if srv.bytes_sent:   # it did start: slow, not unreachable
-                            raise OtaError(f"The device did not finish the download within {waited:.0f}s (about "
-                                           f"{min(100, 100 * srv.bytes_sent // max(srv.size, 1))} % of the ZIP). In the one case seen "
-                                           f"the device stayed on its old firmware. A weak Wi-Fi signal is the usual cause: move it closer "
-                                           f"or wait longer with --timeout {SLOW_TIMEOUT}.")
-                        raise OtaError(f"The device did not download the ZIP within {waited:.0f}s. Check that it can "
-                                       f"reach {host}:{srv.port} (firewall, network).")
-                if on_screen:
-                    ui.live_end()
-                if srv.served.is_set():
-                    if on_downloaded is not None:
-                        on_downloaded()
-                    if 0 <= told_step < 10 and not session.update_seen:
-                        say(Level.normal, "Download 100 %")   # or the page keeps showing the download
-                    say(Level.normal, "The device downloaded the ZIP and installs it now.")
-                sleep(1)
-                # The device confirms with its own "update succeeded" a few seconds after the download. That is only known if
-                # its log shows an update at all; --watch SEC waits for it up to SEC seconds even without.
-                limit = watch if watch > 0 else (RESULT_WAIT if session.update_seen else 0)
-                if stats is not None and limit > 0 and not session.finished.is_set():
-                    say(Level.verbose, f"Waiting up to {limit:.0f} s for the device to confirm the update ...")
-                    give_up = time.monotonic() + limit
-                    while not session.finished.wait(0.5):
-                        if time.monotonic() >= give_up:
-                            break
-                if session.finished.is_set():
-                    sleep(1)    # the last lines: the restart
-                if session.result == "error":
-                    raise OtaError(session.error_text or "The device reported an update error.")
-                if session.result == "ok":
-                    say(Level.quiet, "Done: update installed, the device confirmed it. It now reboots; if it stays silent, "
-                                     "disconnect it from power for at least 30 s.")
-                else:
-                    if session.update_seen:
-                        say(Level.normal, f"NOTE: the device did not confirm the update within {limit:.0f} s; its log may "
-                                          f"have stopped because it is restarting.")
-                    say(Level.quiet, "Done: the device downloaded the ZIP. It now flashes and reboots; if it stays silent, "
-                                     "disconnect it from power for at least 30 s.")
-                if boot_replaced:
-                    say(Level.verbose, "After the first ESPHome boot: the log line 'ota data invalid, no current app. Assuming "
-                                       "factory' is expected. The package carried ESPHome's bootloader, so no separate "
-                                       "bootloader update is needed.")
-                    if slot_swap is not None:
-                        if session.table_moved:
-                            say(Level.normal, "The installer moved the partition table (log: 'PT is being moved').")
-                        elif session.update_seen:
-                            say(Level.quiet, "WARNING: " + table_not_moved_text())
-                        else:
-                            say(Level.quiet, "NOTE: the device log did not reach this PC, so it is not known whether the installer "
-                                             "moved the partition table (the package asks it to).")
-                        say(Level.quiet, "WARNING: " + slot_swap_after_text(session.slot_swap_target, serve_path != zip_path))
-                elif keeps_loader:
-                    say(Level.quiet, "WARNING: this package keeps Shelly's bootloader: ESPHome gets three starts, then Shelly's "
-                                     "loader goes back to the other slot (the old firmware) and keeps it. Only an ESPHome OTA "
-                                     f"during those starts changes that, once; see {PLAIN_PACKAGE_DOC}. For a lasting install "
-                                     "build with --esphome-factory. The log line 'ota data invalid, no current app. Assuming "
-                                     "factory' is expected.")
-                else:
-                    say(Level.verbose, "After the first ESPHome boot: the log line 'ota data invalid, no current app. Assuming "
-                                       "factory' is expected. This package keeps Shelly's bootloader, which counts uncommitted "
-                                       "boots and may switch back to the old firmware after a few restarts. For a lasting "
-                                       "install build with --esphome-factory (README, 'After the first boot').")
-                session.summary()
-            return True
-        finally:
-            srv.stop()
+    def update(srv: FileServer) -> bool:
+        return _run_and_report(session, lambda: _run_update(run, srv, loader, slot_swap=slot_swap,
+                                                            swapped=serve_path != zip_path, on_downloaded=on_downloaded))
 
-    def run_and_report(srv: FileServer) -> bool:
-        """run_update, and after a failure the last lines of the device log (whatever the level). The refusal of the update
-        itself explains itself and has nothing in the log worth showing."""
-        try:
-            return run_update(srv)
-        except rpc.RpcError as e:
-            if e.method != "Shelly.Update":
-                session.dump_tail()
-            raise
-        except (OtaError, KeyboardInterrupt):
-            session.dump_tail()
-            raise
-
-    passes = 1
-    while True:
-        try:
-            return run_and_report(server)
-        except rpc.RpcError as e:
-            if e.method != "Shelly.Update":   # e.g. the log setup failed: not a refusal of the update
-                raise
-            refusal = explain_update_refusal(e)
-            if not (refusal.retryable and not assume_yes and passes < MAX_PASSES):
-                stopped = f" Stopped after {passes} attempts." if refusal.retryable and passes >= MAX_PASSES else ""
-                raise OtaError(refusal.text + stopped) from e
-            say(Level.quiet, f"WARNING: {refusal.text}")
-            if ask(f"Wait about {wait:.0f} s and try again? Type 'yes' to wait: ").strip().lower() != "yes":
-                raise OtaError(refusal.text) from e
-            _wait_with_countdown(wait, lambda text: say(Level.normal, text), sleep, session.out is ui.say)
-            # a new pass is a new decision: the first 'yes' does not cover it
-            if ask("Type 'yes' to flash this device again: ").strip().lower() != "yes":
-                raise OtaError("Cancelled.") from e
-            passes += 1
-            server = FileServer(serve_path, port)   # the old one is closed; a server cannot be reused
+    return _update_with_retries(run, server, serve_path, wait, update)

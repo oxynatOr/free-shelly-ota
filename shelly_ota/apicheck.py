@@ -13,6 +13,7 @@ from typing import Callable
 
 from . import devicegen, firmware, lint, profile
 from .builder import OtaError, read_official_manifest, variant_for_zip
+from .versions import release_numbers, version_key
 
 TRIES = 3               # the update server answers 502 or 408 now and then
 OLD_DEVICE = "1.4.4"    # asked as such a device when the plain request lists no release of the channel
@@ -34,10 +35,6 @@ def _ask(query, update_id: str, insecure: bool, cafile: Path | None, from_versio
             if "CERTIFICATE_VERIFY" in str(e) or attempt == TRIES - 1:
                 raise
             sleep(2 * (attempt + 1))
-
-
-def _numbers(version: str) -> tuple:
-    return tuple(int(x) if x.isdigit() else 0 for x in str(version).split("."))
 
 
 def check_api(names: list[str], *, download: bool = False, insecure: bool = False, cafile: Path | None = None,
@@ -84,7 +81,7 @@ def _report(p: profile.Profile, name: str, asked: str, channel: str, version: st
     if version in cached:
         return f"{name}: {channel} {version} cached", False
     newest = cached[-1] if cached else None
-    if newest and firmware._version_key(version) < firmware._version_key(newest):
+    if newest and version_key(version) < version_key(newest):
         return f"{name}: {channel} {version} offered, older than the cached {newest}", False
     line = f"{name}: {channel} {version} NEW (not cached)"
     if not download:
@@ -106,7 +103,7 @@ def _report(p: profile.Profile, name: str, asked: str, channel: str, version: st
     differ = lint.table_differences(devicegen.partition_csv(path), shipped) if shipped else []
     if differ:
         line += f"; WARNING: the table differs from {variant.csv_name} in {', '.join(differ)}"
-    low_boot = bool(loader and p.boot_min_version and _numbers(p.boot_min_version) <= _numbers(loader))
+    low_boot = bool(loader and p.boot_min_version and release_numbers(p.boot_min_version) <= release_numbers(loader))
     if low_boot:
         line += f"; WARNING: boot_min_version {p.boot_min_version} is not above the package's loader {loader}"
     return line, bool(variant is None or low_boot or differ)
