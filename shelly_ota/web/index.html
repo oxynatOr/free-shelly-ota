@@ -893,17 +893,13 @@ const ROWS = {
   device: "Right device", layout: "Firmware layout", package: "Package", slot: "Update target slot", reach: "Shelly reaches this PC" };
 const ROW_WORDS = { ok: "fine", warn: "read the note", bad: "failed", skip: "not needed" };
 
-const ROW_NOTES = { layout: "The device runs Shelly", slot: "update target slot", reach: "could not check whether the device can reach" };
-const rowNote = (key, warns) => {
-  const text = (warns.find(w => w.includes(ROW_NOTES[key])) || "").replace(/^WARNING:\s*/, "");
-  return text.charAt(0).toUpperCase() + text.slice(1);
-};
-const underRows = w => Object.values(ROW_NOTES).some(part => w.includes(part));
+const rowNote = r => r.note.charAt(0).toUpperCase() + r.note.slice(1);
+const oneLine = s => s.replace(/\s+/g, " ").trim();
+const underRows = (w, rows) => rows.some(r => r.note && oneLine(w).includes(oneLine(r.note)));
 
 function renderCheck() {
-  const warns = job && job.action === "check" && job.view ? warnings(job.lines) : S.checkWarnings;
   const rows = job && job.action === "check" && job.view ? job.view.rows
-    : Object.keys(ROWS).map(key => ({ key, state: S.checked ? "ok" : "" }));
+    : Object.keys(ROWS).map(key => ({ key, state: S.checked ? "ok" : "", note: "" }));
   const busyRow = job && job.action === "check" && !job.done ? rows.findIndex(r => !r.state) : -1;
   $("rows").replaceChildren(...rows.map((r, i) => {
     const li = el("li", undefined, i === busyRow ? "run" : r.state === "skip" ? "" : r.state);
@@ -911,7 +907,7 @@ function renderCheck() {
     mark.append(i === busyRow ? icon("load", "spin") : r.state === "ok" ? icon("check") : r.state === "bad" ? icon("cross")
       : r.state === "warn" ? icon("alert") : String(i + 1));
     name.append(el("b", ROWS[r.key]));
-    const why = r.state === "warn" ? rowNote(r.key, warns) : "";
+    const why = r.state === "warn" ? rowNote(r) : "";
     if (why) name.append(el("br"), el("small", why, "muted"));
     li.append(mark, name, el("span", ROW_WORDS[r.state] || "", "muted"));
     return li;
@@ -1268,10 +1264,7 @@ async function poll() {
       if (s.job !== job.number) job = { number: s.job, lines: [], next: 0 };
       const lines = job.lines.concat(s.lines);
       job = { ...s, number: s.job, lines };
-      for (const line of s.lines) {
-        const m = /^\s*(?:Update|Download)\D{0,12}?(\d{1,3}) ?%/.exec(line);      // a compile has no percentage
-        if (m) { $("progress").hidden = false; $("progress").value = Number(m[1]); }
-      }
+      if (s.percent != null) { $("progress").hidden = false; $("progress").value = s.percent; }   // a compile has none
       question(s.question);
       render();
       if (s.done) { await finished(); break; }
@@ -1321,7 +1314,7 @@ async function finished() {
     if (ok && job.result.zip) {
       try {
         await usePackage(job.result.zip, job.result.zip.split(/[\\/]/).pop());
-        if (job.lines.some(l => l.includes("CREDENTIALS IN THE IMAGE")))
+        if (job.result.credentials)
           note($("upload-error"), "warn", "This ZIP contains your Wi-Fi password or API key in plain text. Never share or upload it.");
       }
       catch (e) { note($("upload-error"), "bad", e.message); }
@@ -1336,12 +1329,12 @@ async function finished() {
     S.checked = ok;
     lookForTrouble();
     S.checkWarnings = warnings(job.lines);
-    if (ok) { const more = S.checkWarnings.filter(w => !underRows(w));
+    if (ok) { const more = S.checkWarnings.filter(w => !underRows(w, job.view ? job.view.rows : []));
       if (more.length) note($("check-result"), "warn", "The check passed. Read this before you go on:", more.join("\n\n")); }
     else {
-      const text = job.cancelled ? "" : errorText(), port = job.result.failed === "port" && /on port (\d+)/.exec(text);
+      const text = job.cancelled ? "" : errorText(), port = job.result.failed === "port" && job.result.port;
       note($("check-result"), "bad", job.cancelled ? "Cancelled."
-        : port ? "Port " + port[1] + " is taken by another program or not allowed. Another port is filled in below: run the check again."
+        : port ? "Port " + port + " is taken by another program or not allowed. Another port is filled in below: run the check again."
         : "The check failed. Fix what it says and run it again.", text);
     }
   } else if (job.action === "flash") {
@@ -1349,7 +1342,7 @@ async function finished() {
     typed = "";
     S.checked = false;                                  // once per passed check
     lookForTrouble();
-    if (ok && job.lines.some(l => /^\s*Done:/.test(l))) {
+    if (ok && job.result.sent) {
       const d = S.connected;
       S.after = { phase: "restart", id: d ? d.id : "", ip: S.ip, confirmed: !!(job.view && job.view.confirmed), tries: 0 };
       save();
@@ -1376,11 +1369,11 @@ function question(q) {
   if (!q) { if (dialog.open) dialog.close(); return; }
   if (q.number === asked) return;
   asked = q.number;
-  const flash = /to flash this device/.test(q.text);
+  const flash = q.kind === "flash";
   let unseen = [];
   if (flash) {
     // the wipe is on the last page already; anything else the check did not say has to be read first
-    unseen = warnings(job.lines).filter(w => !w.includes("this wipes NVS") && !S.checkWarnings.includes(w));
+    unseen = warnings(job.lines).filter(w => w !== job.result.nvs_warning && !S.checkWarnings.includes(w));
     if (armed && !unseen.length) { armed = false; answer(q.number, "yes"); return; }
     armed = false;
   }
@@ -1389,7 +1382,7 @@ function question(q) {
   $("ask-warnings").textContent = unseen.join("\n\n");
   const input = $("ask-input"), buttons = $("ask-buttons");
   input.value = "";
-  const yesNo = !flash && /Type 'yes'/.test(q.text);
+  const yesNo = q.kind === "yesno";
   $("ask-input-row").hidden = yesNo;
   const button = (label, value, cls) => {
     const b = el("button", label, "btn " + (cls || ""));

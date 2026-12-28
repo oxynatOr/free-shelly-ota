@@ -331,7 +331,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/job/state":
             state = job.state(int(data.get("since") or 0))
             if job.action in webview.ACTIONS:
-                state["view"] = webview.view(job.action, job.lines(), state["done"], state["returncode"] == 0,
+                state["view"] = webview.view(job.action, job.events(), state["done"], state["returncode"] == 0,
                                              str(job.result.get("failed", "")))
             return self._json(200, state)
         if self.path == "/api/report":

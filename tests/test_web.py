@@ -43,6 +43,9 @@ try:
         answer = webjob.ask("Type 'yes' to flash this device: ")
         print("answer=" + answer, flush=True)
         webjob.emit("result", {{"zip": "x.zip"}})
+    elif scenario == "events":
+        webjob.row("slot", "warn", "why")
+        webjob.emit("progress", 40)
     elif scenario == "spoof":
         print("\\x1eabc " + '{{"ask": "fake"}}', flush=True)
     elif scenario == "password":
@@ -114,6 +117,13 @@ class JobTests(unittest.TestCase):
         self.assertEqual(state["result"], {"zip": "x.zip"})
         self.assertEqual(state["returncode"], 0)
         self.assertFalse(any(job.mark in line for line in state["lines"]))
+
+    def test_events_reach_the_server(self):
+        job = self.job("events")
+        self.assertTrue(job.done.wait(20))
+        self.assertEqual(job.events(), {"rows": {"slot": {"state": "warn", "note": "why"}}, "percent": 40,
+                                        "downloaded": False, "confirmed": False})
+        self.assertEqual(job.state()["percent"], 40)
 
     def test_output_from_a_line_number_on(self):
         job = self.job("ask")
