@@ -16,6 +16,10 @@ All notable changes to this project are documented here. The format follows
 - `ota.py web` takes the check rows, the progress, the confirmation and the kind of a question as events of the job, not from the wording of the messages. The note under a yellow row now also shows for the reach check. **Not breaking:** commands and terminal output stay; a page left open from an older version needs a reload.
 - Internal: the choice of the official package for `build` and `partition-csv` moved from `ota.py` to `shelly_ota/layouts.py`. **Not breaking:** commands and messages stay.
 - Internal restructuring: `send()` is split into steps, the import cycles are gone, shared code has one place, and `ota.py web` learns why a job failed from a fixed word instead of the message text. **Not breaking:** commands, output and packages are as before; one difference: the config check now ignores a comment behind a line of your partition CSV.
+- Plug S Gen1 (`SHPLG-S`): two reports by [sipe](https://github.com/sipe) are in the docs. `ota.py gen1 send`, `push` and `restore` ran on a real device for the first time ([#211](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244)), and two more plugs took ESPHome through the stock updater ([#47](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660)). The calibration factors in `experimental/gen1/plugs.yaml` come from one plug and are up to 5.7 % off on another: calibrate each plug. **Not breaking:** documentation and a comment, the factors stay.
+
+### Fixed
+- `build --compile`, `gen1 build`, `gen1 push` and `gen1 restore --esphome-yaml` with Docker could end in a `ScannerError` traceback on the very first run: the ESPHome image prints two lines about its new cache folder in front of the config. They are skipped now. Found by [sipe](https://github.com/sipe) ([#211](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244)). **Not breaking:** only the failing first run changes.
 
 ## [0.9.0] - 2026-12-27
 
