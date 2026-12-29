@@ -6,7 +6,8 @@
 and does the same `build`, `send` and `restore` as the terminal.
 
 > [!IMPORTANT]
-> **Experimental.** So far it has flashed one real device (a Multicolor Bulb Gen3 on Shelly 1.8.99). Have a UART adapter ready
+> **Experimental.** Tested on the bench only: against a simulated device and on the bare board of a Multicolor Bulb Gen3 (Shelly
+> 1.8.99). Not yet used on a complete, unmodified device. Have a UART adapter ready
 > ([Recovery over UART](recovery-uart.md)) and read the [device page](devices/README.md) of your model first.
 
 The pictures below come from a **simulated** Plug M Gen3 with made-up values, not from a real device. Where the simulation behaves
