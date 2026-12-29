@@ -83,7 +83,7 @@ The reporter's running config (ESPHome 2026.10.2) also has three things that are
 
 | Function | Pin |
 | --- | --- |
-| PWM 1 to 4 (LEDC, 19531 Hz) | GPIO25, GPIO27, GPIO26, GPIO4 |
+| PWM 1 to 4 = R, G, B, W (LEDC, 19531 Hz) | GPIO25, GPIO26, GPIO27, GPIO4 |
 | Inputs 1 to 4 (inverted) | GPIO36, GPIO37, GPIO38, GPIO39 |
 | Button | GPIO22 |
 | Status LED | GPIO14 |
@@ -91,11 +91,15 @@ The reporter's running config (ESPHome 2026.10.2) also has three things that are
 | Voltage (multiply 10.85) | GPIO34 |
 | Current (offset -0.794, multiply 16.13) | GPIO35 |
 
+> [!NOTE]
+> Until 2026-12-29 this page had PWM 2 and PWM 3 swapped (GPIO27, GPIO26), taken over from the ESPHome device page. Green is GPIO26 and blue is GPIO27:
+> tested on real devices by [manurosado](https://github.com/manurosado) ([devices.esphome.io#1825](https://github.com/esphome/devices.esphome.io/pull/1825)) and [NoRi2909](https://github.com/NoRi2909) ([devices.esphome.io#2162](https://github.com/esphome/devices.esphome.io/pull/2162)). If you copied the old order, swap the two pins.
+
 Source: the [ESPHome device page](https://devices.esphome.io/), taken over by the reporter of [#133](https://github.com/oxynatOr/free-shelly-ota/issues/133), not measured by anyone here. What the reporter checked on a unit in a 12 V motorhome system:
 
 | Checked | Result |
 | --- | --- |
-| PWM 1 to 3 | switch and dim from Home Assistant (awning front, awning rear, kitchen); the 4th output is not connected |
+| PWM on GPIO25, GPIO27, GPIO26 (the reporter's outputs 1 to 3, in the old order) | switch and dim from Home Assistant (awning front, awning rear, kitchen); the 4th output is not connected |
 | Voltage | about 13.5 V on a 12 V system, plausible |
 | NTC | 27.8 °C, plausible |
 | Current | 0.35 to 0.40 A with all outputs off: the offset above does not fit this unit, it is not calibrated |
