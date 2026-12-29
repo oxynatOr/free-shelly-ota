@@ -101,7 +101,7 @@ ota:
 > [!WARNING]
 > The order is read from Shelly's drawing, not from a board. Check with a multimeter that pin 7 is connected to the `GND` terminal before you apply 3.3 V. The board has a coating film (the pads may need cleaning), and every other supply (8-24 VAC, 9-28 VDC, 5 VDC) must be disconnected while the adapter is connected. Steps: [Recovery over UART](../recovery-uart.md).
 
-**Inputs and outputs.** Measured and tested by [yasdfgr](https://github.com/yasdfgr) on his unit ([#46](https://github.com/oxynatOr/free-shelly-ota/issues/46)); not checked on a second board. The ESPHome device database has no page for the Plus Uni (checked 2026-10-12); its page for the original
+**Inputs and outputs.** Measured and tested by [yasdfgr](https://github.com/yasdfgr) on his unit ([#46](https://github.com/oxynatOr/free-shelly-ota/issues/46)); not checked on a second board. The ESPHome device database has no page for the Plus Uni yet (checked 2026-12-29; [devices.esphome.io#1753](https://github.com/esphome/devices.esphome.io/pull/1753) is open); its page for the original
 Shelly Uni is Gen1 hardware (ESP8266) and does not apply.
 
 | GPIO | Shelly name | Wire | Function |
@@ -118,6 +118,10 @@ Shelly Uni is Gen1 hardware (ESP8266) and does not apply.
 | 21 | `OUT2` | black | solid-state relay 2 (potential-free) |
 | 18 | red LED on the board | | inverted |
 | 32 ⚠️ | reset button on the board | | read from the firmware, not measured |
+
+> [!NOTE]
+> **IN1 and IN2 are open.** This table has IN1 = GPIO38 and IN2 = GPIO37, with the wire colours. [devices.esphome.io#1753](https://github.com/esphome/devices.esphome.io/pull/1753) by [stevecrozz](https://github.com/stevecrozz) has them the other way round (input 1 = GPIO37, input 2 = GPIO38) and also calls them tested.
+> Connect one input to `GND` and see which one changes before you rely on the numbering. The other pins in that page (19, 21, 18) are the same as here.
 
 The Plus Uni 2.0.1 firmware agrees with the measured GPIOs (36, 37, 38, 39, 19, 21, 18): its init code creates the inputs, the counter, the two outputs and the LED on exactly these pins. The two ⚠️ rows come from the same code and nobody has tried them on a board: `DATA` is the pin the firmware hands to its DHT22 and 1-Wire drivers, and GPIO 32 is the one input the firmware creates under the system id 999 (the LED has that id too), which fits a reset button. Please confirm them (for example `dallas` / `dht` on GPIO13, a `binary_sensor` on GPIO32 with a button press).
 
