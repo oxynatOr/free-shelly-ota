@@ -411,7 +411,7 @@ meter with limits, energy, temperature, `gen1_ota` instead of `ota:`), written f
 device page. It built, started and kept its fallback network on the dev board; the LEDs and the meter wiring were confirmed on a real plug with the test image (2026-11-13); the meter is calibrated on one plug (factors in `plugs.yaml`; another plug read up to 5.7 % off with them) and the NTC temperature part has not been tried.
 `example-esphome-ota.yaml` shows the `esphome_ota` setup. `example-plugs-test.yaml` and `example-plugs-meter.yaml` are the small test images used for the first runs. `plugs-cali.yaml` is a package with runtime
 calibration of the BL0937 meter (scales for voltage, current and power as numbers in the plug, adapted from the cali.yaml sketch for the Power Strip 4 Gen4);
-`example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`, and `session` for a guided measurement series with a report). It was used on a real plug (2026-11-23). It needs ESPHome 2026.11.0 or newer and keeps its values in flash since 2026-12-29 (not tried on a real plug yet).
+`example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`, and `session` for a guided measurement series with a report). It was used on a real plug (2026-11-23). It needs ESPHome 2026.11.0 or newer and keeps its values in flash since 2026-12-29 (worked on the dev board, not tried on a real plug yet).
 
 | Path | Purpose |
 |---|---|

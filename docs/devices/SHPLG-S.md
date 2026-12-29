@@ -78,7 +78,7 @@ Follow [INSTALL.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experi
 
 ## Still open
 
-- The calibration scales of `plugs-cali.yaml` after a longer power cut. They were lost on the first plug ([report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674), 2026-12-29); they are stored in flash now, not tried on a real plug yet.
+- The calibration scales of `plugs-cali.yaml` after a longer power cut. They were lost on the first plug ([report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674), 2026-12-29); they are stored in flash now, which worked on a dev board and is not tried on a real plug yet.
 - The temperature against a thermometer.
 - The package from `--write-boot` itself on a real plug.
 
