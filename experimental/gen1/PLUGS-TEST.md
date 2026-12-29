@@ -1,7 +1,7 @@
 # Shelly Plug S (Gen1, SHPLG-S): first test, draft
 
-> **For testers only. This is not a supported way to flash a Plug S.** It has run on two real Plug S so far, and the `ota.py gen1` commands have only
-> run on a dev board. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
+> **For testers only. This is not a supported way to flash a Plug S.** It has run on four real Plug S so far, and the `ota.py gen1` commands on
+> two of them. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
 > It switches mains power: open the case only with the plug unplugged. Do not try it on a device you cannot recover over UART.
 >
 > **Never connect a UART adapter to a plug that is connected to mains.** The ground of the plug's electronics can be at mains potential, and
