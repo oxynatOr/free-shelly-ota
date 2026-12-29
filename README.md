@@ -57,8 +57,8 @@ that skip checks (`--force`, `--ignore-slot`, `--yes`) are not reachable from it
 [`web`](docs/commands.md#web).
 
 > [!IMPORTANT]
-> **Experimental.** So far it has flashed one real device (a Multicolor Bulb Gen3 on Shelly 1.8.99). The warnings above apply here
-> too: have a UART adapter ready.
+> **Experimental.** Tested on the bench only: against a simulated device and on the bare board of a Multicolor Bulb Gen3 (Shelly
+> 1.8.99). Not yet used on a complete, unmodified device. The warnings above apply here too: have a UART adapter ready.
 
 ## Quick start
 
