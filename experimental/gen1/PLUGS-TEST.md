@@ -107,7 +107,7 @@ refreshed about every 24 seconds (the plugs.yaml default is minutes). It needs E
 power for a longer time (found by [sipe](https://github.com/sipe), [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674)), and a scale set with a "Calibrate ..." button was lost at every restart. If your image is older, build it again and set your scales once more:
 the update puts them back to 1.0. After a change wait a minute before you unplug, ESPHome writes the flash up to 60 seconds later. On an ESP8266
 dev board with the Plug S layout (2026-12-29, ESPHome 2026.11.3, simulated reading) all six values survived a reset over the EN pin, which clears the RTC memory: a control
-value stored the old way was lost. **A longer power cut and a real plug have not been tried yet.** Factors written into the YAML (as in `plugs.yaml`) do not depend on any of this.
+value stored the old way was lost. They also survived 33 minutes without power. **A real plug has not been tried yet.** Factors written into the YAML (as in `plugs.yaml`) do not depend on any of this.
 
 Reference: use the Shelly Plus Plug S V2 if you have one (voltage, current and power), the Gen1 Plug S with its stock firmware as a second one
 (power only). Put the reference in series: wall socket, reference plug, the plug under test, the load. Loads: a lamp, a PC in the BIOS, a fan of
