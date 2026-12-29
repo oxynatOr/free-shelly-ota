@@ -12,8 +12,8 @@
 A plug with a relay, a button, two LEDs and power metering.
 
 > [!NOTE]
-> **🟡 Two real plugs.** [sipe](https://github.com/sipe), four rounds (November 2026): installed through the stock updater, updated, back to the stock and
-> installed again; relay, button, LEDs and meter work. [andrewagner86](https://github.com/andrewagner86) (December 2026): a plug that had run other firmware.
+> **🟡 Four real plugs.** [sipe](https://github.com/sipe), three plugs (November and December 2026): installed through the stock updater, updated, back to the stock and
+> installed again, on one of them also with the `ota.py gen1` commands; relay, button, LEDs and meter work. [andrewagner86](https://github.com/andrewagner86) (December 2026): a plug that had run other firmware.
 
 > [!IMPORTANT]
 > **Experimental: `ota.py gen1`.** There is no profile, so the Gen2 to Gen4 commands do not handle this device; see [the Gen1 guide](../../experimental/gen1/INSTALL.md) and [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
@@ -71,11 +71,14 @@ Follow [INSTALL.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experi
 | 2026-12-06 | ESP8266 dev board with the Plug S stock image | the slot 1 fix: image in slot 1, `send`, `revert` | all worked; not seen on a real plug |
 | 2026-12-14 | second real plug, came from tasmota-to-mgos, on mains, no UART, [report](https://github.com/oxynatOr/free-shelly-ota/issues/195#issuecomment-7691973741) | a normal package: the stock came back after about 5 s; with `make_stock_pkg.py --write-boot` ESPHome started; relay, `send`, `revert`, install again | worked, from slot 0 |
 | 2026-12-14 | ESP8266 dev board with the Plug S stock image | `--write-boot` against a normal package | only `--write-boot` rewrites sector 0 |
+| 2026-12-28 | two more real plugs on stock 1.14.0, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660) | one ESPHome package each through the stock updater, no `flip.zip` | both started ESPHome at the first try, from slot 1 according to the report (no boot log or rBoot config) |
+| 2026-12-28 | all three plugs of the same owner, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660) | [the same calibration factors on each](../../experimental/gen1/PLUGS-TEST.md#second-series-three-plugs-compared) | the other two read up to 1.7 % and 5.7 % higher than the first: calibrate each plug |
+| 2026-12-28 | first plug, [report](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244) | `ota.py gen1`: `restore`, `build`, `send`, `push`, `restore`, `send` | all worked; the stock kept its settings, ESPHome its calibration scales |
 
 ## Still open
 
 - The temperature against a thermometer.
-- An image with the slot 1 fix started from slot 1 on a real plug (both reported plugs ran from slot 0).
+- A boot log or the rBoot config of a real plug that runs from slot 1 (two plugs are reported to, see the results).
 - The package from `--write-boot` itself on a real plug.
 
 ---

@@ -154,6 +154,18 @@ class ResolveConfig(unittest.TestCase):
         self.assertEqual(seen[0][0][:2], ["esphome", "config"])
         self.assertTrue(seen[0][1]["capture_output"])      # kept in memory: it can hold secrets
 
+    def test_the_first_run_notice_of_the_docker_image_is_not_part_of_the_config(self):
+        # the image prints it on stdout when its cache folder is new (#211); the path depends on whether /cache is mounted
+        config = "esphome:\n  name: x\ngen1_ota:\n  password: abc\n"
+        for folder in ("/cache/platformio", "/config/.esphome/platformio"):
+            out = (f"Creating cache directory {folder}\n"
+                   "You can change this behavior by mounting a directory to the container's /cache directory.\n" + config)
+            for runner in ("docker", "esphome"):      # esphome: can be a wrapper around Docker
+                with self.subTest(folder=folder, runner=runner):
+                    text = comp.resolve_config(self.yaml, runner, which=only(runner),
+                                               run=lambda cmd, **kw: SimpleNamespace(returncode=0, stdout=out, stderr=""))
+                    self.assertEqual(text, config)
+
     def test_docker_gets_the_daemon_check_and_the_volume_first(self):
         seen = []
 

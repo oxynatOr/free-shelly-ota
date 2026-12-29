@@ -149,12 +149,26 @@ image with the fast measuring steps of `plugs-cali.yaml`, read with `plug_cal.py
 Reference divided by reading, per load: voltage 0.916 to 0.920, power 0.862 to 0.865 (from 42 W to 1034 W), current 0.837 to 0.861 (the reference shows two
 decimals, the hairdryer gives 0.850). A single factor per quantity fits all loads (a least-squares line through zero): **voltage 0.9186, current 0.8499,
 power 0.8649**. With them every point is within about 0.3 % on voltage and power, and the power factor of the hairdryer reads 1.006 against 1.004 on the
-reference (raw 0.908). `plugs.yaml` carries these factors. They come from one plug and one reference meter; another plug can differ by a few percent.
+reference (raw 0.908). `plugs.yaml` carries these factors. They come from one plug and one reference meter; another plug read up to 5.7 % off with them (see the second series).
 The factors only hold for the measuring steps they were taken with (4 s, change every 2): the first meter image, with 10 s and 8, read 250 V for the same
 mains instead of 261 V. The no-load voltage of 0.2 V seen before was a stale value from the long measuring window; with the fast steps it reads 264.7 V.
 
 To try the factors on your plug without building a new image: `python tools/plug_cal.py set-scales --host 192.168.4.1 --voltage 0.9186 --current 0.8499 --power 0.8649`.
 Then compare with your reference on a few loads; `reset` puts the scales back to 1.0.
+
+### Second series: three plugs compared
+
+[sipe](https://github.com/sipe) put the factors above on three plugs (2026-12-28, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660)): plug 1 is the one they were taken from, all three hung in parallel on one
+extension cord and were read at the same time, 90 s per step. The load moved from plug to plug. Deviation from plug 1:
+
+| Plug | Voltage (all three at the same time) | Current, 175 W / 546 W | Power, 175 W / 546 W |
+| --- | --- | --- | --- |
+| 2 | +1.1 to +1.2 % | +1.0 / +1.3 % | +0.8 / +1.7 % |
+| 3 | +4.4 to +4.6 % | +5.7 / +5.7 % | +5.5 / +5.5 % |
+
+Current and power were read one plug after the other, so changes of the mains voltage are in them; the voltage column is free of that. Plug 3 is off by the same
+share at both loads, so one factor per quantity is enough for a plug, but **each plug needs its own**. The comparison is against plug 1, not against a
+reference meter. Without a reference of your own, the factors of `plugs.yaml` are a start: expect a few percent, up to about 6 % seen.
 
 ## The complete configuration
 
@@ -167,7 +181,7 @@ button, both LEDs, the meter with limits, daily energy and the temperature, and 
 two small tests worked. Fill `secrets.yaml` (`wifi_ssid`, `wifi_password`, `ap_password`, `api_key`, `gen1_ota_password`), build it like the test
 images, then `python ota.py gen1 push SHPLG-S --compile experimental/gen1/plugs.yaml`. The
 image is about 400 kB; the receiver accepts up to 425,984 bytes. The LED, meter and temperature parts are from the ESPHome device page; LEDs and meter wiring
-worked on one plug, the temperature was read on a second one; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
+worked on one plug, the temperature was read on a second one; the meter is calibrated with the factors of one plug, yours needs its own (see "Second series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
 
 ## Open points
 
