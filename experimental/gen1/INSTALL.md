@@ -19,7 +19,7 @@ test config to use. The H&T Gen1 does not go this way, see [its page](https://gi
 ## What you need
 
 - The device on its stock firmware 1.14.x, in your Wi-Fi, and a PC in the same network.
-- This repository, Python 3.10 or newer (`pip install -r requirements.txt`) and Docker or ESPHome 2026.10.0 or newer.
+- This repository, Python 3.10 or newer (`pip install -r requirements.txt`) and Docker or ESPHome 2026.10.0 or newer (2026.11.0 for `example-plugs-meter.yaml` and `plugs-cali.yaml`).
 - A firewall that lets the device reach your PC on port 8000.
 
 All commands run in the repository root.

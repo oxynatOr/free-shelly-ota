@@ -347,7 +347,7 @@ package installed again. The NTC read a plausible 33.5 °C; the voltage (206 V) 
 Two of them took one ESPHome package each through the stock updater, without `flip.zip`, and started at the first try. The report said from slot 1, but the
 rBoot config read later showed slot 0 on both, with the stock in slot 1 ([correction](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499), 2026-12-29). The first plug got a `send` from an older ESPHome build: its saved scales were back at 1.0 afterwards, which fits
 the new place of the preferences (behind `fs_0`). On that plug the whole circle ran with `ota.py gen1` (ESPHome 2026.11.3): `restore`, `build`, `send`, `push`,
-`restore`, `send`. The stock came back with its settings each time, and the saved scales survived every step. The same factors on all three plugs do not fit, see
+`restore`, `send`. The stock came back with its settings each time, and the saved scales survived every step (they were in RTC memory then, and were lost later in a longer power cut, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674)). The same factors on all three plugs do not fit, see
 [PLUGS-TEST.md](PLUGS-TEST.md#second-series-three-plugs-compared).
 
 **Slot 1 on a real Plug S (the third of these plugs, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499), 2026-12-29, ESPHome 2026.11.3).** An update of the stock from 1.14.0
@@ -411,7 +411,7 @@ meter with limits, energy, temperature, `gen1_ota` instead of `ota:`), written f
 device page. It built, started and kept its fallback network on the dev board; the LEDs and the meter wiring were confirmed on a real plug with the test image (2026-11-13); the meter is calibrated on one plug (factors in `plugs.yaml`; another plug read up to 5.7 % off with them) and the NTC temperature part has not been tried.
 `example-esphome-ota.yaml` shows the `esphome_ota` setup. `example-plugs-test.yaml` and `example-plugs-meter.yaml` are the small test images used for the first runs. `plugs-cali.yaml` is a package with runtime
 calibration of the BL0937 meter (scales for voltage, current and power as numbers in the plug, adapted from the cali.yaml sketch for the Power Strip 4 Gen4);
-`example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`, and `session` for a guided measurement series with a report). It was used on a real plug (2026-11-23).
+`example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`, and `session` for a guided measurement series with a report). It was used on a real plug (2026-11-23). It needs ESPHome 2026.11.0 or newer and keeps its values in flash since 2026-12-29 (not tried on a real plug yet).
 
 | Path | Purpose |
 |---|---|

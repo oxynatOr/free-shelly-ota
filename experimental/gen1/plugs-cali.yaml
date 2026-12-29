@@ -1,14 +1,19 @@
 # plugs-cali.yaml - runtime calibration of the BL0937 meter of the Shelly Plug S Gen1 (a package for plugs.yaml and example-plugs-meter.yaml)
-# Adapted from the cali.yaml sketch for the Power Strip 4 Gen4. NOT tried on a real plug yet; the arithmetic is the same as there.
+# Adapted from the cali.yaml sketch for the Power Strip 4 Gen4. The calibration was used on real
+# plugs (2026-11-23 and 2026-12-28); the storage in flash is new (2026-12-29) and NOT tried on a real plug yet.
 #
 # What it does
-#   Scales the published voltage, current and power: published = raw * scale. The scales are numbers (stored in flash), so you can
-#   change them without building a new image. Values below an idle threshold are shown as 0.
+#   Scales the published voltage, current and power: published = raw * scale. The scales are numbers, so you can change them
+#   without building a new image. Values below an idle threshold are shown as 0.
+#   Scales, thresholds and the largest deviation are stored in flash and survive a power cut. ESPHome writes them up to 60 s after a
+#   change (preferences: flash_write_interval), so wait a minute before you unplug. The flash is only written when one of them changes.
 #   The daily energy of plugs.yaml follows the power value, so it is scaled with it. The 'Energy' sensor of example-plugs-meter.yaml
 #   (the chip's own counter) is not scaled.
 #
 # What your config needs
-#   The hlw8012 sensor with the id  hlw  (plugs.yaml and example-plugs-meter.yaml have it). Nothing else.
+#   The hlw8012 sensor with the id  hlw  (plugs.yaml and example-plugs-meter.yaml have it), and ESPHome 2026.11.0 or newer
+#   (`storage: flash` of globals). `esp8266: restore_from_flash: true` is NOT needed and not a good idea with plugs.yaml: it applies to every
+#   saved value, and the daily energy would then be written to flash up to once a minute.
 #
 # Use it (in your main YAML)
 #   packages:
@@ -24,7 +29,18 @@
 # Faster measuring: the meter measures voltage and current in turns. plugs.yaml / the meter image measure every 10 s and change every
 # 8 steps, so one value is refreshed every few minutes. This package measures every 4 s and changes every 2 steps (about 24 s per value).
 
+esphome:
+  min_version: 2026.11.0
+
 globals:
+  # The calibration values. On the ESP8266 a number with `restore_value: true` only lives in RTC memory and is gone after a power cut, so
+  # they are kept here, and the numbers below show and set them.
+  - {id: cal_saved_v, type: float, restore_value: true, storage: flash, initial_value: '1.0'}
+  - {id: cal_saved_i, type: float, restore_value: true, storage: flash, initial_value: '1.0'}
+  - {id: cal_saved_p, type: float, restore_value: true, storage: flash, initial_value: '1.0'}
+  - {id: cal_saved_idle_p, type: float, restore_value: true, storage: flash, initial_value: '0.0'}
+  - {id: cal_saved_idle_i, type: float, restore_value: true, storage: flash, initial_value: '0.0'}
+  - {id: cal_saved_max_dev, type: float, restore_value: true, storage: flash, initial_value: '60.0'}
   # last value after the scale, before the idle threshold; the calibration reads these
   - {id: cal_shown_v, type: float, initial_value: 'NAN'}
   - {id: cal_shown_i, type: float, initial_value: 'NAN'}
@@ -34,9 +50,11 @@ number:
   - platform: template
     name: "Cal Scale Voltage"
     id: cal_scale_v
-    optimistic: true
-    restore_value: true
-    initial_value: 1.0
+    lambda: return id(cal_saved_v);
+    set_action:
+      - lambda: |-
+          id(cal_saved_v) = x;
+          id(cal_scale_v).publish_state(x);
     min_value: 0.5
     max_value: 2.0
     step: 0.0001
@@ -45,9 +63,11 @@ number:
   - platform: template
     name: "Cal Scale Current"
     id: cal_scale_i
-    optimistic: true
-    restore_value: true
-    initial_value: 1.0
+    lambda: return id(cal_saved_i);
+    set_action:
+      - lambda: |-
+          id(cal_saved_i) = x;
+          id(cal_scale_i).publish_state(x);
     min_value: 0.5
     max_value: 2.0
     step: 0.0001
@@ -56,9 +76,11 @@ number:
   - platform: template
     name: "Cal Scale Power"
     id: cal_scale_p
-    optimistic: true
-    restore_value: true
-    initial_value: 1.0
+    lambda: return id(cal_saved_p);
+    set_action:
+      - lambda: |-
+          id(cal_saved_p) = x;
+          id(cal_scale_p).publish_state(x);
     min_value: 0.5
     max_value: 2.0
     step: 0.0001
@@ -68,9 +90,11 @@ number:
   - platform: template
     name: "Cal Idle Power"
     id: cal_idle_power
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    lambda: return id(cal_saved_idle_p);
+    set_action:
+      - lambda: |-
+          id(cal_saved_idle_p) = x;
+          id(cal_idle_power).publish_state(x);
     min_value: 0
     max_value: 20
     step: 0.1
@@ -80,9 +104,11 @@ number:
   - platform: template
     name: "Cal Idle Current"
     id: cal_idle_current
-    optimistic: true
-    restore_value: true
-    initial_value: 0
+    lambda: return id(cal_saved_idle_i);
+    set_action:
+      - lambda: |-
+          id(cal_saved_idle_i) = x;
+          id(cal_idle_current).publish_state(x);
     min_value: 0
     max_value: 0.5
     step: 0.001
@@ -94,9 +120,11 @@ number:
   - platform: template
     name: "Cal Max Deviation"
     id: cal_max_dev
-    optimistic: true
-    restore_value: true
-    initial_value: 60
+    lambda: return id(cal_saved_max_dev);
+    set_action:
+      - lambda: |-
+          id(cal_saved_max_dev) = x;
+          id(cal_max_dev).publish_state(x);
     min_value: 1
     max_value: 90
     step: 1
@@ -141,6 +169,7 @@ number:
     entity_category: config
     unit_of_measurement: "W"
 
+# The filters use the saved values, not the numbers: a number has no state in the first seconds after a start.
 # The filters are appended to the ones in your config.
 sensor:
   - id: !extend hlw
@@ -149,21 +178,21 @@ sensor:
     voltage:
       filters:
         - lambda: |-
-            float v = x * id(cal_scale_v).state;
+            float v = x * id(cal_saved_v);
             id(cal_shown_v) = v;
             return v;
     current:
       filters:
         - lambda: |-
-            float v = x * id(cal_scale_i).state;
+            float v = x * id(cal_saved_i);
             id(cal_shown_i) = v;
-            return fabsf(v) < id(cal_idle_current).state ? 0.0f : v;
+            return fabsf(v) < id(cal_saved_idle_i) ? 0.0f : v;
     power:
       filters:
         - lambda: |-
-            float v = x * id(cal_scale_p).state;
+            float v = x * id(cal_saved_p);
             id(cal_shown_p) = v;
-            return fabsf(v) < id(cal_idle_power).state ? 0.0f : v;
+            return fabsf(v) < id(cal_saved_idle_p) ? 0.0f : v;
 
 script:
   # new scale = old scale * (reference value / displayed value)
@@ -179,28 +208,33 @@ script:
             return;
           }
           float shown = NAN;
+          float old_scale = NAN;
           esphome::number::Number *n = nullptr;
           if (quantity == "voltage") {
-            shown = id(cal_shown_v); n = id(cal_scale_v);
+            shown = id(cal_shown_v); old_scale = id(cal_saved_v); n = id(cal_scale_v);
           } else if (quantity == "current") {
-            shown = id(cal_shown_i); n = id(cal_scale_i);
+            shown = id(cal_shown_i); old_scale = id(cal_saved_i); n = id(cal_scale_i);
           } else {
-            shown = id(cal_shown_p); n = id(cal_scale_p);
+            shown = id(cal_shown_p); old_scale = id(cal_saved_p); n = id(cal_scale_p);
           }
-          float old_scale = n->state;
           if (std::isnan(shown) || std::isnan(old_scale) || shown <= 0.0f) {
             ESP_LOGW("cal", "Aborted: no valid reading yet (is a load plugged in? the values refresh every ~24 s)");
             return;
           }
           float dev = (shown / measured - 1.0f) * 100.0f;
-          float limit = std::isnan(id(cal_max_dev).state) ? 60.0f : id(cal_max_dev).state;
+          float limit = id(cal_saved_max_dev);
           if (fabsf(dev) > limit) {
             ESP_LOGW("cal", "Aborted: deviation %.1f%% exceeds limit %.0f%% (shown %.3f, reference %.3f)", dev, limit, shown, measured);
             return;
           }
           float new_scale = old_scale * (measured / shown);
+          if (new_scale < n->traits.get_min_value() || new_scale > n->traits.get_max_value()) {
+            ESP_LOGW("cal", "Aborted: the new scale %.4f is outside %.1f to %.1f", new_scale, n->traits.get_min_value(), n->traits.get_max_value());
+            return;
+          }
           ESP_LOGW("cal", "%s: shown %.3f vs reference %.3f (%+.2f%%) -> scale %.4f => %.4f", quantity.c_str(), shown, measured, dev, old_scale, new_scale);
-          n->publish_state(new_scale);
+          // a call, not publish_state(): only the call runs set_action, which saves the value
+          n->make_call().set_value(new_scale).perform();
 
   - id: cal_reset
     mode: single
