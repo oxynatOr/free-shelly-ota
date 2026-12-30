@@ -156,7 +156,7 @@ All 19 Gen2 profiles: [device overview](docs/devices/README.md#gen2-esp32)
 </details>
 
 <details>
-<summary><b>Gen1 (ESP8266), experimental</b>: 20 models: ✅ 0 · 🟡 5 · 🔬 11 · ⚪ 4</summary>
+<summary><b>Gen1 (ESP8266), experimental</b>: 20 models: ✅ 1 · 🟡 4 · 🔬 11 · ⚪ 4</summary>
 
 ![Chip: ESP8266](https://img.shields.io/badge/chip-ESP8266-blue.svg?style=flat-square)
 
@@ -168,7 +168,7 @@ Gen1 has no profile: `ota.py gen1` (experimental) installs ESPHome and goes back
 | [Shelly 1PM](docs/devices/SHSW-PM.md) | 🟡 |
 | [Shelly 2.5](docs/devices/SHSW-25.md) | 🟡 |
 | [Shelly Plug S](docs/devices/SHPLG-S.md) | 🟡 |
-| [Shelly H&T](docs/devices/SHHT-1.md) | 🟡 |
+| [Shelly H&T](docs/devices/SHHT-1.md) | ✅ |
 
 All 20 Gen1 models: [device overview](docs/devices/README.md#gen1-esp8266-in-testing)
 
