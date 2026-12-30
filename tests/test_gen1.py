@@ -53,14 +53,13 @@ class ModelTests(unittest.TestCase):
         for name in gen1.MODELS:
             self.assertGreater(gen1.layout(name).max_image, 0x40000, name)
 
-    def test_only_the_hat_and_t_has_a_table_without_a_model(self):
+    def test_every_partition_table_has_a_model(self):
         tables = {p.name[:-len("-stock.csv")] for p in gen1.PARTITIONS.glob("*-stock.csv")}
-        self.assertEqual(tables - set(gen1.MODELS), {"SHHT-1"})
+        self.assertEqual(tables, set(gen1.MODELS))
 
     def test_model_names(self):
         self.assertEqual(gen1.model("shplg-s"), "SHPLG-S")
-        with self.assertRaisesRegex(OtaError, "second microcontroller"):
-            gen1.model("SHHT-1")
+        self.assertEqual(gen1.model("shht-1"), "SHHT-1")
         with self.assertRaisesRegex(OtaError, "Unknown"):
             gen1.model("SHXX-1")
 
@@ -95,6 +94,55 @@ class ConfigTests(unittest.TestCase):
             self.assertEqual(gen1.check_config(cfg, name, path.parent)[0], [], path.name)
             seen += 1
         self.assertGreater(seen, 10)
+
+
+class HtConfigTests(unittest.TestCase):
+    """The H&T: its STM co-processor needs its component, cuts the power and must not see GPIO4 or GPIO5 move."""
+
+    def check(self, ht=None, ota=None, **changes):
+        cfg = {**CFG, "gen1_ota": {"password": "x" * 8, "partitions": "SHHT-1-stock.csv", "confirm_after": "2s", **(ota or {})},
+               "shelly_ht_gen1": {"device": "ht", "send_done": True, "done_delay": "30s", "shutdown_mode": "stock", "shutdown_flags": 4,
+                                  "button_keep_awake": "900s", "cs_pin": {"number": 15, "mode": {"output": True}}, **(ht or {})},
+               **changes}
+        return gen1.check_config({k: v for k, v in cfg.items() if v is not None}, "SHHT-1", Path("."))
+
+    def test_good_config(self):
+        self.assertEqual(self.check(), ([], []))
+        self.assertEqual(self.check(ota={"confirm_after": "1500ms"}), ([], []))
+
+    def test_problems(self):
+        for kw, words in (({"shelly_ht_gen1": None}, "no 'shelly_ht_gen1:' block"),
+                          ({"ht": {"device": "flood"}}, "set device: ht"),
+                          ({"ota": {"confirm_after": "10s"}}, "set confirm_after: 2s"),
+                          ({"ota": {"confirm_after": "soon"}}, "set confirm_after: 2s"),
+                          ({"ht": {"done_delay": "2s"}}, "has to be longer"),
+                          ({"ota": {"partitions": "SHPLG-S-stock.csv"}}, "SHHT-1-stock.csv"),
+                          ({"ht": {"cs_pin": {"number": 5, "mode": {"output": True}}}}, "shelly_ht_gen1.cs_pin uses GPIO5"),
+                          ({"switch": [{"pin": {"number": 4, "mode": {"output": True}}}]}, "switch.pin uses GPIO4"),
+                          ({"i2c": [{"sda": "GPIO4", "scl": "GPIO14"}]}, "i2c.sda uses GPIO4")):
+            with self.subTest(words):
+                problems, _ = self.check(**kw)
+                self.assertEqual(len(problems), 1, problems)
+                self.assertIn(words, problems[0])
+
+    def test_a_missing_confirm_after_is_the_default_of_10_s(self):
+        cfg = {**CFG, "gen1_ota": {"partitions": "SHHT-1-stock.csv"}, "shelly_ht_gen1": {"send_done": False}}
+        self.assertIn("confirm_after is 10s", gen1.check_config(cfg, "SHHT-1", Path("."))[0][0])
+
+    def test_a_name_or_number_is_not_a_pin(self):
+        self.assertEqual(self.check(sensor=[{"name": "GPIO4", "number": 4}]), ([], []))
+
+    def test_warnings(self):
+        self.assertIn("only by its button", self.check(ht={"shutdown_flags": 0})[1][0])
+        self.assertIn("too short for an update", self.check(ht={"button_keep_awake": "0s"})[1][0])
+        self.assertEqual(self.check(ht={"send_done": False, "shutdown_flags": 0, "button_keep_awake": "0s"}), ([], []))
+
+    def test_other_models_do_not_get_these_checks(self):
+        self.assertEqual(gen1.check_config({**CFG, "switch": [{"pin": "GPIO4"}]}, "SHPLG-S", Path(".")), ([], []))
+
+    def test_times(self):
+        for text, seconds in (("2s", 2), ("1500ms", 1.5), ("1min30s", 90), ("0s", 0), ("1h", 3600), ("2", None), ("x2s", None)):
+            self.assertEqual(gen1._seconds(text), seconds, text)
 
 
 class BuildTests(unittest.TestCase):
@@ -229,6 +277,88 @@ class SendTests(unittest.TestCase):
     def test_where_esphome_is_looked_for(self):
         self.assertEqual(gen1.esphome_hosts(self.path, "10.0.0.2", None), ["10.0.0.2", "192.168.4.1", "plug.local"])
         self.assertEqual(gen1.esphome_hosts(self.path, "10.0.0.2", "there"), ["there"])
+
+
+class SleepingDeviceTests(unittest.TestCase):
+    """The H&T is off most of the time: ask first, then wait for its button, then send without another question."""
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.path = Path(tmp.name) / "SHHT-1-gen1-ht-20261230.zip"
+        fw = {"src": "fw.bin", "size": 5, "cs_sha1": hashlib.sha1(b"image").hexdigest()}
+        manifest = {"name": "ht-sensor", "platform": "esp8266", "build_id": "gen1-ota/abc",
+                    "parts": {"fw": fw, "boot": {"update": True}}}
+        with zipfile.ZipFile(self.path, "w") as z:
+            z.writestr("manifest.json", json.dumps(manifest))
+            z.writestr("fw.bin", b"image")
+        self.log, self.asleep = [], 3
+
+    def get(self, ip, path, user=None, password=None, timeout=10):
+        if self.asleep:
+            self.asleep -= 1
+            raise OSError("asleep")
+        self.log.append(path.split("=")[0])
+        if path == "/shelly":
+            return {"type": "SHHT-1", "auth": False, "fw": "v1.14.0"}
+        threading.Thread(target=lambda: urllib.request.urlopen(path.split("url=", 1)[1]).read(), daemon=True).start()
+        return {"status": "updating"}
+
+    def ask(self, question):
+        self.log.append("ask")
+        return "yes"
+
+    def send(self, state=("esphome", "ht.local"), **kw):
+        with mock.patch.object(gen1, "wait_for_result", return_value=state) as wait:
+            gen1.send("SHHT-1", self.path, "127.0.0.1", host="127.0.0.1", port=0, get=self.get, is_open=lambda *a: False, say=self.log.append,
+                      ask=self.ask, awake=lambda there: gen1.wait_awake(there, sleep=lambda s: None), **kw)
+        return wait
+
+    def index(self, words):
+        return next(i for i, line in enumerate(self.log) if words in line)
+
+    def test_warnings_and_question_come_before_the_button(self):
+        wait = self.send()
+        self.assertLess(self.index("bootloader"), self.index("ask"))
+        self.assertLess(self.index("ask"), self.index("Press its button"))
+        self.assertLess(self.index("Press its button"), self.index("/ota?url"))
+        self.assertEqual(self.log.count("ask"), 1)
+        self.assertEqual(sum("Wi-Fi settings" in line for line in self.log), 1)
+        self.assertEqual(wait.call_args.kwargs["settle"], gen1.SETTLE_SLEEPS)
+
+    def test_dry_run_waits_but_asks_and_sends_nothing(self):
+        self.send(dry_run=True)
+        self.assertNotIn("ask", self.log)
+        self.assertNotIn("/ota?url", self.log)
+
+    def test_nobody_presses(self):
+        with self.assertRaisesRegex(OtaError, "Nothing was sent"):
+            with mock.patch.object(gen1, "WAKE_WAIT", 0):
+                self.send()
+        self.assertNotIn("/ota?url", self.log)
+
+    def test_asleep_again_is_said(self):
+        with self.assertRaisesRegex(OtaError, "already sleeps again"):
+            self.send(state=("unknown", ""))
+
+    def test_push_and_restore_wait_for_the_receiver(self):
+        tool, seen = gen1._tool("gen1_ota"), []
+
+        def reachable(host, port):
+            seen.append(port)
+            return len(seen) % 3 == 0
+        kw = {"sleeps": True, "assume_yes": True, "say": self.log.append, "sleep": lambda s: None, "reachable": reachable,
+              "awake": lambda there: gen1.wait_awake(there, sleep=lambda s: None)}
+        with mock.patch.object(tool, "send", return_value="OK"), mock.patch.object(gen1, "wait_for_result",
+                                                                                  return_value=("esphome", "ht.local")):
+            gen1.push(b"image", "ht.local", b"secret", hosts=["ht.local"], **kw)
+        self.assertEqual(seen, [gen1.ESPHOME_PORT] * 3)
+        with mock.patch.object(tool, "revert", return_value="OK"):
+            gen1.restore("ht.local", b"secret", get=lambda *a, **k: {"type": "SHHT-1", "fw": "v1.14.0"}, **kw)
+        self.assertEqual(len(seen), 6)
+        with mock.patch.object(tool, "send") as send, self.assertRaisesRegex(OtaError, "Nothing was sent"):
+            gen1.push(b"image", "ht.local", b"secret", hosts=[], **{**kw, "awake": lambda there: False})
+        send.assert_not_called()
 
 
 class WaitTests(unittest.TestCase):

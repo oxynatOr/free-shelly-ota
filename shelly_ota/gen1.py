@@ -52,6 +52,7 @@ MODELS = {
     "SHVIN-1": ("Shelly Vintage", "50c24863d37a0f7125390f0c444fbcac6d94f15c6d18906328c8f90ce3726f57"),
     "SHDM-1": ("Shelly Dimmer", "b9a5fc22c1bdf9bada0c720dac90075f909a0cc6db73c01bb3af871e15321a99"),
     "SHDM-2": ("Shelly Dimmer 2", "6d2974aa2a8fc41b9238fb7c4332e707b696c32f78d299c72de543b29077485e"),
+    "SHHT-1": ("Shelly H&T", "0251f91a096164f032efaa8b4c5763a289192e52e34b467925e7d6e77220e4bc"),
 }
 # "name" in the manifest of each official package: it says which model a package is for
 MANIFEST_NAMES = {
@@ -59,13 +60,20 @@ MANIFEST_NAMES = {
     "switch1l": "SHSW-L", "shelly-plug-u1": "SHPLG-U1", "shelly-plug2": "SHPLG2-1", "ix3": "SHIX3-1", "uni": "SHUNI-1",
     "shellyem": "SHEM", "shellyem3": "SHEM-3", "rgbw2": "SHRGBW2", "bulb": "SHBLB-1", "color-bulb": "SHCB-1",
     "bulbduo": "SHBDUO-1", "bulb6w": "SHVIN-1", "dimmer": "SHDM-1", "dimmer-l51": "SHDM-2",
+    "ht-sensor": "SHHT-1",
 }
 AP_IP = "192.168.4.1"   # ESPHome on its own `wifi: ap:` network
 ESPHOME_PORT = 8267     # where gen1_ota listens: the sign that ESPHome runs
 STOCK_AFTER = 90        # s after the download; a stock firmware that still (or again) answers then was not replaced
 SETTLE = 15             # s ESPHome has to stay up: gen1_ota confirms the boot after 10 s, before that rBoot may fall back
-# ESPHome with gen1_ota has run on a real device of these models (docs/devices)
+# ESPHome with gen1_ota has run on a real device of these models from a package of this kind (docs/devices)
 ON_HARDWARE = ("SHSW-1", "SHSW-PM", "SHSW-25", "SHPLG-S")
+SLEEPS = ("SHHT-1",)    # battery devices: off most of the time, a press of their button wakes them
+WAKE_WAIT = 300         # s to press that button
+SETTLE_SLEEPS = 3       # s instead of SETTLE: such a device is awake for seconds only, and has to confirm within HT_CONFIRM
+HT_COMPONENT = "shelly_ht_gen1"
+HT_CONFIRM = 2          # s, the largest gen1_ota.confirm_after that ran on a real H&T
+HT_STM_PINS = (4, 5)    # BOOT0 and NRST of its second microcontroller
 
 
 def _tool(name: str):
@@ -84,8 +92,6 @@ def model(name: str) -> str:
     for known in MODELS:
         if known.lower() == name.lower():
             return known
-    if name.upper() == "SHHT-1":
-        raise OtaError("The H&T Gen1 needs its own component for its second microcontroller, see docs/devices/SHHT-1.md.")
     raise OtaError(f"Unknown Gen1 model '{name}'. Known: {', '.join(MODELS)}.")
 
 
@@ -123,6 +129,60 @@ def fetch(name: str, fw_dir: Path = FW_DIR, say=lambda text: None) -> Path:
 
 def layout(name: str):
     return _tool("gen1_ota").load_layout(str(PARTITIONS / f"{name}-stock.csv"))
+
+
+def _seconds(value) -> float | None:
+    """A time as ESPHome prints it in a resolved config ("2s", "1500ms", "1min30s"); None if it is not one."""
+    units = {"us": 1e-6, "ms": 1e-3, "s": 1, "min": 60, "h": 3600, "d": 86400}
+    found = re.findall(r"(\d+(?:\.\d+)?)(us|ms|min|s|h|d)", str(value))
+    if not found or "".join(n + u for n, u in found) != str(value).replace(" ", ""):
+        return None
+    return sum(float(n) * units[u] for n, u in found)
+
+
+def _pins(node, where: str = ""):
+    """(path, GPIO number) of every pin in a resolved config."""
+    if isinstance(node, dict):
+        if isinstance(node.get("number"), int) and "mode" in node:
+            yield where, node["number"]
+        for key, value in node.items():
+            if key not in ("name", "id"):
+                yield from _pins(value, f"{where}.{key}" if where else str(key))
+    elif isinstance(node, list):
+        for value in node:
+            yield from _pins(value, where)
+    elif isinstance(node, str) and (m := re.fullmatch(r"GPIO(\d+)", node)):
+        yield where, int(m.group(1))
+
+
+def _check_ht(cfg: dict, ota: dict) -> tuple[list[str], list[str]]:
+    """What only the H&T needs: its STM co-processor reads the sensor and decides when the ESP8266 has power."""
+    problems, warnings = [], []
+    for where, pin in _pins(cfg):
+        if pin in HT_STM_PINS:
+            problems.append(f"{where} uses GPIO{pin}: on the H&T that is a boot or reset line of its second microcontroller, "
+                            "never configure it")
+    ht = cfg.get(HT_COMPONENT)
+    if not isinstance(ht, dict):
+        problems.append(f"no '{HT_COMPONENT}:' block: without this component there are no readings and the device cannot sleep, "
+                        "see https://github.com/oxynatOr/esphome-shelly_ht_gen1")
+        ht = {}
+    elif ht.get("device", "ht") != "ht":
+        problems.append(f"{HT_COMPONENT}.device is {ht['device']}, this is an H&T: set device: ht")
+    confirm = _seconds(ota.get("confirm_after", "10s"))
+    if ota and (confirm is None or confirm > HT_CONFIRM):
+        problems.append(f"gen1_ota.confirm_after is {ota.get('confirm_after', '10s')}: set confirm_after: {HT_CONFIRM}s. The new image has "
+                        "one boot to confirm itself, before the power is cut")
+    if ht and ht.get("send_done", True):
+        done = _seconds(ht.get("done_delay", "15s"))
+        if confirm is not None and done is not None and done <= confirm:
+            problems.append(f"{HT_COMPONENT}.done_delay ({ht.get('done_delay')}) has to be longer than gen1_ota.confirm_after")
+        if ht.get("shutdown_mode") != "stock" or not int(ht.get("shutdown_flags", 0)) & 4:
+            warnings.append("the H&T will not wake by itself, only by its button: set shutdown_mode: stock and shutdown_flags: 4")
+        if not _seconds(ht.get("button_keep_awake", "0s")) and not _seconds(ht.get("keep_awake", "0s")):
+            warnings.append("no button_keep_awake: the device is awake for seconds only, too short for an update. Set "
+                            "button_keep_awake: 900s")
+    return problems, warnings
 
 
 def check_config(cfg: dict, name: str, yaml_dir: Path) -> tuple[list[str], list[str]]:
@@ -164,6 +224,10 @@ def check_config(cfg: dict, name: str, yaml_dir: Path) -> tuple[list[str], list[
     if ota.get("exclusive_ap") and str(wifi.get("reboot_timeout", "")) not in ("0s", "0ms", "0"):
         warnings.append("exclusive_ap without 'wifi: reboot_timeout: 0s': the device reboots after 15 minutes when a client "
                         "stays on its own network")
+    if name == "SHHT-1":
+        more = _check_ht(cfg, ota)
+        problems += more[0]
+        warnings += more[1]
     return problems, warnings
 
 
@@ -273,7 +337,31 @@ def esphome_hosts(path: Path, ip: str, given: str | None) -> list[str]:
     return [ip, AP_IP] + ([f"{named.group(1)}.local"] if named else [])
 
 
-def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHOME_PORT, get=stock_get, is_open=esphome_answers,
+def _press(say: Callable[[str], None]) -> None:
+    say(f"This device sleeps. Press its button briefly now (a long press may reset it). Waiting up to {WAKE_WAIT} s ...")
+
+
+def wait_awake(there: Callable[[], bool], *, clock: Callable[[], float] = time.monotonic,
+               sleep: Callable[[float], None] = time.sleep) -> bool:
+    """Ask there() until it says yes; False after WAKE_WAIT."""
+    start = clock()
+    while not there():
+        if clock() - start >= WAKE_WAIT:
+            return False
+        sleep(1)
+    return True
+
+
+def port_open(host: str, port: int, timeout: float = 2) -> bool:
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHOME_PORT, settle: float = SETTLE,
+                    get=stock_get, is_open=esphome_answers,
                     clock: Callable[[], float] = time.monotonic, sleep: Callable[[float], None] = time.sleep) -> tuple[str, str]:
     """After the download: ("esphome", host), ("stock", address) or ("unknown", "").
 
@@ -284,7 +372,7 @@ def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHO
     while clock() - start < wait:
         for host in hosts:
             if is_open(host, port):
-                sleep(SETTLE)
+                sleep(settle)
                 if is_open(host, port):
                     return "esphome", host
         where = None
@@ -304,12 +392,42 @@ def wait_for_result(ip: str, hosts: list[str], wait: float, *, port: int = ESPHO
     return "unknown", ""
 
 
+ASLEEP = ("Not confirmed: nothing answered this PC. This is normal if the device already sleeps again or joined another network. "
+          "Press its button and look for it in Home Assistant or your router.")
+
+
 def send(name: str, path: Path, ip: str, *, host: str | None = None, port: int = 8000, user: str | None = None,
          password: str | None = None, esphome_host: str | None = None, timeout: float = 300, wait: float = 180,
          assume_yes: bool = False, dry_run: bool = False, say: Callable[[str], None] = print,
-         ask: Callable[[str], str] = input, get=stock_get, is_open=esphome_answers) -> None:
+         ask: Callable[[str], str] = input, get=stock_get, is_open=esphome_answers, awake=wait_awake) -> None:
     """Hand the package to Shelly's updater and say what runs afterwards. OtaError unless ESPHome does."""
     manifest = read_package(name, path)
+    sleeps = name in SLEEPS
+
+    def warn() -> None:
+        if manifest["parts"].get("boot", {}).get("update"):
+            say("WARNING: this package rewrites the bootloader at 0x0. Keep the power on; a loss then needs UART.")
+        say("WARNING: ESPHome does not take over the Shelly's Wi-Fi settings: it uses the ones of your config.")
+
+    if sleeps:
+        warn()
+        # Everything that takes time comes before the button: the device is awake for a few minutes only
+        if not dry_run and not assume_yes:
+            if ask("Type 'yes' to flash this device once it is awake: ").strip().lower() != "yes":
+                raise OtaError("Cancelled.")
+            assume_yes = True
+
+        def there() -> bool:
+            try:
+                get(ip, "/shelly", timeout=3)
+                return True
+            except (OSError, ValueError):
+                return is_open(ip, ESPHOME_PORT)
+
+        _press(say)
+        if not awake(there):
+            raise OtaError(f"Nothing answered at {ip} within {WAKE_WAIT} s. Nothing was sent. Is the address right and this PC "
+                           f"on the same network? On its own network the address is {sender.DEFAULT_IP}.")
     try:
         info = get(ip, "/shelly")
     except (OSError, ValueError) as e:
@@ -324,10 +442,8 @@ def send(name: str, path: Path, ip: str, *, host: str | None = None, port: int =
         raise OtaError("The device has a password set: use --user and --password.")
     host = host or sender.local_ip_for(ip)
     say(f"ZIP: {path.name} (build id {manifest['build_id']})")
-    boot = manifest["parts"].get("boot", {}).get("update")
-    if boot:
-        say("WARNING: this package rewrites the bootloader at 0x0. Keep the power on; a loss then needs UART.")
-    say("WARNING: ESPHome does not take over the Shelly's Wi-Fi settings: it uses the ones of your config.")
+    if not sleeps:
+        warn()
     if dry_run:
         say("Dry run: nothing was sent.")
         return
@@ -349,7 +465,8 @@ def send(name: str, path: Path, ip: str, *, host: str | None = None, port: int =
             raise OtaError(f"The device did not download the ZIP within {timeout:.0f} s. Check that it can reach "
                            f"{host}:{server.port} (firewall, network).")
         say(f"The device downloaded the ZIP. Waiting up to {wait:.0f} s to see what starts; do not cut the power.")
-        state, where = wait_for_result(ip, esphome_hosts(path, ip, esphome_host), wait, get=get, is_open=is_open)
+        state, where = wait_for_result(ip, esphome_hosts(path, ip, esphome_host), wait, get=get, is_open=is_open,
+                                       settle=SETTLE_SLEEPS if sleeps else SETTLE)
     finally:
         server.stop()
     if state == "esphome":
@@ -357,19 +474,31 @@ def send(name: str, path: Path, ip: str, *, host: str | None = None, port: int =
     elif state == "stock":
         raise OtaError("The stock firmware answers again: ESPHome did not start and the device fell back, or the update was "
                        "not written. If it comes back again and again, see --write-boot in docs/commands.md#gen1.")
+    elif sleeps:
+        raise OtaError(ASLEEP)
     else:
         raise OtaError("Not confirmed: neither ESPHome nor the stock firmware answered this PC. This is normal if ESPHome "
                        "joined a network this PC is not on. Look for it in your router; if its Wi-Fi fails it opens the "
                        "network of `wifi: ap:`.")
 
 
+def _wait_for_receiver(ip: str, say: Callable[[str], None], awake, reachable) -> None:
+    _press(say)
+    if not awake(lambda: reachable(ip, ESPHOME_PORT)):
+        raise OtaError(f"Nothing answered at {ip}:{ESPHOME_PORT} within {WAKE_WAIT} s. Nothing was sent. Is the address right, and "
+                       "does the image it runs have gen1_ota with its own protocol?")
+
+
 def push(image: bytes, ip: str, password: bytes, *, hosts: list[str], wait: float = 120, assume_yes: bool = False,
-         say: Callable[[str], None] = print, ask: Callable[[str], str] = input, get=stock_get, is_open=esphome_answers,
-         sleep: Callable[[float], None] = time.sleep) -> None:
-    """A new app for a device that runs ESPHome with gen1_ota. OtaError unless ESPHome answers afterwards."""
+         sleeps: bool = False, say: Callable[[str], None] = print, ask: Callable[[str], str] = input, get=stock_get,
+         is_open=esphome_answers, sleep: Callable[[float], None] = time.sleep, awake=wait_awake, reachable=port_open) -> None:
+    """A new app for a device that runs ESPHome with gen1_ota. OtaError unless ESPHome answers afterwards.
+    sleeps: a battery device, so wait for its button first."""
     say(f"Image: {len(image)} bytes, to {ip}")
     if not assume_yes and ask("Type 'yes' to update this device: ").strip().lower() != "yes":
         raise OtaError("Cancelled.")
+    if sleeps:
+        _wait_for_receiver(ip, say, awake, reachable)
     try:
         reply = _tool("gen1_ota").send(image, ip, ESPHOME_PORT, password)
     except OSError as e:
@@ -379,11 +508,13 @@ def push(image: bytes, ip: str, password: bytes, *, hosts: list[str], wait: floa
         raise OtaError(f"The device refused the image: {reply or 'no reply'}.{hint}")
     say(f"Image accepted. Waiting up to {wait:.0f} s for the device to restart; do not cut the power.")
     sleep(5)                                    # it installs and restarts now
-    state, where = wait_for_result(ip, hosts, wait, get=get, is_open=is_open)
+    state, where = wait_for_result(ip, hosts, wait, get=get, is_open=is_open, settle=SETTLE_SLEEPS if sleeps else SETTLE)
     if state == "esphome":
         say(f"Done: ESPHome is running at {where}. It does not say which version: check your change.")
     elif state == "stock":
         raise OtaError("The stock firmware answers: the new image did not start and the device fell back.")
+    elif sleeps:
+        raise OtaError(ASLEEP)
     else:
         raise OtaError("Not confirmed: the image was accepted, but nothing answered this PC afterwards. Look for the device in "
                        "your router; if its Wi-Fi fails it opens the network of `wifi: ap:`.")
@@ -403,12 +534,15 @@ def wait_for_stock(hosts: list[str], wait: float, *, get=stock_get, clock: Calla
     return None
 
 
-def restore(ip: str, password: bytes, *, wait: float = 120, assume_yes: bool = False, say: Callable[[str], None] = print,
-            ask: Callable[[str], str] = input, get=stock_get, sleep: Callable[[float], None] = time.sleep) -> None:
+def restore(ip: str, password: bytes, *, wait: float = 120, assume_yes: bool = False, sleeps: bool = False,
+            say: Callable[[str], None] = print, ask: Callable[[str], str] = input, get=stock_get,
+            sleep: Callable[[float], None] = time.sleep, awake=wait_awake, reachable=port_open) -> None:
     """Tell ESPHome (gen1_ota) to start the stock firmware in the other slot. OtaError unless the stock answers."""
     say(f"Back to the stock firmware: {ip}. ESPHome stays in its slot; `gen1 send` brings it back.")
     if not assume_yes and ask("Type 'yes' to leave ESPHome: ").strip().lower() != "yes":
         raise OtaError("Cancelled.")
+    if sleeps:
+        _wait_for_receiver(ip, say, awake, reachable)
     try:
         reply = _tool("gen1_ota").revert(ip, ESPHOME_PORT, password)
     except OSError as e:
@@ -421,6 +555,7 @@ def restore(ip: str, password: bytes, *, wait: float = 120, assume_yes: bool = F
     found = wait_for_stock([ip, sender.DEFAULT_IP] if ip != sender.DEFAULT_IP else [ip], wait, get=get, sleep=sleep)
     if found is None:
         raise OtaError("Not confirmed: the device switched over, but no stock firmware answered this PC. It uses its own old "
-                       f"Wi-Fi settings; without them it opens its own network with the address {sender.DEFAULT_IP}.")
+                       f"Wi-Fi settings; without them it opens its own network with the address {sender.DEFAULT_IP}."
+                       + (" It may also sleep already: press its button." if sleeps else ""))
     where, info = found
     say(f"Done: the stock firmware answers at {where}: {info.get('type')}, fw {info.get('fw')}.")

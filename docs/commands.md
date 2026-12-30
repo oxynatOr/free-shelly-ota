@@ -184,7 +184,10 @@ device could not be updated or reached again. A compiled `firmware.bin` goes in 
 | `--secrets FILE` | `secrets.yaml` to compare the image with |
 
 Real devices have run this route for `SHSW-1`, `SHSW-PM`, `SHSW-25` and `SHPLG-S`; for every other model `build` warns.
-The Shelly H&T Gen1 is not covered ([its page](devices/SHHT-1.md)).
+
+The Shelly H&T (`SHHT-1`) needs the component [esphome-shelly_ht_gen1](https://github.com/oxynatOr/esphome-shelly_ht_gen1), and its config gets
+a few more checks ([its page](devices/SHHT-1.md#with-otapy-gen1-not-tried-on-a-real-unit)). It sleeps most of the time: `send`, `push` and `restore` ask first, then
+wait up to 300 s for a press of its button. For `restore` that needs `--esphome-yaml` or `--sleeps`, because it is not told the model.
 
 ### Send
 
@@ -198,7 +201,7 @@ starts (`--wait`, 180 s):
 
 | Result | Meaning |
 | --- | --- |
-| `Done: ESPHome is running at ...` | `gen1_ota` answered on port 8267 and still did 15 s later |
+| `Done: ESPHome is running at ...` | `gen1_ota` answered on port 8267 and still did 15 s later (H&T: 3 s) |
 | `The stock firmware answers again` | ESPHome did not start and rBoot fell back, or the update was not written |
 | `Not confirmed` | Neither answered this PC |
 
