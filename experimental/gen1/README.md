@@ -4,7 +4,7 @@ An ESPHome external component for **Shelly Gen1 devices (ESP8266, rBoot layout)*
 because the ESP8266 OTA relies on the `eboot` bootloader and a Shelly Gen1 has rBoot instead. This component receives a new
 firmware over the network, installs it into the app slot and arms rBoot's fallback to the stock firmware.
 
-Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on four real Shelly Plug S (the first: install through the stock updater, `send`, `revert`, meter and LED pins, calibration, later the `ota.py gen1` commands; two more: the install, reported to run from slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains); the same on one real Shelly 1 and one real Shelly 1PM, also powered over UART. See "What is tested".
+Status: **tested on a Wemos D1 mini that carries the Shelly 1, Shelly 2.5 or Plug S flash layout, on four real Shelly Plug S (the first: install through the stock updater, `send`, `revert`, meter and LED pins, calibration, later the `ota.py gen1` commands; two more: the install, and on one of them `ota.py gen1` from slot 1) and on one real H&T Gen1 (ESPHome's own OTA).** On one real Shelly 2.5 ESPHome runs from slot 1, updates from slot 1 with `send`, and a saved setting survived `revert` and the way back (powered over UART, relays not switched under mains); the same on one real Shelly 1 and one real Shelly 1PM, also powered over UART. See "What is tested".
 **To install, update or go back, follow [INSTALL.md](INSTALL.md).** To test a model, see the [testing guide](TESTING.md)
 (Plug S: [PLUGS-TEST.md](PLUGS-TEST.md)); new device pages follow [the template](DEVICE-PAGE-TEMPLATE.md).
 
@@ -344,11 +344,16 @@ package installed again. The NTC read a plausible 33.5 °C; the voltage (206 V) 
 `plugs.yaml` is too large for the receiver (442,832 bytes).
 
 **Three Plug S of one owner ([sipe](https://github.com/sipe), [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660) and [report](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244), 2026-12-28).** All on stock 1.14.0 before.
-Two of them took one ESPHome package each through the stock updater, without `flip.zip`, and started at the first try; the report says from slot 1, a boot log
-or the rBoot config was not included. The first plug got a `send` from an older ESPHome build: its saved scales were back at 1.0 afterwards, which fits
+Two of them took one ESPHome package each through the stock updater, without `flip.zip`, and started at the first try. The report said from slot 1, but the
+rBoot config read later showed slot 0 on both, with the stock in slot 1 ([correction](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499), 2026-12-29). The first plug got a `send` from an older ESPHome build: its saved scales were back at 1.0 afterwards, which fits
 the new place of the preferences (behind `fs_0`). On that plug the whole circle ran with `ota.py gen1` (ESPHome 2026.11.3): `restore`, `build`, `send`, `push`,
-`restore`, `send`. The stock came back with its settings each time, and the saved scales survived every step. The same factors on all three plugs do not fit, see
+`restore`, `send`. The stock came back with its settings each time, and the saved scales survived every step (they were in RTC memory then, and were lost later in a longer power cut, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674)). The same factors on all three plugs do not fit, see
 [PLUGS-TEST.md](PLUGS-TEST.md#second-series-three-plugs-compared).
+
+**Slot 1 on a real Plug S (the third of these plugs, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499), 2026-12-29, ESPHome 2026.11.3).** An update of the stock from 1.14.0
+to 1.14.1-rc1 through its own updater moved the stock to slot 0. After that `ota.py gen1 send` put ESPHome into slot 1; `push` from there, `restore` and a second
+`send` worked too. A read-only text sensor (`ESP.flashRead` at `0x7000`) showed current slot 1, previous slot 0 and unconfirmed flag 0 after `send`, after `push` and
+after the second `send`, each time also 65 s later. The saved scales survived `send` and `push`.
 
 ## What is tested
 
@@ -406,7 +411,7 @@ meter with limits, energy, temperature, `gen1_ota` instead of `ota:`), written f
 device page. It built, started and kept its fallback network on the dev board; the LEDs and the meter wiring were confirmed on a real plug with the test image (2026-11-13); the meter is calibrated on one plug (factors in `plugs.yaml`; another plug read up to 5.7 % off with them) and the NTC temperature part has not been tried.
 `example-esphome-ota.yaml` shows the `esphome_ota` setup. `example-plugs-test.yaml` and `example-plugs-meter.yaml` are the small test images used for the first runs. `plugs-cali.yaml` is a package with runtime
 calibration of the BL0937 meter (scales for voltage, current and power as numbers in the plug, adapted from the cali.yaml sketch for the Power Strip 4 Gen4);
-`example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`, and `session` for a guided measurement series with a report). It was used on a real plug (2026-11-23).
+`example-plugs-meter.yaml` includes it, and `tools/plug_cal.py` does its web calls (`read`, `calibrate`, `scales`, `set-scales`, `reset`, and `session` for a guided measurement series with a report). It was used on a real plug (2026-11-23). It needs ESPHome 2026.11.0 or newer and keeps its values in flash since 2026-12-29 (worked on the dev board, not tried on a real plug yet).
 
 | Path | Purpose |
 |---|---|

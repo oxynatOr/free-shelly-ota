@@ -15,7 +15,7 @@
 # stays empty: use the addresses above.
 #   - press the button: the relay toggles, the red LED follows the relay, the blue LED is lit while the button is held
 #   - put a known load on the relay (a lamp, a kettle) and look at "Power", "Voltage" and "Current"
-# Runtime calibration (adjustable scales for voltage, current and power, stored in flash; faster measuring): see plugs-cali.yaml and
+# Runtime calibration (adjustable scales for voltage, current and power, stored in flash; faster measuring; needs ESPHome 2026.11.0 or newer): see plugs-cali.yaml and
 # tools/plug_cal.py.
 packages:
   cali: !include plugs-cali.yaml

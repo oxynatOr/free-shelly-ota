@@ -5,8 +5,8 @@ later, and start the stock firmware again.
 
 > [!WARNING]
 > **Experimental.** ESPHome has run on real devices of the Shelly 1, 1PM, 2.5 and Plug S. The commands `gen1 send`,
-> `push` and `restore` have run on a dev board and on one real Plug S
-> ([report](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244)). Take a device you can afford to lose and can open: if
+> `push` and `restore` have run on a dev board and on two real Plug S
+> ([first](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244), [second](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499)). Take a device you can afford to lose and can open: if
 > something goes wrong, **the only sure way back is a UART adapter** and a flash backup.
 >
 > These devices switch mains power. **Never connect a UART adapter to a device that is on mains**: the ground of its
@@ -19,7 +19,7 @@ test config to use. The H&T Gen1 does not go this way, see [its page](https://gi
 ## What you need
 
 - The device on its stock firmware 1.14.x, in your Wi-Fi, and a PC in the same network.
-- This repository, Python 3.10 or newer (`pip install -r requirements.txt`) and Docker or ESPHome 2026.10.0 or newer.
+- This repository, Python 3.10 or newer (`pip install -r requirements.txt`) and Docker or ESPHome 2026.10.0 or newer (2026.11.0 for `example-plugs-meter.yaml` and `plugs-cali.yaml`).
 - A firewall that lets the device reach your PC on port 8000.
 
 All commands run in the repository root.
