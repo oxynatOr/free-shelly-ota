@@ -68,41 +68,6 @@ class RedactTests(unittest.TestCase):
         self.assertEqual(self.one(line), line)
 
 
-class ViewTests(unittest.TestCase):
-    def states(self, lines, done=True, passed=True):
-        return [r["state"] for r in webview.check_rows(lines, done, passed)]
-
-    def test_a_passed_check(self):
-        lines = ["ZIP: x.zip (2.0.1)", "Update target slot: 0 (the slot ...)", "Dry run: nothing sent."]
-        self.assertEqual(self.states(lines), ["ok"] * 5)
-
-    def test_a_check_that_could_not_ask_says_so(self):
-        lines = ["ZIP: x.zip", "NOTE: could not check whether the device can reach this PC (timeout)."]
-        self.assertEqual(self.states(lines), ["ok", "ok", "ok", "skip", "warn"])
-
-    def test_the_failed_row(self):
-        lines = ["ZIP: x.zip", "Update target slot: 0", "Error: Dry run: The device cannot reach this PC at http://..."]
-        self.assertEqual(self.states(lines, passed=False), ["ok", "ok", "ok", "ok", "bad"])
-        self.assertEqual(self.states(["Error: No answer from the Shelly at 10.0.0.1: x"], passed=False),
-                         ["bad", "", "", "", ""])
-
-    def test_an_unknown_error_claims_nothing_more(self):
-        self.assertEqual(self.states(["Error: something new"], passed=False), ["", "", "", "", ""])
-
-    def test_flash_phases(self):
-        accepted = ["Device accepted the request: ok", "Waiting up to 300 s for the device to download the ZIP ..."]
-        self.assertEqual(webview.flash_phase(accepted), {"at": 0, "percent": None, "confirmed": False})
-        self.assertEqual(webview.flash_phase(accepted + ["Update 40 %"])["at"], 1)
-        half = accepted + ["Update 40 %", "The device downloaded the ZIP and installs it now."]
-        self.assertEqual(webview.flash_phase(half), {"at": 1, "percent": 40, "confirmed": False})
-        self.assertEqual(webview.flash_phase(accepted + ["The device downloaded the ZIP and installs it now."])["at"], 2)
-        done = half + ["Done: update installed, the device confirmed it. It now reboots"]
-        self.assertEqual(webview.flash_phase(done)["at"], 2)
-        self.assertTrue(webview.flash_phase(done)["confirmed"])
-        silent = accepted + ["Done: the device downloaded the ZIP. It now flashes and reboots"]
-        self.assertFalse(webview.flash_phase(silent)["confirmed"])
-
-
 class DeviceTests(unittest.TestCase):
     def test_unlock(self):
         with mock.patch.object(rpc, "call", return_value={}) as call:
@@ -189,8 +154,6 @@ class DownloadProgressTests(unittest.TestCase):
         log = self.lines("mark")
         downloaded = next(i for i, line in enumerate(log) if "downloaded the ZIP" in line)
         self.assertEqual(log[downloaded - 1], "Download 100 %")
-        self.assertEqual(webview.flash_phase(log[:downloaded - 1])["at"], 1)
-        self.assertEqual(webview.flash_phase(log[:downloaded + 1])["at"], 2)
 
     def test_the_terminal_gets_no_extra_lines(self):
         self.assertFalse([line for line in self.lines("") if line.startswith("Download ")])
@@ -228,23 +191,25 @@ class PackageForTheDeviceTests(unittest.TestCase):
 
 
 class RealMessagesTests(unittest.TestCase):
-    """The page reads the check from what `send` says: run the real sender, so a reworded message cannot go unnoticed."""
+    """The rows of the check from a real run of the sender: what it reports is what the page shows."""
 
     def check(self, official=True, **fake):
         with tempfile.TemporaryDirectory() as tmp:
             package = made_up_package(Path(tmp))
             shelly = FakeShelly(**{"ver": profile.load_profile("DuoBulbG3").variants()[-1].layout_since, **fake})      # a firmware with the profile's layout
             self.addCleanup(shelly.addCleanup)
-            log = []
+            log, failed, events = [], "", webjob.Events()
+            job = mock.patch.dict("os.environ", {webjob.MARK_ENV: "m"})
+            emit = mock.patch.object(webjob, "emit", side_effect=lambda kind, value: events.take({kind: value}))
             try:
-                with made_up_official(Path(tmp)) if official else mock.patch.object(sender, "official_zip_for", return_value=None):
+                with job, emit, made_up_official(Path(tmp)) if official else mock.patch.object(sender, "official_zip_for", return_value=None):
                     sender.send(profile.load_profile("DuoBulbG3"), package, shelly.addr, port=0, dry_run=True, out=log.append,
                                 level=sender.Level.normal, timeout=10, sleep=lambda seconds: None)
                 passed = True
             except Exception as e:                      # the same text the job prints as "Error: ..."
                 log.append(f"Error: {e}")
-                passed = False
-        return webview.check_rows(log, True, passed), log
+                passed, failed = False, getattr(e, "cause", "")      # what the job reports beside that text
+        return webview.check_rows(events.snapshot(), True, passed, failed), log
 
     def test_a_passing_check_marks_the_rows_it_reached(self):
         rows, log = self.check(reach="ok")

@@ -19,13 +19,13 @@ and a flash dump bring the device back. Going back to Shelly's firmware afterwar
 from __future__ import annotations
 
 import hashlib
-import json
 import zipfile
 from pathlib import Path
 from typing import NamedTuple
 
 from .bootswap import CRITICAL_PARTITIONS
 from .builder import RELOCATED_PT_ADDR, OtaError, read_official_manifest, require_zip
+from .package import write_package
 from .devicegen import APP_TYPE, ENTRY, parse_partitions
 
 APP_SLOTS = ("app_0", "app_1")   # the labels Shelly's installer writes to; slot N is app_N
@@ -146,16 +146,7 @@ def swap_package(zip_path: Path, output: Path, target: int) -> SwapResult:
         if new == old:
             return SwapResult(zip_path, target, False, subtypes, shas)
         pt["cs_sha256"] = shas[1]
-        output.parent.mkdir(parents=True, exist_ok=True)
-        with zipfile.ZipFile(output, "w", compression=zipfile.ZIP_STORED) as out:
-            for entry in zf.namelist():
-                if entry == "manifest.json":
-                    data = json.dumps(manifest, separators=(",", ":")).encode()
-                elif entry == pt["src"]:
-                    data = new
-                else:
-                    data = zf.read(entry)
-                out.writestr(entry, data)
+        write_package(zf, output, manifest, {pt["src"]: new})
     with zipfile.ZipFile(output) as check:   # read back: every hash fits, and the table is the swapped one
         read_official_manifest(check)
         if check.read(pt["src"]) != new:

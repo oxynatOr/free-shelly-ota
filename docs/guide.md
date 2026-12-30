@@ -90,6 +90,10 @@ The network update has no network way back once ESPHome's bootloader runs. Decid
    including the device-specific data. Step 2 of [Recovery over UART](recovery-uart.md#steps). If you do not open the device, you do not have a backup; the tool's `restore`
    brings back the *official* firmware, not your device's own data.
 4. **Note down what you will lose:** the device's Wi-Fi, schedules, scenes, calibration you set, and its entry in the Shelly app.
+5. **Note the temperature** while Shelly's firmware still runs, if your device reports one: open `http://<device-ip>/rpc/Shelly.GetStatus` in a browser. On a device with a relay
+   the value is `switch:0` → `temperature` → `tC`. Write down with it whether the relay was on, the load, and how long the device had been running. It is the only value you can
+   compare ESPHome's reading with later. Compare under the same conditions: the CPU clock (80 or 160 MHz) and `power_save_mode` in your ESPHome config can change how warm the
+   device itself gets, so a difference is not always a wrong sensor setting.
 
 ## 4. Bring the device into the right starting state
 
@@ -337,6 +341,7 @@ Before you send:
 - [ ] Exact model known, profile chosen, device page read
 - [ ] Device runs Shelly firmware (version noted, beta ruled out)
 - [ ] UART adapter ready; backup made if you opened the device
+- [ ] Temperature under Shelly's firmware noted, with relay state and load
 - [ ] Config uses the stock partition CSV, the right offset, `esp-idf`, `allow_partition_access: true`, has Wi-Fi and a fallback access point
 - [ ] Same compile for the app and the factory image (or `--compile`)
 - [ ] Package built with ESPHome's bootloader; `inspect` is clean

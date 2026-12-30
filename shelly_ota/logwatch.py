@@ -35,13 +35,6 @@ def parse_boot_line(text: str) -> dict | None:
     return {"cur": boot_version(m.group(1)), "min": boot_version(m.group(3)), "update": m.group(4) == "1"}
 
 
-def boot_skipped_warning(boot: dict) -> str:
-    """The WARNING text for a Boot line with update? 0."""
-    return (f"WARNING: ESPHome's bootloader was NOT written: the device keeps Shelly's loader (installed {boot['cur']}, package "
-            f"min {boot['min']}, update? 0). Later ESPHome OTAs may not take effect or need several restarts. Build again with "
-            f"a higher --boot-min-version (for example 1.0.9) or set boot_min_version: in the profile.")
-
-
 class LogStats:
     """What udp_log has received so far. Lets a caller tell 'no datagram at all' (firewall, wrong port or address)
     from 'datagrams arrive, but not the line I wait for'."""

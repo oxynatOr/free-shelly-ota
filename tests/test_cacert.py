@@ -20,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
 from needs_fw import needs_fw  # noqa: E402
-from shelly_ota import builder, cacert, firmware  # noqa: E402
+from shelly_ota import builder, cacert, firmware, layouts  # noqa: E402
 
 # 30 82 <length> <body>: shaped like a DER certificate, 304 bytes long (the check is the hash, not the content)
 BODY = bytes(range(256)) + bytes(44)
@@ -167,7 +167,7 @@ class CaCommandTests(unittest.TestCase):
             (fw / device / "1.0.0").mkdir(parents=True)
             package(fw / device / "1.0.0", fs, f"{device}.zip")
         with mock.patch.object(firmware, "FW_DIR", fw):
-            newest = ota._newest_cached_package()
+            newest = layouts.newest_cached_package()
             self.assertEqual(newest.parent.parent.name, "B")    # written last
             self.run_ca("-o", self.dir / "ca.pem")
         self.assertTrue((self.dir / "ca.pem").is_file())

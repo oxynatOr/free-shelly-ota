@@ -1,7 +1,7 @@
 # Shelly Plug S (Gen1, SHPLG-S): first test, draft
 
-> **For testers only. This is not a supported way to flash a Plug S.** It has run on two real Plug S so far, and the `ota.py gen1` commands have only
-> run on a dev board. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
+> **For testers only. This is not a supported way to flash a Plug S.** It has run on four real Plug S so far, and the `ota.py gen1` commands on
+> two of them. A mistake can leave the plug without working firmware; the way back needs a UART connection and a flash backup.
 > It switches mains power: open the case only with the plug unplugged. Do not try it on a device you cannot recover over UART.
 >
 > **Never connect a UART adapter to a plug that is connected to mains.** The ground of the plug's electronics can be at mains potential, and
@@ -100,9 +100,14 @@ wired the way the device page says. On a real plug (2026-11-13) both LEDs and th
 ## Calibrating the meter (optional, needs a load and a reference meter)
 
 The meter image now includes `plugs-cali.yaml` (adapted from the cali.yaml sketch for the Power Strip 4 Gen4): the scales for voltage, current and
-power are numbers in the plug, stored in flash, so you can change them without building a new image. It also measures faster: a value is
-refreshed about every 24 seconds (the plugs.yaml default is minutes). It has **not been tried on a real plug yet**; the build and the web calls are
-tested on the bench only.
+power are numbers in the plug, so you can change them without building a new image. It also measures faster: a value is
+refreshed about every 24 seconds (the plugs.yaml default is minutes). It needs ESPHome 2026.11.0 or newer.
+
+**The scales are stored in flash since 2026-12-29.** Before, they were only in the RTC memory of the chip and went back to 1.0 when the plug had been without
+power for a longer time (found by [sipe](https://github.com/sipe), [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674)), and a scale set with a "Calibrate ..." button was lost at every restart. If your image is older, build it again and set your scales once more:
+the update puts them back to 1.0. After a change wait a minute before you unplug, ESPHome writes the flash up to 60 seconds later. On an ESP8266
+dev board with the Plug S layout (2026-12-29, ESPHome 2026.11.3, simulated reading) all six values survived a reset over the EN pin, which clears the RTC memory: a control
+value stored the old way was lost. They also survived 33 minutes without power. **A real plug has not been tried yet.** Factors written into the YAML (as in `plugs.yaml`) do not depend on any of this.
 
 Reference: use the Shelly Plus Plug S V2 if you have one (voltage, current and power), the Gen1 Plug S with its stock firmware as a second one
 (power only). Put the reference in series: wall socket, reference plug, the plug under test, the load. Loads: a lamp, a PC in the BIOS, a fan of
@@ -149,12 +154,26 @@ image with the fast measuring steps of `plugs-cali.yaml`, read with `plug_cal.py
 Reference divided by reading, per load: voltage 0.916 to 0.920, power 0.862 to 0.865 (from 42 W to 1034 W), current 0.837 to 0.861 (the reference shows two
 decimals, the hairdryer gives 0.850). A single factor per quantity fits all loads (a least-squares line through zero): **voltage 0.9186, current 0.8499,
 power 0.8649**. With them every point is within about 0.3 % on voltage and power, and the power factor of the hairdryer reads 1.006 against 1.004 on the
-reference (raw 0.908). `plugs.yaml` carries these factors. They come from one plug and one reference meter; another plug can differ by a few percent.
+reference (raw 0.908). `plugs.yaml` carries these factors. They come from one plug and one reference meter; another plug read up to 5.7 % off with them (see the second series).
 The factors only hold for the measuring steps they were taken with (4 s, change every 2): the first meter image, with 10 s and 8, read 250 V for the same
 mains instead of 261 V. The no-load voltage of 0.2 V seen before was a stale value from the long measuring window; with the fast steps it reads 264.7 V.
 
 To try the factors on your plug without building a new image: `python tools/plug_cal.py set-scales --host 192.168.4.1 --voltage 0.9186 --current 0.8499 --power 0.8649`.
 Then compare with your reference on a few loads; `reset` puts the scales back to 1.0.
+
+### Second series: three plugs compared
+
+[sipe](https://github.com/sipe) put the factors above on three plugs (2026-12-28, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660)): plug 1 is the one they were taken from, all three hung in parallel on one
+extension cord and were read at the same time, 90 s per step. The load moved from plug to plug. Deviation from plug 1:
+
+| Plug | Voltage (all three at the same time) | Current, 175 W / 546 W | Power, 175 W / 546 W |
+| --- | --- | --- | --- |
+| 2 | +1.1 to +1.2 % | +1.0 / +1.3 % | +0.8 / +1.7 % |
+| 3 | +4.4 to +4.6 % | +5.7 / +5.7 % | +5.5 / +5.5 % |
+
+Current and power were read one plug after the other, so changes of the mains voltage are in them; the voltage column is free of that. Plug 3 is off by the same
+share at both loads, so one factor per quantity is enough for a plug, but **each plug needs its own**. The comparison is against plug 1, not against a
+reference meter. Without a reference of your own, the factors of `plugs.yaml` are a start: expect a few percent, up to about 6 % seen.
 
 ## The complete configuration
 
@@ -167,7 +186,7 @@ button, both LEDs, the meter with limits, daily energy and the temperature, and 
 two small tests worked. Fill `secrets.yaml` (`wifi_ssid`, `wifi_password`, `ap_password`, `api_key`, `gen1_ota_password`), build it like the test
 images, then `python ota.py gen1 push SHPLG-S --compile experimental/gen1/plugs.yaml`. The
 image is about 400 kB; the receiver accepts up to 425,984 bytes. The LED, meter and temperature parts are from the ESPHome device page; LEDs and meter wiring
-worked on one plug, the temperature was read on a second one; the meter is calibrated with the factors of one plug (see "Result of the first series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
+worked on one plug, the temperature was read on a second one; the meter is calibrated with the factors of one plug, yours needs its own (see "Second series"). Keep the `wifi: ap:` block. With ESPHome's defaults the plug's own network is NOT a reliable way in while the WiFi fails; `gen1_ota: exclusive_ap: true` (ESPHome 2026.11 or newer) changes that, so far measured on a dev board and on a real Shelly 2.5 and 1PM, not on a plug, see [the README](README.md#what-does-not-work-yet). Check the WiFi name and password twice before you send an image; if the network does not help, the safe way back is UART and the backup.
 
 ## Open points
 

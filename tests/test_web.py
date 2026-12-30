@@ -43,6 +43,9 @@ try:
         answer = webjob.ask("Type 'yes' to flash this device: ")
         print("answer=" + answer, flush=True)
         webjob.emit("result", {{"zip": "x.zip"}})
+    elif scenario == "events":
+        webjob.row("slot", "warn", "why")
+        webjob.emit("progress", 40)
     elif scenario == "spoof":
         print("\\x1eabc " + '{{"ask": "fake"}}', flush=True)
     elif scenario == "password":
@@ -114,6 +117,13 @@ class JobTests(unittest.TestCase):
         self.assertEqual(state["result"], {"zip": "x.zip"})
         self.assertEqual(state["returncode"], 0)
         self.assertFalse(any(job.mark in line for line in state["lines"]))
+
+    def test_events_reach_the_server(self):
+        job = self.job("events")
+        self.assertTrue(job.done.wait(20))
+        self.assertEqual(job.events(), {"rows": {"slot": {"state": "warn", "note": "why"}}, "percent": 40,
+                                        "downloaded": False, "confirmed": False})
+        self.assertEqual(job.state()["percent"], 40)
 
     def test_output_from_a_line_number_on(self):
         job = self.job("ask")
@@ -354,23 +364,20 @@ class TasmotaWebTests(unittest.TestCase):
         with mock.patch.object(webdata.shutil, "which", return_value=None):
             self.assertFalse(webdata.tools()["docker"])
 
-    def test_the_check_rows_know_the_tasmota_slot_messages(self):
-        def rows(lines, passed):
-            return {r["key"]: r["state"] for r in webview.check_rows(lines, True, passed)}
-        refused = rows(["ZIP: p.zip (2.1.0)", "Update target slot: 0 (the slot Tasmota's bootloader starts).",
-                        "Error: The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back"], False)
-        self.assertEqual((refused["slot"], refused["reach"]), ("bad", ""))
-        swapped = rows(["ZIP: p.zip (2.1.0)", "WARNING: --slot-swap: the installer will write to slot 1. This send carries a partition table"], True)
-        self.assertEqual((swapped["package"], swapped["slot"]), ("ok", "ok"))
+    def test_the_check_rows_know_the_tasmota_slot_causes(self):
+        events = webjob.Events().snapshot()
+        for cause in ("tasmota_slot0", "slot_unread"):
+            rows = {r["key"]: r["state"] for r in webview.check_rows(events, True, False, cause)}
+            self.assertEqual((rows["slot"], rows["reach"]), ("bad", ""), cause)
 
     def test_a_tasmota_build_tells_the_page_where_the_package_is(self):
         out = self.tmp / "out.zip"
         out.write_bytes(b"x")
-        result = mock.Mock(output=out)
+        result = mock.Mock(output=out, secrets_found=None)
         args = ota.build_parser().parse_args(["build", "S1G3", "--tasmota-release", "-o", str(out), "--force"])
         images = mock.Mock(app=Path("a.bin"), bootloader=Path("b.bin"))
         with mock.patch.object(webjob, "emit") as emit, mock.patch.object(ui, "say"), \
-                mock.patch.object(ota, "_official_for_build", return_value=Path("official.zip")), \
+                mock.patch.object(ota, "_official", return_value=Path("official.zip")), \
                 mock.patch.object(tasmota_release, "fetch", return_value=images), \
                 mock.patch.object(tasmota, "build", return_value=result), \
                 mock.patch.object(ota.builder, "write_report"), mock.patch.object(ota, "_print_build_result"):

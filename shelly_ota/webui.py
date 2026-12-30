@@ -344,7 +344,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if self.path == "/api/job/state":
             state = job.state(int(data.get("since") or 0))
             if job.action in webview.ACTIONS:
-                state["view"] = webview.view(job.action, job.lines(), state["done"], state["returncode"] == 0)
+                state["view"] = webview.view(job.action, job.events(), state["done"], state["returncode"] == 0,
+                                             str(job.result.get("failed", "")))
             return self._json(200, state)
         if self.path == "/api/report":
             return self._json(200, self.server.report(job.lines()))
@@ -364,7 +365,7 @@ def run(port: int = 0, open_browser: bool = True) -> None:
         server = Server(port)
     except OSError as e:
         raise builder.OtaError(f"Cannot start the web page on port {port}: {e}. Try another --port.") from e
-    ui.say("NOTE: the flash assistant is new and has flashed one real device so far. The warnings of `send` apply.")
+    ui.say("NOTE: the flash assistant is new and tested on the bench only, not yet on a complete device. The warnings of `send` apply.")
     ui.say(f"Open {server.url}")
     ui.say("Keep this window open. Ctrl+C stops the server.")
     if open_browser:

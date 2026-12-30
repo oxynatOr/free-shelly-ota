@@ -541,8 +541,10 @@ choose: `python ota.py log --replay logs/x.send.log --log-level normal`.
 
 ## web
 
+Step by step with screenshots: [Flash in the browser](web-assistant.md).
+
 > [!NOTE]
-> New. Tried on one real device so far (Multicolor Bulb Gen3 from Shelly 1.8.99, with and without a password), otherwise against a simulated one. The warnings of [`send`](#send) apply.
+> New. Tested on the bench only: against a simulated device and on the bare board of a Multicolor Bulb Gen3 (from Shelly 1.8.99, with and without a password). Not yet used on a complete, unmodified device. The warnings of [`send`](#send) apply.
 
 ```
 python ota.py web

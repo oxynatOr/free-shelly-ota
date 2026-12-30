@@ -25,7 +25,7 @@ END = "<!-- pinout:end -->"
 STATUSES = ("confirmed", "not_confirmed")   # confirmed = tried on the real device
 GPIOS = {"esp32": range(0, 40), "esp32c3": range(0, 22), "esp32c6": range(0, 31)}
 
-# type: (label, pin keys, optional keys)
+# part type -> (label, pin keys, optional keys)
 PARTS = {
     "relay": ("Relay", ("gpio",), ()),
     "switch_input": ("Switch input (SW)", ("gpio",), ()),

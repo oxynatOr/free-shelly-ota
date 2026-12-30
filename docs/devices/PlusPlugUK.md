@@ -6,7 +6,7 @@
 ![Generation: 2](https://img.shields.io/badge/gen-2-lightgrey.svg?style=flat-square)
 ![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
 
-[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
+[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
 The UK plug with the relay and power metering. 80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
 
@@ -65,6 +65,23 @@ ota:
     allow_partition_access: true
 ```
 
+## Pins
+
+Not checked here. From [devices.esphome.io#2070](https://github.com/esphome/devices.esphome.io/pull/2070) by [emilcarr](https://github.com/emilcarr), which names
+[pdw's teardown](https://community.home-assistant.io/t/shelly-plus-plug-uk-teardown-and-pin-outs/648541) as its source. The Tasmota template has the same relay, button,
+meter and LED pins, without the LED colours and the NTC.
+
+| Function | Pin | Status |
+| --- | --- | --- |
+| Relay | GPIO32 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| Button (pull-up, inverted) | GPIO4 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| BL0937: CF / CF1 / SEL (SEL inverted) | GPIO33 / GPIO25 / GPIO27 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| LED ring: red / green / blue | GPIO12 / GPIO26 / GPIO14 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+| Internal temperature (NTC, 10 kOhm) | GPIO34 | ![not confirmed](../assets/badges/pin-not-confirmed.svg) |
+
+> [!WARNING]
+> Not the pins of the [Plus Plug S](PlusPlugS.md): GPIO4 is the button here and the relay there. A Plus Plug S config does not fit this plug.
+
 ## Flash it
 
 1. **Install the requirements** (once):
@@ -114,7 +131,7 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 **Dev board only.** The OTA ran through on an ESP32 dev board with the DevKit image (2026-10-30, row in [Dev board runs](../devkit-runs.md)); no real device has been flashed. The board has no relay, meter or button, so nothing of the device's function is checked.
 
-**Pins.** Not mapped here. No stock dump of this device has been analysed here; pins read from firmware or templates are "not confirmed" until someone has measured them.
+**Pins.** From other projects, see [Pins](#pins). No stock dump of this device has been analysed here.
 
 **Bootloader `min_version`.** The official package carries Shelly OS loader 1.0.2. The profile sets `boot_min_version: 1.0.9`, the
 default of the newer profiles, because a unit that Shelly has already updated can report 1.0.3 and would then skip a package with

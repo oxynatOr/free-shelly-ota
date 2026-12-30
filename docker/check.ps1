@@ -1,6 +1,6 @@
 # Tests and docs build in Docker. The checkout is mounted read-only; nothing is written into it.
 #
-#   docker\check.ps1 ci                 tests without a firmware cache, on Python 3.10 and 3.12 (as GitHub runs them)
+#   docker\check.ps1 ci                 lint and tests without a firmware cache, on Python 3.10 and 3.12 (as GitHub runs them)
 #   docker\check.ps1 fw [-Sync] [-Fw D] tests with the firmware cache volume; -Sync first copies new files from fw\
 #   docker\check.ps1 docs               mkdocs build --strict
 #

@@ -30,7 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, TextIO
 
-from . import ui
+from . import ui, webjob
 
 
 class Level(enum.IntEnum):
@@ -231,6 +231,7 @@ class Session:
         # --slot-swap (experimental): the slot the partition table was swapped for. If the installer then names another slot in
         # "Will write to slot N", that is said at once: the swapped table would make the other slot the one that starts.
         self.slot_swap_target: int | None = None
+        self.update_slot: int | None = None # the slot the installer will write to, once send() has read it
         self.firmware_name = "ESPHome"      # what the package installs; send() sets "Tasmota" for such a package
         # --slot-swap: the installer's log line that says it writes the table to the new address (set by _check_slot_swap).
         self.table_moved = False
@@ -273,6 +274,8 @@ class Session:
                 self.logfile.write("dev", item.raw if isinstance(item, LogRecord) else item)
             if entry.kind in ("progress", "result_ok", "result_error"):
                 self.update_seen = True
+            if entry.kind == "progress":
+                webjob.emit("progress", entry.percent or 0)
             if entry.kind == "result_ok":
                 self.result = "ok"
                 self.finished.set()

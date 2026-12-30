@@ -37,7 +37,8 @@ substitutions:
   # (no load, a 41 W lamp, a PC in the BIOS, a hairdryer at 1034 W; 2026-11-23): without them the meter reads about 9 % high on voltage,
   # 18 % on current and 16 % on power. After the factors every point is within about 0.3 % on voltage and power (the current is limited by
   # the reference's display of 0.01 A). They hold for the measuring steps set below (4 s, change every 2); other steps change the
-  # readings. They come from ONE plug and ONE reference: another plug can differ by a few percent, check yours against a plug-in meter.
+  # readings. They come from ONE plug and ONE reference. With them a second plug read up to 1.7 % and a third up to 5.7 % higher than the first
+  # (2026-12-28), so check yours against a plug-in meter and set your own factors (PLUGS-TEST.md).
   # If you also include plugs-cali.yaml (adjustable scales), set these three to 1.0 or the correction is applied twice.
   cal_voltage: "0.9186"
   cal_current: "0.8499"

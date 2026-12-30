@@ -27,7 +27,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
-from shelly_ota import builder, cacert, firmware, profile  # noqa: E402
+from shelly_ota import builder, cacert, firmware, layouts, profile  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 CA = FIXTURES / "tls-ca.pem"
@@ -318,7 +318,7 @@ class CafileOptionTests(unittest.TestCase):
         for argv in (["fetch", "PlugMG3"], ["build", "PlugMG3", "app.bin", "--download"]):
             args = self.parse(*argv, "--cafile", str(CA))
             with mock.patch.object(firmware, "cached_zip", return_value=None), \
-                    mock.patch.object(ota, "_fetch_official", side_effect=builder.OtaError("stop")) as fetch, \
+                    mock.patch.object(layouts, "fetch_official", side_effect=builder.OtaError("stop")) as fetch, \
                     self.assertRaises(builder.OtaError):
                 args.func(args)
             self.assertEqual(fetch.call_args.kwargs["cafile"], CA, argv[0])
@@ -326,7 +326,7 @@ class CafileOptionTests(unittest.TestCase):
     def test_a_variant_passes_it_on_too(self):
         for name in ("PlugMG3", "PowerStripZB"):    # PowerStripZB is looked up in the reply of PowerStrip
             with mock.patch.object(firmware, "fetch", return_value=Path("x.zip")) as fetch:
-                ota._fetch_official(profile.load_profile(name), cafile=CA)
+                layouts.fetch_official(profile.load_profile(name), cafile=CA)
             self.assertEqual(fetch.call_args.kwargs["cafile"], CA, name)
 
 

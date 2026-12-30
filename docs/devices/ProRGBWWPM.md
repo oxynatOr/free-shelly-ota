@@ -7,7 +7,7 @@
 ![Generation: 2](https://img.shields.io/badge/gen-2-lightgrey.svg?style=flat-square)
 ![Chip: ESP32](https://img.shields.io/badge/chip-ESP32-blue.svg?style=flat-square)
 
-[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
+[🧰 Before you start](#before-you-start) · [⚙️ Config](#esphome-config) · [📍 Pins](#pins) · [⚡ Flash it](#flash-it) · [👀 What to expect](#what-to-expect) · [↩️ Way back](#way-back)
 
 DIN rail LED controller with five PWM outputs and power metering. 80 MHz flash frequency, like the [Plus Plug S](PlusPlugS.md).
 
@@ -68,6 +68,38 @@ ota:
     allow_partition_access: true
 ```
 
+## Pins
+
+Not checked here. Measured by [valachbastl](https://github.com/valachbastl) on one unit running ESPHome
+([devices.esphome.io#2129](https://github.com/esphome/devices.esphome.io/issues/2129)), written up in [devices.esphome.io#2169](https://github.com/esphome/devices.esphome.io/pull/2169). The PWM5, LED and Ethernet pins were read from the
+stock firmware first and then confirmed on that unit.
+
+| Function | Pin |
+| --- | --- |
+| PWM 1 to 5 | GPIO13, GPIO12, GPIO14, GPIO16, GPIO15 |
+| Multiplexer select S0 / S1 | GPIO0 / GPIO2 |
+| Multiplexed inputs (table below) | GPIO36, GPIO37, GPIO38, GPIO39 |
+| Reset button | GPIO35 |
+| Front panel LEDs (74HC595 shift register): data / clock / latch | GPIO33 / GPIO32 / GPIO4 |
+| Ethernet (LAN8720, PHY address 0): MDC / MDIO / clock output / PHY reset | GPIO23 / GPIO18 / GPIO17 / GPIO5 |
+| Pro Modbus Add-on (UART0 to RS485): TX / RX / transmit while low | GPIO1 / GPIO3 / GPIO0 |
+
+> [!WARNING]
+> **PWM5 is GPIO15.** The ESPHome device page said GPIO17 when this was written (2026-12-29); that is the Ethernet clock output.
+
+SW1 to SW5, the channel currents, the two NTCs and the supply voltage share four pins through two 4052 multiplexers:
+
+| Pin | S0=0, S1=0 | S0=0, S1=1 | S0=1, S1=0 | S0=1, S1=1 |
+| --- | --- | --- | --- | --- |
+| GPIO36 | channel 3 current | SW1 | SW4 | channel 4 current |
+| GPIO37 | channel 2 current | SW2 | unknown | NTC 1 |
+| GPIO38 | channel 1 current | SW3 | unknown | NTC 2 |
+| GPIO39 | channel 5 current | SW5 | reads 0 | supply voltage |
+
+- **LEDs:** bit 0 is the Out LED (active high); bits 2, 3 and 4 are the Wi-Fi LED in blue, green and red (active low).
+- **Modbus Add-on:** set `baud_rate: 0` for the logger. GPIO0 is also S0, so with the add-on only the S0=1 columns can be read, while the bus is idle.
+- **PWM frequency:** that unit was audible at 1 kHz and silent at 16 kHz.
+
 ## Flash it
 
 1. **Install the requirements** (once):
@@ -117,7 +149,7 @@ package, reads the update target slot. Command reference: [Commands](../commands
 
 **Not tried on a device.** The profile is made from Shelly's package for the app name `ProRGBWWPM`; nobody has flashed it yet. The stock partition tables are in `partitions/ProRGBWWPM-stock.csv` (before 2.2.0) and `partitions/ProRGBWWPM-stock-2.2.0.csv`. The DevKit image `python ota.py devkit ProRGBWWPM` takes the layout of the newest cached package, but it has not been run on a dev board either (so the state stays ⚪, see [DevKit](../devkit.md)).
 
-**Pins.** Not mapped here. No stock dump of this device has been analysed here; pins read from firmware or templates are "not confirmed" until someone has measured them.
+**Pins.** From one unit of another project's reporter, see [Pins](#pins). No stock dump of this device has been analysed here.
 
 **Bootloader `min_version`.** The official package carries Shelly OS loader 1.0.2. The profile sets `boot_min_version: 1.0.9`, the
 default of the newer profiles, because a unit that Shelly has already updated can report 1.0.3 and would then skip a package with

@@ -14,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import ota  # noqa: E402
 from needs_fw import base_zip, needs_fw  # noqa: E402
-from shelly_ota import apicheck, builder, firmware, profile  # noqa: E402
+from shelly_ota import apicheck, builder, firmware, layouts, profile  # noqa: E402
 
 
 def run(reply, cached=("2.2.0",), name="PlugMG3", **kw):
@@ -88,7 +88,7 @@ class PartitionCsvDownloadTests(unittest.TestCase):
 
     def test_without_a_terminal_it_names_the_missing_file_and_the_way(self):
         with mock.patch.object(firmware, "zip_for_layout", return_value=None), \
-                mock.patch.object(ota, "_fetch_official") as fetch, \
+                mock.patch.object(layouts, "fetch_official") as fetch, \
                 mock.patch("sys.stdin.isatty", return_value=False):
             with self.assertRaises(builder.OtaError) as cm:
                 ota._partition_csv_package(self.p, self.args())
@@ -104,9 +104,15 @@ class PartitionCsvDownloadTests(unittest.TestCase):
                 self.assertEqual(ota._ask_download(args, "missing"), expected, answer)
             self.assertEqual((args.insecure, args.cafile), (False, None), answer)
 
+    def test_layout_works_with_the_arguments_the_command_line_really_has(self):
+        args = ota.build_parser().parse_args(["partition-csv", "PlugMG3", "--layout", "2.2.0"])
+        with mock.patch.object(firmware, "zip_for_layout", return_value=Path("x/2.2.0/PlugMG3.zip")), \
+                mock.patch.object(builder, "zip_layout_problems", return_value=[]):
+            self.assertEqual(ota._partition_csv_package(self.p, args), Path("x/2.2.0/PlugMG3.zip"))
+
     def test_download_flag_fetches_without_asking(self):
         with mock.patch.object(firmware, "zip_for_layout", return_value=None), \
-                mock.patch.object(ota, "_fetch_official", return_value=Path("x/2.2.0/PlugMG3.zip")) as fetch, \
+                mock.patch.object(layouts, "fetch_official", return_value=Path("x/2.2.0/PlugMG3.zip")) as fetch, \
                 mock.patch.object(builder, "zip_layout_problems", return_value=[]):
             found = ota._partition_csv_package(self.p, self.args(download=True, insecure=True))
         self.assertEqual(found, Path("x/2.2.0/PlugMG3.zip"))
