@@ -17,8 +17,10 @@ STM's protocol, and the unit is only reachable while it is awake.
 > **✅ Confirmed on one real unit:** flashed over UART first, later installed over the network from the factory state (more than once), updated over WiFi from the ESPHome Builder, and one charge of a battery cell lasted about 25 days with hourly reports. It also measured and reported from inside a freezer. One unit, one cell, starting charge unknown.
 
 > [!IMPORTANT]
-> **`ota.py` does not handle this device.** There is no profile: Gen1 has no ESP-IDF partition table and no RPC update, see
-> [Research: Shelly Gen1](../research/gen1.md). The results below come from one unit. The ESPHome component is in its own repository, [esphome-shelly_ht_gen1](https://github.com/oxynatOr/esphome-shelly_ht_gen1); the OTA part (`gen1_ota`) is in [`experimental/gen1`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1) of this repository.
+> **`ota.py gen1` builds for this device, but no real H&T has gone that way yet.** Its STM co-processor needs its own ESPHome component,
+> [esphome-shelly_ht_gen1](https://github.com/oxynatOr/esphome-shelly_ht_gen1), and the install with one package (ESPHome starting from slot 1)
+> is untested here, see [With `ota.py gen1`](#with-otapy-gen1-not-tried-on-a-real-unit). What did run on the one unit below: the older way with three packages, and updates from the
+> ESPHome Builder through [`gen1_ota`](https://github.com/oxynatOr/free-shelly-ota/tree/main/experimental/gen1).
 
 ## Facts
 
@@ -96,6 +98,28 @@ button once the Builder says the program is compiled.
 > After every update ESPHome logs `CRASH DETECTED ON PREVIOUS BOOT: Hardware WDT`. That is the planned restart at the end of the
 > install, not a crash. The log of the Builder also replays the start-up messages when it connects, so it can look like a second reboot.
 
+## With `ota.py gen1` (not tried on a real unit)
+
+The commands of the [Gen1 guide](../../experimental/gen1/INSTALL.md) take `SHHT-1` as the model. Start with
+[`example-first-run.yaml`](https://github.com/oxynatOr/esphome-shelly_ht_gen1/blob/main/examples/example-first-run.yaml) of the component: it keeps
+the unit awake for minutes, the battery config only for seconds.
+
+```
+python ota.py gen1 build SHHT-1 --compile example-first-run.yaml
+python ota.py gen1 send SHHT-1 out/SHHT-1-gen1-<name>-<date>.zip --ip <device IP>
+```
+
+What is different from the other Gen1 models:
+
+- **The config check** also wants the `shelly_ht_gen1:` block and `gen1_ota: confirm_after: 2s`, and refuses a config that uses GPIO4 or GPIO5.
+  It warns if the unit would not wake by itself or would be awake too briefly for an update.
+- **The button.** `send`, `push` and `restore` ask their question first, then say when to press the button and wait up to 300 s for the unit.
+  Press it briefly. `restore` knows the H&T from `--esphome-yaml`, else add `--sleeps`.
+- **`Not confirmed` is no failure here:** the unit may sleep again before this PC has seen it.
+
+Checked so far: the published battery config builds and fits (406,720 of 425,984 B with ESPHome 2026.11.3), and the package differs from
+Shelly's only in the app and its entry in the manifest.
+
 ## Results on a real unit
 
 All on one unit (H&T Black board, stock 1.11.0 at the time), November 2026.
@@ -138,6 +162,7 @@ The keep-awake time is about 88 % of what was asked (300 s gave about 265 s), so
 - A real power cut in the middle of a flash write of the copy (the tests above stop the copy by software or cut after it).
 - The meaning of status flag `0x02`.
 - The way back to Shelly's firmware: the automatic fallback to the stock in the other slot was seen on this unit (a crashing image, a reset in the middle of the copy, 2026-11-20), and the unit was put back to the original dump over UART. A way back over the network (`gen1_ota.py revert`, or the stock updater with Shelly's package) is not logged for this unit.
+- `ota.py gen1 send`, `push` and `restore` on a real unit, and with it ESPHome from slot 1: the unit has only run it from slot 0.
 - After a UART flash the unit starts only after a button press (the STM has to wake it).
 
 ## Way back

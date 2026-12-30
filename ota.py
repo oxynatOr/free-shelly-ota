@@ -524,14 +524,16 @@ def cmd_gen1_push(args) -> None:
     image = _gen1_image(args, name, yaml, config_name)
     hosts = [args.ip, gen1.AP_IP, f"{config_name}.local"]
     gen1.push(image, args.ip, _gen1_password(args, yaml, text), hosts=list(dict.fromkeys(hosts)), wait=args.wait,
-              assume_yes=args.yes, say=ui.say)
+              assume_yes=args.yes, sleeps=name in gen1.SLEEPS, say=ui.say)
 
 
 def cmd_gen1_restore(args) -> None:
     text = None
     if args.esphome_yaml:
         text = compile_.resolve_config(args.esphome_yaml, args.runner, args.image or compile_.DEFAULT_IMAGE)
-    gen1.restore(args.ip, _gen1_password(args, args.esphome_yaml, text), wait=args.wait, assume_yes=args.yes, say=ui.say)
+    sleeps = args.sleeps or bool(text and gen1.HT_COMPONENT in lint.load_config(text))
+    gen1.restore(args.ip, _gen1_password(args, args.esphome_yaml, text), wait=args.wait, assume_yes=args.yes, sleeps=sleeps,
+                 say=ui.say)
 
 
 def cmd_gen1_build(args) -> None:
@@ -988,6 +990,8 @@ def build_parser() -> argparse.ArgumentParser:
     gr = g1sub.add_parser("restore", help="leave ESPHome: start the stock firmware again",
                           usage="ota.py gen1 restore [options]")
     gr.add_argument("--esphome-yaml", type=Path, metavar="YAML", help="take the password from this config")
+    gr.add_argument("--sleeps", action="store_true",
+                    help="a battery device (H&T): wait until its button is pressed (on by itself if the config shows it)")
     gr.set_defaults(func=cmd_gen1_restore)
     for q in (gp, gr):
         g = q.add_argument_group("the device")
