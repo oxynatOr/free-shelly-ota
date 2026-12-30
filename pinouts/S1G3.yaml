@@ -1,5 +1,5 @@
 # Pins of the Shelly 1 Gen3.
-source: "Device report #232 (thanks to Deckard99): relay and switch input. All pins, with button, LED and NTC: julijane on a real S3SW-001X16EU, in devices.esphome.io PR 2068 (by rtorrente)."
+source: "Device report #232 (thanks to Deckard99): relay and switch input, later LED and NTC on the same unit (simon42 forum, 2026-12-29). All pins, with button, LED and NTC: julijane on a real S3SW-001X16EU, in devices.esphome.io PR 2068 (by rtorrente)."
 parts:
   - {type: relay, gpio: 5, status: confirmed}
   - {type: switch_input, gpio: 10, status: confirmed}
