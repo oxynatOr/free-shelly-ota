@@ -10,7 +10,8 @@ ACTIONS = ("check", "flash", "restore")
 ROWS = ("device", "layout", "package", "slot", "reach")          # the order in which send looks at them
 
 # OtaError.cause -> the row that failed
-_FAILED_ROW = {"slot": "slot", "layout": "layout", "reach": "reach", "port": "reach", "device": "device", "package": "package"}
+_FAILED_ROW = {"slot": "slot", "layout": "layout", "reach": "reach", "port": "reach", "device": "device", "package": "package",
+               "tasmota_slot0": "slot", "slot_unread": "slot"}
 
 
 def check_rows(events: dict, done: bool, passed: bool, failed: str = "") -> list[dict]:

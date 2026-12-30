@@ -21,7 +21,7 @@ import zipfile
 from pathlib import Path
 from typing import Callable, NamedTuple
 
-from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, ui, webjob
+from . import buildinfo, firmware, logview, logwatch, rpc, secrets_check, slotswap, tasmota, ui, webjob
 from .builder import OtaError, read_official_manifest, replaces_boot, require_zip, variant_for_zip
 from .logview import Level
 from .profile import Profile
@@ -472,19 +472,56 @@ SLOT_SWAP_WARNING = (
     "If it goes wrong, a serial connection and a flash dump are needed to bring the device back. "
     "Going back to Shelly's firmware afterwards worked on two dev boards (ESPHome OTA of Shelly's app image, then restore; see the docs).")
 SLOT_SWAP_DOC = "docs/slot-swap.md"
+TASMOTA_DOC = "docs/tasmota.md#going-back-to-shelly-experimental"
+TASMOTA_SLOT_SWAP_WARNING = (
+    "--slot-swap is EXPERIMENTAL (issue #111). If the installer writes to slot 1, this send changes the package's partition "
+    "table so that slot 1 is the one Tasmota's bootloader starts: the app_0/app_1 subtypes are swapped, labels and addresses "
+    "stay Shelly's. The installer writes that table to the new address in the package (Shelly's own table stays where it is). "
+    "If it goes wrong, a serial connection and a flash dump are needed to bring the device back. Going back to Shelly's "
+    "firmware over the network worked on dev boards after an install into slot 1, and after Tasmota updates only if Shelly's boot "
+    "state record was saved right after the install and put back (tried on the ESP32-C3 only); otherwise the board loops and only UART "
+    f"helps. Read {TASMOTA_DOC} before you try it.")
 
 
-def slot_swap_after_text(target: int, swapped: bool = True) -> str:
+TASMOTA_SLOT_0_TEXT = ("The installer writes to slot 0, so Tasmota will run from app_0: there is no working way back to Shelly over "
+                       f"the network after this install (Tasmota takes the file system Shelly would need), only UART. See {TASMOTA_DOC}.")
+
+
+def tasmota_slot_0_refusal(device: str) -> str:
+    """Why send stops a Tasmota install into slot 0, and how to get slot 1 or to go on anyway."""
+    return (f"{TASMOTA_SLOT_0_TEXT}\n\n"
+            "Nothing was sent. For an install with a way back, install the official firmware first (that moves Shelly to the "
+            "other slot), wait about two minutes, then send with --slot-swap:\n\n"
+            f"  python ota.py restore {device}\n\n"
+            "To install into slot 0 anyway, without a way back over the network, add --accept-no-way-back.")
+
+
+def tasmota_way_back_text(target: int | None) -> str:
+    """The way back from Tasmota, by the slot the installer wrote. Only slot 1 has been tried; after a Tasmota update it needs the saved boot state record."""
+    if target == 1:
+        return ("Way back to Shelly (experimental): over the network it worked on dev boards after this install; once Tasmota has been "
+                "updated, only with Shelly's boot state record saved right after the install and put back (tried on the ESP32-C3 only), "
+                f"otherwise the board loops and only UART helps. Save the record now. See {TASMOTA_DOC}.")
+    where = "Tasmota runs from app_0" if target == 0 else "The slot Tasmota runs from is not known"
+    return (f"{where}: do not try the way back over the network, it has not been tried from there; only UART is known to work. "
+            f"See {TASMOTA_DOC}.")
+
+
+def slot_swap_after_text(target: int, swapped: bool = True, tasmota_package: bool = False) -> str:
     now = (f"has app_{target} as ota_0" if swapped else f"is Shelly's table (app_{target} is ota_0)")
+    if tasmota_package:
+        return (f"The partition table the bootloader reads on the device now {now} (--slot-swap, experimental). "
+                + tasmota_way_back_text(target))
     return (f"The partition table the bootloader reads on the device now {now} (--slot-swap, experimental). Going back to "
             f"Shelly's firmware worked on two dev boards (ESPHome OTA of Shelly's app image, then restore); if anything "
             f"goes wrong, a serial connection and a flash dump are needed. See {SLOT_SWAP_DOC}.")
 
 
-def table_not_moved_text() -> str:
+def table_not_moved_text(firmware_name: str = "ESPHome") -> str:
     return ("the update log did not show the installer moving the partition table (expected: 'PT is being moved' and "
-            "'Installing PT ... -> pt(0x8000)'). Without that, ESPHome's bootloader finds no table at 0x8000 or reads an old "
-            "one, and the old app may start. If the device does not start ESPHome, a serial connection and a flash dump are needed.")
+            "'Installing PT ... -> pt(0x8000)'). Without that, "
+            f"{firmware_name}'s bootloader finds no table at 0x8000 or reads an old one, and the old app may start. If the device "
+            f"does not start {firmware_name}, a serial connection and a flash dump are needed.")
 
 
 def newer_layout_text(profile: Profile, device_version: str) -> str | None:
@@ -615,7 +652,8 @@ def _check_loader(say, profile: Profile, manifest: dict, official_zip: Path | No
     return _Loader(boot_replaced, keeps_loader)
 
 
-def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: Path | None, ignore_slot: bool) -> Path | None:
+def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: Path | None, ignore_slot: bool,
+                       accept_no_way_back: bool) -> Path | None:
     """For a package that carries ESPHome's bootloader: warn, ask the device which slot it will write and act on it.
     Returns the copy with the swapped table that has to be sent instead (--slot-swap), else None."""
     addr = run.addr
@@ -625,9 +663,10 @@ def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: P
     auth = run.auth
     session = run.session
     say = run.say
+    fw = session.firmware_name
     say(Level.quiet, "WARNING: this package replaces Shelly's bootloader. If it does not suit the device, only UART "
                       "can bring it back. Do not interrupt the power during the update.")
-    say(Level.verbose, "NOTE: ESPHome's bootloader starts app_0 (the installer overwrites otadata), so the installer "
+    say(Level.verbose, f"NOTE: {fw}'s bootloader starts app_0 (the installer overwrites otadata), so the installer "
                        "must write to slot 0; otherwise the old app in app_0 starts instead (seen on the Power Strip "
                        "Gen4 and the Plus Plug S).")
     probe = SlotProbe(None, None)
@@ -640,17 +679,23 @@ def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: P
         say(Level.normal, f"NOTE: could not ask the device for its update target slot ({e}).")
     if run.on_screen:
         ui.live_end()
-    target = probe.slot
+    target = session.update_slot = probe.slot
+    if fw == "Tasmota" and target == 0:
+        if not accept_no_way_back:
+            raise OtaError(tasmota_slot_0_refusal(profile.name), cause="tasmota_slot0")
+        say(Level.quiet, f"WARNING: {TASMOTA_SLOT_0_TEXT} (sending anyway because of --accept-no-way-back).")
     if slot_swap is not None:
         if target is None:
             seen = (f" (its log says 'Storing core dumps to {probe.core_dump_target}', not app_N)"
                     if probe.core_dump_target else unread_slot_reason(probe, probe_failed, log_port, probe_wait))
             raise OtaError(f"--slot-swap needs the update target slot, and it could not be read{seen}. Nothing was "
-                           "sent: the table is only swapped for a slot the device has named.")
+                           "sent: the table is only swapped for a slot the device has named.", cause="slot_unread")
         swap = slotswap.swap_package(zip_path, slot_swap / f"{zip_path.stem}.slot-swap-{target}.zip", target)
         session.slot_swap_target = target
+        webjob.row("package", "ok")
+        webjob.row("slot", "ok")
         if not swap.changed:
-            say(Level.normal, f"Update target slot: {target} (the slot ESPHome's bootloader starts). --slot-swap: "
+            say(Level.normal, f"Update target slot: {target} (the slot {fw}'s bootloader starts). --slot-swap: "
                               "nothing to swap, the package goes out as it was built.")
         else:
             say(Level.quiet, f"WARNING: --slot-swap: the installer will write to slot {target}. This send carries a "
@@ -676,15 +721,19 @@ def _check_target_slot(run: _Run, profile: Profile, zip_path: Path, slot_swap: P
         webjob.row("package", "ok")
         webjob.row("slot", "warn", note)
     elif target == 0:
-        say(Level.normal, "Update target slot: 0 (the slot ESPHome's bootloader starts).")
+        say(Level.normal, f"Update target slot: 0 (the slot {fw}'s bootloader starts).")
         webjob.row("package", "ok")
         webjob.row("slot", "ok")
+    elif fw == "Tasmota" and not ignore_slot:
+        raise OtaError(f"The installer would write to slot {target}, but Tasmota's bootloader starts app_0, so the old "
+                       "firmware would start again. Send again with --slot-swap: it makes slot 1 the one that starts, and "
+                       "that is also the install with a way back to Shelly.", cause="slot_unread")
     elif ignore_slot:
-        say(Level.quiet, f"WARNING: the installer will write to slot {target}, but ESPHome's bootloader starts app_0 "
+        say(Level.quiet, f"WARNING: the installer will write to slot {target}, but {fw}'s bootloader starts app_0 "
                           "(sending anyway because of --ignore-slot).")
     else:
         raise OtaError(
-            f"The installer would write to slot {target}, but ESPHome's bootloader starts app_0, so the old "
+            f"The installer would write to slot {target}, but {fw}'s bootloader starts app_0, so the old "
             "firmware would start again. Install the official firmware first; that also puts Shelly's "
             "bootloader back and moves the stock firmware to the other slot:\n\n"
             f"  python ota.py restore {profile.name}\n\n"
@@ -810,19 +859,23 @@ def _wait_for_confirmation(run: _Run, stats) -> None:
 def _say_what_boots_next(run: _Run, loader: _Loader, slot_swap: Path | None, swapped: bool) -> None:
     session = run.session
     say = run.say
+    fw = session.firmware_name
     if loader.replaced:
-        say(Level.verbose, "After the first ESPHome boot: the log line 'ota data invalid, no current app. Assuming "
-                           "factory' is expected. The package carried ESPHome's bootloader, so no separate "
-                           "bootloader update is needed.")
+        if fw != "Tasmota":
+            say(Level.verbose, "After the first ESPHome boot: the log line 'ota data invalid, no current app. Assuming "
+                               "factory' is expected. The package carried ESPHome's bootloader, so no separate "
+                               "bootloader update is needed.")
         if slot_swap is not None:
             if session.table_moved:
                 say(Level.normal, "The installer moved the partition table (log: 'PT is being moved').")
             elif session.update_seen:
-                say(Level.quiet, "WARNING: " + table_not_moved_text())
+                say(Level.quiet, "WARNING: " + table_not_moved_text(fw))
             else:
                 say(Level.quiet, "NOTE: the device log did not reach this PC, so it is not known whether the installer "
                                  "moved the partition table (the package asks it to).")
-            say(Level.quiet, "WARNING: " + slot_swap_after_text(session.slot_swap_target, swapped))
+            say(Level.quiet, "WARNING: " + slot_swap_after_text(session.slot_swap_target, swapped, fw == "Tasmota"))
+        elif fw == "Tasmota":
+            say(Level.quiet, "WARNING: " + tasmota_way_back_text(0 if session.update_slot == 0 else None))
     elif loader.keeps:
         say(Level.quiet, "WARNING: this package keeps Shelly's bootloader: ESPHome gets three starts, then Shelly's "
                          "loader goes back to the other slot (the old firmware) and keeps it. Only an ESPHome OTA "
@@ -930,7 +983,7 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
          wait: float = DEFAULT_WAIT, sleep: Callable[[float], None] = time.sleep,
          ask: Callable[[str], str] = input, out: Callable[[str], None] = ui.say, restoring: bool = False,
          level: Level = Level.verbose, logfile: logview.LogFile | None = None,
-         session: logview.Session | None = None, slot_swap: Path | None = None,
+         session: logview.Session | None = None, slot_swap: Path | None = None, accept_no_way_back: bool = False,
          on_downloaded: Callable[[], None] | None = None) -> bool:
     """Returns True if the device downloaded the whole ZIP (or on a successful dry run).
 
@@ -948,12 +1001,17 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
     ESPHome's bootloader goes out with a partition table in which the slot the installer will write to is ota_0 (see
     slotswap); the swapped copy is written there. None (the default) sends the package exactly as it is.
 
+    A Tasmota package is not sent when the installer would write to slot 0, because there is no way back from there;
+    accept_no_way_back sends it anyway.
+
     `on_downloaded` is called once the device has the whole ZIP: from then on stopping send() does not stop the update.
     """
     session = session or logview.Session(level=level, out=out, logfile=logfile)
     say = session.say
     zip_path = require_zip(zip_path)
     profile, manifest = _read_package(profile, zip_path, restoring=restoring, slot_swap=slot_swap, ignore_slot=ignore_slot)
+    is_tasmota = tasmota.is_tasmota_package(zip_path)
+    session.firmware_name = fw = "Tasmota" if is_tasmota else "ESPHome"   # whose bootloader and app the messages name
     serve_path = zip_path   # what the device downloads: the package, or with --slot-swap its copy with the swapped table
 
     info = device_info(addr)
@@ -971,17 +1029,17 @@ def send(profile: Profile, zip_path: Path, addr: str = DEFAULT_IP, *, host: str 
         say(Level.normal if line.startswith(("NOTE", "WARNING")) else Level.verbose, line)
     say(Level.verbose, f"Download URL for the device: {server.url(host)}")
     if slot_swap is not None:
-        say(Level.quiet, f"WARNING: {SLOT_SWAP_WARNING}")
+        say(Level.quiet, f"WARNING: {TASMOTA_SLOT_SWAP_WARNING if is_tasmota else SLOT_SWAP_WARNING}")
     official_zip = official_zip_for(profile, manifest.get("version"))
     if slot_swap is not None and not official_zip:
         server.httpd.server_close()
         raise OtaError(f"--slot-swap needs the official {profile.name} ZIP in the cache, to tell that this package carries "
-                       f"ESPHome's bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name}")
+                       f"{fw}'s bootloader. Fetch it first:\n\n  python ota.py fetch {profile.name}")
     run = _Run(addr, host, port, log_port, probe_wait, auth, session, ask, sleep, assume_yes, timeout, max_wait, watch)
     try:
         loader = _check_loader(say, profile, manifest, official_zip, force=force, restoring=restoring, slot_swap=slot_swap)
         if loader.replaced:
-            swapped_path = _check_target_slot(run, profile, zip_path, slot_swap, ignore_slot)
+            swapped_path = _check_target_slot(run, profile, zip_path, slot_swap, ignore_slot, accept_no_way_back)
             if swapped_path:
                 server.httpd.server_close()
                 serve_path = swapped_path
