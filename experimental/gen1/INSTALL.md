@@ -14,7 +14,8 @@ later, and start the stock firmware again.
 
 `<MODEL>` is the `type` that `http://<device IP>/shelly` shows (`SHSW-1`, `SHPLG-S`, ...). The model's
 [device page](https://github.com/oxynatOr/free-shelly-ota/tree/main/docs/devices) says what is known about it and which
-test config to use. The H&T Gen1 does not go this way, see [its page](https://github.com/oxynatOr/free-shelly-ota/blob/main/docs/devices/SHHT-1.md).
+test config to use. The H&T (`SHHT-1`) needs its own component and a press of its button at each step, and has not gone this way on a real unit yet:
+see [its page](https://github.com/oxynatOr/free-shelly-ota/blob/main/docs/devices/SHHT-1.md) first.
 
 ## What you need
 
