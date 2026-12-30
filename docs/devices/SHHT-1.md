@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Research: Shelly Gen1](../research/gen1.md)
 
-![State: flashed](https://img.shields.io/badge/state-flashed-yellow.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![Generation: 1](https://img.shields.io/badge/gen-1-lightgrey.svg?style=flat-square)
 ![Chip: ESP8266](https://img.shields.io/badge/chip-ESP8266-blue.svg?style=flat-square)
 ![Route: not in ota.py](https://img.shields.io/badge/route-not%20in%20ota.py-yellow.svg?style=flat-square)
@@ -14,7 +14,7 @@ button, wakes the ESP, and cuts its power again when the ESP says it is done. ES
 STM's protocol, and the unit is only reachable while it is awake.
 
 > [!NOTE]
-> **🟡 Run on one real unit:** flashed over UART first, later installed over the network from the factory state (more than once), updated over WiFi from the ESPHome Builder, and one charge of a battery cell lasted about 25 days with hourly reports. One unit, one cell, starting charge unknown.
+> **✅ Confirmed on one real unit:** flashed over UART first, later installed over the network from the factory state (more than once), updated over WiFi from the ESPHome Builder, and one charge of a battery cell lasted about 25 days with hourly reports. It also measured and reported from inside a freezer. One unit, one cell, starting charge unknown.
 
 > [!IMPORTANT]
 > **`ota.py` does not handle this device.** There is no profile: Gen1 has no ESP-IDF partition table and no RPC update, see
@@ -122,6 +122,8 @@ All on one unit (H&T Black board, stock 1.11.0 at the time), November 2026.
 | 2026-11-20 | Button session ending while an update is running (session of 80 s, upload started at the end) | the session end waits: the transfer and the install finish, the STM cut the power right after, the new image started cleanly |
 | 2026-11-27 to 2026-12-04 | One week on a battery cell (LiFePO4 CR123A), hourly wake, `done_when_sent` (shut down about 2 s after Home Assistant has the values) | 166 wakes, no missing report, no STM error, no reset; boot to boot median 3655 s; WiFi connect median 6.9 s (max 19.3 s, hidden SSID); cell 3.230 V to 3.182 V |
 | 2026-12-06 to 2026-12-16 | Same cell, run until it was nearly empty | 238 of 238 hourly wakes, no STM error; WiFi connect median 6.6 s (max 23.6 s). Daily mean voltage 3.16 V (12-06), 3.10 V (12-12), 2.86 V (12-15), 2.71 V on 12-16; the percent value stayed at 100 until 12-15 and fell to 19 within a day. About 25 days since the cell was put in (2026-11-20) |
+| 2026-12-16 to 2026-12-29 | Second cell (a non-rechargeable CR123A, put in on 2026-12-16), hourly wake | 247 of 247 hourly wakes since 12-19 (Home Assistant keeps only hourly means before that), no STM error; boot to boot median 3653 s; WiFi connect median 5.9 s (max 24.3 s). Daily mean voltage 3.14 V (12-16), 3.02 V (12-18), 2.99 V (12-20), then flat at 2.98 V since 12-22; percent value 100. Still running |
+| 2026-12-29 | Cold test: about two hours in a freezer set to -18 °C, on the second cell, STM `0x3A` | reports -11.9 °C, then -16.4 °C (still cooling down), so the sign below 0 °C is right; no reference thermometer next to it. Both periodic wakes came, 3692 s and 3723 s after the one before (3652 s at room temperature, so 1 to 2 % later); WiFi connect 5.9 s and 6.9 s from inside the freezer; cell 2.96 V; no STM error |
 
 How long the unit sleeps (measured on the STM `0x34`, re-checked on `0x3A` for 3600 s, 315 s and 105 s, see the table): one STM "minute" is **52.5 s** on this unit (the STM's timer runs on an inexact internal oscillator and
 drifts with temperature), and the shortest interval it keeps is about 177 s. The component takes the wanted interval in real time
@@ -132,9 +134,9 @@ The keep-awake time is about 88 % of what was asked (300 s gave about 265 s), so
 
 ## Still open
 
-- Battery life: one LiFePO4 CR123A cell ran about 25 days (hourly wake, starting charge unknown, the first week with 30 s awake instead of about 12 s), so this is one data point, not a rating. The warning time is short: the voltage falls noticeably only in the last few days, and the stock percent mapping stays at 100 % until about 2.9 V.
+- Battery life: one LiFePO4 CR123A cell ran about 25 days (hourly wake, starting charge unknown, the first week with 30 s awake instead of about 12 s), so this is one data point, not a rating. A second run with a non-rechargeable CR123A started on 2026-12-16 and is still going. The warning time is short: the voltage falls noticeably only in the last few days, and the stock percent mapping stays at 100 % until about 2.9 V.
 - A real power cut in the middle of a flash write of the copy (the tests above stop the copy by software or cut after it).
-- The meaning of status flag `0x02`, and the sign of the temperature field below 0 °C.
+- The meaning of status flag `0x02`.
 - The way back to Shelly's firmware: the automatic fallback to the stock in the other slot was seen on this unit (a crashing image, a reset in the middle of the copy, 2026-11-20), and the unit was put back to the original dump over UART. A way back over the network (`gen1_ota.py revert`, or the stock updater with Shelly's package) is not logged for this unit.
 - After a UART flash the unit starts only after a button press (the STM has to wake it).
 
