@@ -1,6 +1,6 @@
 # plugs-cali.yaml - runtime calibration of the BL0937 meter of the Shelly Plug S Gen1 (a package for plugs.yaml and example-plugs-meter.yaml)
 # Adapted from the cali.yaml sketch for the Power Strip 4 Gen4. The calibration was used on real
-# plugs (2026-11-23 and 2026-12-28); the storage in flash is new (2026-12-29), it worked on a dev board and is NOT tried on a real plug yet.
+# plugs (2026-11-23 and 2026-12-28); the storage in flash is new (2026-12-29) and worked on a real plug (2026-12-30).
 #
 # What it does
 #   Scales the published voltage, current and power: published = raw * scale. The scales are numbers, so you can change them

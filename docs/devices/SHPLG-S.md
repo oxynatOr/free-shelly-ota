@@ -13,7 +13,7 @@ A plug with a relay, a button, two LEDs and power metering.
 
 > [!NOTE]
 > **🟡 Four real plugs.** [sipe](https://github.com/sipe), three plugs (November and December 2026): installed through the stock updater, updated, back to the stock and
-> installed again, on two of them with the `ota.py gen1` commands, on one from slot 1; relay, button, LEDs and meter work. [andrewagner86](https://github.com/andrewagner86) (December 2026): a plug that had run other firmware.
+> installed again, on all three with the `ota.py gen1` commands, on one from slot 1; relay, button, LEDs and meter work. [andrewagner86](https://github.com/andrewagner86) (December 2026): a plug that had run other firmware.
 
 > [!IMPORTANT]
 > **Experimental: `ota.py gen1`.** There is no profile, so the Gen2 to Gen4 commands do not handle this device; see [the Gen1 guide](../../experimental/gen1/INSTALL.md) and [Research: Shelly Gen1](../research/gen1.md). The component and tools are in
@@ -75,10 +75,10 @@ Follow [INSTALL.md](https://github.com/oxynatOr/free-shelly-ota/blob/main/experi
 | 2026-12-28 | all three plugs of the same owner, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8166763660) | [the same calibration factors on each](../../experimental/gen1/PLUGS-TEST.md#second-series-three-plugs-compared) | the other two read up to 1.7 % and 5.7 % higher than the first: calibrate each plug |
 | 2026-12-28 | first plug, [report](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244) | `ota.py gen1`: `restore`, `build`, `send`, `push`, `restore`, `send` | all worked; the stock kept its settings, ESPHome its calibration scales |
 | 2026-12-29 | third plug, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499) | slot 1: a stock update to 1.14.1-rc1 moved the stock to slot 0, then `ota.py gen1`: `send`, `push`, `restore`, `send` | all worked; the rBoot config reads current slot 1, previous slot 0, unconfirmed flag 0 after each step that ends in ESPHome, also 65 s later; the calibration scales survived `send` and `push` |
+| 2026-12-30 | second plug, [report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8236780828) | calibration scales in flash (`plugs-cali.yaml`): 2 h 38 min without power, then `ota.py gen1` `restore` and `send` | the scales were still there after both; before the change they were [lost](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674) in a longer power cut |
 
 ## Still open
 
-- The calibration scales of `plugs-cali.yaml` after a longer power cut. They were lost on the first plug ([report](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8197137674), 2026-12-29); they are stored in flash now, which worked on a dev board and is not tried on a real plug yet.
 - The temperature against a thermometer.
 - The package from `--write-boot` itself on a real plug.
 

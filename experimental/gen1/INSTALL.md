@@ -5,8 +5,9 @@ later, and start the stock firmware again.
 
 > [!WARNING]
 > **Experimental.** ESPHome has run on real devices of the Shelly 1, 1PM, 2.5 and Plug S. The commands `gen1 send`,
-> `push` and `restore` have run on a dev board and on two real Plug S
-> ([first](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244), [second](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499)). Take a device you can afford to lose and can open: if
+> `push` and `restore` have run on a dev board and on three real Plug S
+> ([first](https://github.com/oxynatOr/free-shelly-ota/issues/211#issuecomment-8167352244), [second](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8188341499),
+> [third](https://github.com/oxynatOr/free-shelly-ota/issues/47#issuecomment-8236780828), there without `push`). Take a device you can afford to lose and can open: if
 > something goes wrong, **the only sure way back is a UART adapter** and a flash backup.
 >
 > These devices switch mains power. **Never connect a UART adapter to a device that is on mains**: the ground of its
