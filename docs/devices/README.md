@@ -75,7 +75,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 
 ### Gen4 (ESP32-C6)
 
-18 profiles: ✅ 3 · 🟡 0 · 🔬 14 · ⚪ 1
+19 profiles: ✅ 4 · 🟡 0 · 🔬 14 · ⚪ 1
 
 | Device&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Profile&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; | Partition&nbsp;table&nbsp;&nbsp; | App&nbsp;slot&nbsp;size&nbsp;&nbsp; | State | Note |
 | --- | --- | --- | --- | --- | --- |
@@ -97,6 +97,7 @@ Jump to: [Gen2](#gen2-esp32) · [Gen3](#gen3-esp32-c3) · [Gen4](#gen4-esp32-c6)
 | [EM Gen4](EMG4.md) | `EMG4` | `0x10000` | `0x300000` | ⚪ | 16 MB flash layout: its DevKit image needs a 16 MB board |
 | [Plug US Gen4](PlugUSG4.md) | `PlugUSG4` | `0x10000` | `0x300000` | 🔬 |  |
 | [Presence Gen4](PresenceG4.md) | `PresenceG4` | `0x10000` | `0x300000` | 🔬 |  |
+| [Nolu Mosaic](NoluMosaic.md) | `NoluMosaic` | `0x10000` | `0x300000` | ✅ | LEDs, button, infrared remote and later OTA confirmed; microphone signal confirmed; power cycle needed |
 
 The partition table offset goes into your ESPHome config as `CONFIG_PARTITION_TABLE_OFFSET`; `build` refuses a config that
 does not match the profile. Details per device are on its page.

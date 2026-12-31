@@ -46,3 +46,8 @@ eFuse writes"); the full lines are in `--log-level raw` and in the `--log-file` 
 
 A Plug PM Gen3 (stock 2.2.2, the second plug of [#234](https://github.com/oxynatOr/free-shelly-ota/issues/234)) logged the same two lines (`bit[0]`, `bit[1]`) and the update
 succeeded.
+
+The first readings before and after are from a [Nolu Mosaic](devices/NoluMosaic.md) (ESP32-C6, 2026-12-31). `BLOCK3` was all zero
+on stock 2.1.99-noluprod2. After `restore` and `send` (log: `BURN BLOCK3 - OK` and two refused writes) byte 7 was `01`, one bit.
+Secure boot, flash encryption and the anti-rollback version were still off or 0. The bit is permanent, but it did not stop the way
+back: the stock backup written over UART booted, and so did ESPHome afterwards.

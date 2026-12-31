@@ -29,6 +29,7 @@ The file name without `.yaml` is the profile name you give to `fetch`, `build`, 
 | `MiniPMG3` | Shelly PM Mini Gen3 | ESP32-C3 | 1 | [MiniPMG3](../docs/devices/MiniPMG3.md) |
 | `Mini1PMG4` | Shelly Mini 1PM Gen4 | ESP32-C6 | 2 | [Mini1PMG4](../docs/devices/Mini1PMG4.md) |
 | `Mini1PMG4ZB` | Shelly Mini 1PM Gen4 (Zigbee) | ESP32-C6 | 2 | [Mini1PMG4](../docs/devices/Mini1PMG4.md#zigbee-variant) |
+| `NoluMosaic` | Shelly Nolu Mosaic | ESP32-C6 | 1 | [NoluMosaic](../docs/devices/NoluMosaic.md) |
 | `PlusUni` | Shelly Plus Uni | ESP32 | 1 | [PlusUni](../docs/devices/PlusUni.md) |
 | `PlusWallDimmer` | Shelly Plus Wall Dimmer | ESP32 | 1 | [PlusWallDimmer](../docs/devices/PlusWallDimmer.md) |
 | `Pro3EM` | Shelly Pro 3EM | ESP32 | 1 | [Pro3EM](../docs/devices/Pro3EM.md) |
