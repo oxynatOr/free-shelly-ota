@@ -1,0 +1,8 @@
+# OTA profile for NoluMosaic, generated from the official 2.2.2-nolu package.
+display_name: "Shelly Nolu Mosaic"
+platform: esp32c6
+update_id: NoluMosaic        # name used by https://updates.shelly.cloud/update/<update_id>
+app_ptn: app_0
+app_slot_size: 0x300000   # app_0 @0x20000
+boot_min_version: "1.0.9"   # a real unit runs Shelly OS loader 1.0.3, the 2.2.2-nolu package carries 1.0.4; 1.0.9 is above both
+revision: 1   # counts changes of this profile: raise it when anything else in this file changes (see devices/profiles.lock)

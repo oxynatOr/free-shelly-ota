@@ -87,6 +87,7 @@ The chip family must match and the flash must hold the whole partition table of 
 | `MiniEMG4` | EM Mini Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `PlugUSG4` | Plug US Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 | `PresenceG4` | Presence Gen4 | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
+| `NoluMosaic` | Nolu Mosaic | ESP32-C6 | 8 MiB | ESP32-C6 board with 8 MB |
 
 `python -m esptool --port COMx flash-id` shows the flash size of a board. `--flash-size 4MB|8MB|16MB` makes `devkit` stop if the layout needs more.
 
