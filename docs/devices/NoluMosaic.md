@@ -29,8 +29,9 @@ Gen4 / ESP32-C6, an LED light made of 10 modules with one LED each (`S4NL-0A11EU
 | The infrared remote | ✅ all 19 keys received, with the [codes below](#codes-of-the-remote) |
 | The way back over UART | ✅ the full 8 MB backup written with `write-flash 0x0`; Shelly OS 2.1.99-noluprod2 booted from it (loader 1.0.3) and opened its access point; then an 8 MB backup of the ESPHome state written back the same way, and ESPHome booted from `app_1` again |
 | eFuses, read before the updates and after them | one bit more in `BLOCK3` (byte 7: `00` → `01`), permanent; Shelly OS from the backup and ESPHome both boot with it ([eFuse](../background.md#efuse)) |
+| The microphone, read with an `adc` sensor on GPIO4 | ✅ about 65 to 200 mV of swing in a quiet room, 1700 to 2000 mV when clapping; it also works with the LED supply (GPIO2) off |
 
-Not checked yet: the microphone and `color_correct` above 50%.
+Not checked yet: `color_correct` above 50%.
 
 ## Before you start
 
@@ -159,7 +160,7 @@ The config has the light, the button and the infrared receiver. It has **no over
 | LED supply | GPIO2, high = on | confirmed on a real unit under ESPHome |
 | Button | GPIO21, low = pressed | confirmed on a real unit under ESPHome |
 | Infrared receiver | GPIO12, inverted | confirmed on a real unit under ESPHome |
-| Microphone (analog, 10240 Hz) | GPIO4 | not confirmed: boot log of a real unit |
+| Microphone (analog, stock samples it at 10240 Hz) | GPIO4 | confirmed on a real unit under ESPHome (`adc`, 12 dB) |
 | Colour order of the LEDs | RGB | confirmed on a real unit under ESPHome |
 
 Source: the stock boot log and a flash dump of one real unit on 2.1.99-noluprod2. The factory data of that unit has an empty `pins` entry, so the pins are the ones built into the app. "Not confirmed" means: nobody has reported the pin working under ESPHome.
