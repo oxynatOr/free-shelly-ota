@@ -2,7 +2,7 @@
 
 [← README](../../README.md) · [All devices](README.md) · [Commands](../commands.md)
 
-![State: partly checked](https://img.shields.io/badge/state-partly%20checked-yellow.svg?style=flat-square)
+![State: confirmed](https://img.shields.io/badge/state-confirmed-brightgreen.svg?style=flat-square)
 ![State of the 2.2.0 layout: DevKit-tested](https://img.shields.io/badge/state-devkit%20tested-blueviolet.svg?style=flat-square)
 ![Generation: 3](https://img.shields.io/badge/gen-3-lightgrey.svg?style=flat-square)
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
@@ -13,7 +13,7 @@
 
 | Fact | Value |
 | --- | --- |
-| **State** | 🟡 partly checked ([what ran](#what-ran-on-real-hardware)) |
+| **State** | ✅ confirmed ([what ran](#what-ran-on-real-hardware)) |
 | **Profile** | `S1PMG3` (both flash layouts, see [2.2.0 layout](#220-layout)) |
 | **Package** | 2.1.0; for the [second layout](#220-layout): 2.2.0 |
 | **Partition table** | `0xf000`, app slot `0x2c0000` before Shelly 2.2.0, `0x300000` from 2.2.0 (and in 2.2.0-beta2) |
@@ -24,9 +24,13 @@
 | What | Result |
 | --- | --- |
 | One unit (`S3SW-001P16EU`) from Shelly 2.0.1 to ESPHome 2026.9.0, no UART, with the reporter's own tooling, not `ota.py` | ✅ stable across reboots, relay stayed off, a later ESPHome OTA worked ([WulffTech](https://github.com/WulffTech)) |
+| One unit (`S3SW-001P16EU`) from stock 2.1.1 with `ota.py` 0.8.0 and `--esphome-factory` to ESPHome 2026.12.3 | ✅ restarted into ESPHome without a power cycle ([Deckard99](https://github.com/Deckard99), [#255](https://github.com/oxynatOr/free-shelly-ota/issues/255)) |
+| A later ESPHome OTA | ✅ took effect ([#255](https://github.com/oxynatOr/free-shelly-ota/issues/255)) |
+| Relay under load, power metering (BL0942) | ✅ work; the meter was calibrated against two other meters ([notes](#notes-for-this-device)) |
+| Temperature sensor (NTC, GPIO3) | ✅ works; not compared with a thermometer ([notes](#notes-for-this-device)) |
 | The 2.2.0 layout | 🔬 dev board only ([2.2.0 layout](#220-layout)) |
 
-Not checked yet: a run with `ota.py`, the meter and the relay under load.
+Not checked yet: the switch input, the button, the LED, a shutdown on overload or overtemperature, and the way back over UART.
 
 ## Before you start
 
@@ -124,7 +128,9 @@ In the `--watch` log look for these lines, in this order:
 
 ## Notes for this device
 
-- **Not run with `ota.py`:** the slot check, the bootloader comparison and the `boot_min_version` step of this project are not confirmed on this device. Please report the `--watch` log, especially the lines `Update target slot`, `Boot: cur ... update?` and `Will write to slot`.
+- **Calibrate the meter.** The values of the unit in [#255](https://github.com/oxynatOr/free-shelly-ota/issues/255), checked against a multimeter (TESMEN TM-510) and a FRITZ!DECT 200: `voltage_reference: 14288.8`, `power_reference: 575.45`, `energy_reference: 4939.3`; `current_reference` stayed at ESPHome's default. They belong to that one unit: use them as a starting point at most.
+- **Temperature sensor:** GPIO3, 10 kOhm resistor, `DOWNSTREAM`, B 3950 ([#255](https://github.com/oxynatOr/free-shelly-ota/issues/255)). The [ESPHome device page](https://devices.esphome.io/devices/shelly-1pm-gen3/) has B 3350. Under load Shelly's firmware had shown up to 48.0 °C and ESPHome showed up to 40.0 °C, but not under the same conditions, so this says nothing about the calibration yet.
+- **Protection is up to your config.** Shelly's shutdown on overload and overtemperature is gone with its firmware, and no report has tested a replacement in ESPHome.
 
 The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly's loader 1.0.3, which would otherwise skip ESPHome's bootloader (`update? 0`).
 
@@ -132,6 +138,16 @@ The profile sets `boot_min_version: "1.0.9"`: devices of this family run Shelly'
 <summary>The first report in detail</summary>
 
 First report (thanks to [WulffTech](https://github.com/WulffTech)): one unit (`S3SW-001P16EU`) went from Shelly 2.0.1 to ESPHome 2026.9.0 over OTA without UART, using their own tooling with the same package mechanism, not `ota.py`. It ran stable across reboots, the relay stayed off after them, and a later ESPHome OTA worked. Their image checks match `ota.py`'s (header checksum and appended SHA-256) and the install went through without warnings. The meter and the relay under load were not reported.
+
+</details>
+
+<details>
+<summary>The second report in detail</summary>
+
+- **Result** ([#255](https://github.com/oxynatOr/free-shelly-ota/issues/255), thanks to [Deckard99](https://github.com/Deckard99)): one unit (`S3SW-001P16EU`) from stock **2.1.1** over OTA with `ota.py` 0.8.0 and `--esphome-factory`, first layout (app slot `0x2c0000`, the only one 0.8.0 knows for this device). Shelly's firmware ran from slot 1, the installer wrote to slot 0, replaced the bootloader (21136 bytes) and confirmed the update. ESPHome 2026.12.3 started without a power cycle.
+- **Works:** Wi-Fi, web server, relay, power metering, temperature sensor and a later ESPHome OTA.
+- **Not recorded:** the raw device log (the command ran without `--log-file`), so the version of Shelly's loader on stock 2.1.1 is not known.
+- **Not checked:** switch input, shutdown on overload or overtemperature, recovery over UART. Button and LED were not reported.
 
 </details>
 

@@ -98,7 +98,7 @@ python ota.py send PlugMG3 out/PlugMG3-app-<date>.zip --ip <device IP>
 
 ## Supported devices
 
-**64 profiles:** ✅ 21 confirmed · 🟡 4 partly checked · 🔬 24 DevKit-tested · ⚪ 15 never flashed
+**64 profiles:** ✅ 22 confirmed · 🟡 3 partly checked · 🔬 24 DevKit-tested · ⚪ 15 never flashed
 
 Click a device for its page. Each generation lists up to eight devices that ran on real hardware (✅ or 🟡), newest profile first; beta variants are left out. The counts cover every profile; the full list, with 🔬 and ⚪, is in the [device overview](docs/devices/README.md#devices).
 
@@ -119,7 +119,7 @@ All 19 Gen4 profiles: [device overview](docs/devices/README.md#gen4-esp32-c6)
 </details>
 
 <details>
-<summary><b>Gen3 (ESP32-C3)</b>: 26 profiles: ✅ 13 · 🟡 2 · 🔬 6 · ⚪ 5</summary>
+<summary><b>Gen3 (ESP32-C3)</b>: 26 profiles: ✅ 14 · 🟡 1 · 🔬 6 · ⚪ 5</summary>
 
 ![Chip: ESP32-C3](https://img.shields.io/badge/chip-ESP32--C3-blue.svg?style=flat-square)
 
@@ -128,7 +128,7 @@ All 19 Gen4 profiles: [device overview](docs/devices/README.md#gen4-esp32-c6)
 | [AZ Plug](docs/devices/PlugAZ.md) | ✅ |
 | [1 Gen3](docs/devices/S1G3.md) | ✅ |
 | [2PM Gen3](docs/devices/S2PMG3.md) | ✅ |
-| [1PM Gen3](docs/devices/S1PMG3.md) | 🟡 |
+| [1PM Gen3](docs/devices/S1PMG3.md) | ✅ |
 | [Mini 1 Gen3](docs/devices/Mini1G3.md) | ✅ |
 | [PM Mini Gen3 (no relay)](docs/devices/MiniPMG3.md) | ✅ |
 | [Plug PM Gen3 (no relay)](docs/devices/PlugPMG3.md) | ✅ |
